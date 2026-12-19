@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.domain.usecase.PersonalRecordHit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -145,6 +147,7 @@ sealed interface TrainEvent {
 sealed interface TrainEffect {
     data class ShowMessage(val message: String, val undoExercise: Exercise? = null) : TrainEffect
     data class OpenScratchCard(val perk: BoyfriendPerk) : TrainEffect
+    data class PersonalRecord(val hit: PersonalRecordHit) : TrainEffect
 }
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -160,6 +163,17 @@ class TrainViewModel(
     private val stretchSheetFlow = MutableStateFlow(false)
     private val hydrationSheetFlow = MutableStateFlow(false)
     private val activeRecapFlow = MutableStateFlow<WorkoutCompletionRecap?>(null)
+
+    // When the live workout screen was first opened for a date (in-memory; drives the session clock).
+    private val _liveSessionStart = MutableStateFlow<Pair<String, Long>?>(null)
+    val liveSessionStart: StateFlow<Pair<String, Long>?> = _liveSessionStart.asStateFlow()
+
+    fun markLiveSessionStarted() {
+        val dateIso = selectedDateFlow.value
+        if (_liveSessionStart.value?.first != dateIso) {
+            _liveSessionStart.value = dateIso to System.currentTimeMillis()
+        }
+    }
 
     private val _effects = MutableSharedFlow<TrainEffect>(extraBufferCapacity = 8)
     val effects: SharedFlow<TrainEffect> = _effects.asSharedFlow()
@@ -510,6 +524,7 @@ class TrainViewModel(
                         exercise = event.exercise,
                         sets = event.sets
                     )
+                    detectRecordForNewSets(dateIso, event.exercise, current, event.sets)
                     if (event.startRestIfNewlyCompleted &&
                         current.autoStartRestTimer &&
                         event.exercise.muscleGroup != MuscleGroup.CARDIO
@@ -699,6 +714,42 @@ class TrainViewModel(
                 container.setDayTypeForDate(dateIso, normalized)
             }
         }
+    }
+
+    /** Celebrates a set that beats every previous session for the same movement. */
+    /** Sets already celebrated, so a quick second edit can't replay the same PR. */
+    private val celebratedRecordKeys = mutableSetOf<String>()
+
+    private suspend fun detectRecordForNewSets(
+        dateIso: String,
+        exercise: Exercise,
+        before: TrainUiState,
+        sets: List<WorkoutSetEntry>
+    ) {
+        if (exercise.isPrePostStretch || exercise.muscleGroup == MuscleGroup.CARDIO) return
+        val previous = before.logEntriesByExerciseId[exercise.id]?.setsDetail.orEmpty()
+        fun keyOf(set: WorkoutSetEntry) = "$dateIso|${exercise.id}|${set.setNumber}|${set.weightKg}|${set.reps}"
+        val newlyDone = sets.filter { set ->
+            set.isCompleted &&
+                previous.none { it.setNumber == set.setNumber && it.isCompleted } &&
+                keyOf(set) !in celebratedRecordKeys
+        }
+        if (newlyDone.isEmpty()) return
+        val logs = runCatching { container.workoutLogRepository.getAllLogsOnce() }.getOrNull() ?: return
+        val repo = container.exerciseRepository
+        val best = newlyDone.mapNotNull { set ->
+            container.detectPersonalRecord.detect(
+                logs = logs,
+                dateIso = dateIso,
+                prGroupId = exercise.prGroupId,
+                exerciseName = exercise.name,
+                groupOfExercise = { id -> repo.getExerciseById(id)?.prGroupId ?: id },
+                completedSet = set,
+                otherSetsToday = sets.filter { it.setNumber != set.setNumber }
+            )
+        }.maxByOrNull { it.estimated1RmKg } ?: return
+        newlyDone.forEach { celebratedRecordKeys += keyOf(it) }
+        _effects.emit(TrainEffect.PersonalRecord(best))
     }
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {

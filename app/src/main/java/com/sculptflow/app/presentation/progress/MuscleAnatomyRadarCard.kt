@@ -1,5 +1,18 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.app.designsystem.components.MuscleAnatomyMap
+import com.sculptflow.app.designsystem.components.AnatomyArt
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedContent
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
@@ -202,28 +215,51 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "Muscle Stimulus",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        LegendDotLabel(color = accentColor, label = "7d Worked")
-                        LegendDotLabel(
-                            color = MaterialTheme.colorScheme.outline,
-                            label = "Rested"
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Muscles this week",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Tap a muscle to see what trained it",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
-                FrontBackMuscleSilhouettes(
-                    stimulusByMuscle = summary.stimulusByMuscle,
-                    accentColor = accentColor,
-                    darkTheme = darkTheme
+                var selectedMuscle by remember { mutableStateOf<MuscleGroup?>(null) }
+                val intensity = remember(summary) { weeklyMuscleIntensity(summary) }
+
+                MuscleAnatomyMap(
+                    intensityByGroup = intensity,
+                    selectedGroup = selectedMuscle,
+                    onSelectGroup = { selectedMuscle = it },
+                    modifier = Modifier.padding(horizontal = 12.dp)
                 )
+
+                MuscleSetsLegend(accentColor = accentColor)
+
+                AnimatedContent(
+                    targetState = selectedMuscle,
+                    transitionSpec = {
+                        (fadeIn(tween(180)) + expandVertically()) togetherWith
+                            (fadeOut(tween(120)) + shrinkVertically())
+                    },
+                    label = "muscleDetail"
+                ) { muscle ->
+                    if (muscle != null) {
+                        MuscleWeekDetail(
+                            muscle = muscle,
+                            sets = summary.setsByMuscle[muscle] ?: 0,
+                            exercises = summary.exercisesByMuscle[muscle].orEmpty(),
+                            accentColor = accentColor
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.height(0.dp))
+                    }
+                }
 
                 HorizontalDivider(
                     thickness = 0.8.dp,
@@ -256,7 +292,7 @@ fun WeeklyMuscleAnatomyAndRadarCard(
 
                 if (summary.stimulusByMuscle.isEmpty()) {
                     Text(
-                        text = "Log sets in Train to illuminate targeted muscle groups",
+                        text = "Log a few sets in Train and the muscles you work will light up here.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -313,384 +349,6 @@ private fun LegendDotLabel(color: Color, label: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-}
-
-@Composable
-private fun FrontBackMuscleSilhouettes(
-    stimulusByMuscle: Map<MuscleGroup, Float>,
-    accentColor: Color,
-    darkTheme: Boolean
-) {
-    val idleFill = if (darkTheme) Color(0xFF232833) else Color(0xFFE7EBF2)
-    val bodyStroke = MaterialTheme.colorScheme.outline.copy(alpha = 0.72f)
-
-    fun colorFor(group: MuscleGroup): Color {
-        val fullBodyScore = (stimulusByMuscle[MuscleGroup.FULL_BODY] ?: 0f) * 0.72f
-        val score = maxOf(stimulusByMuscle[group]?.coerceIn(0f, 1f) ?: 0f, fullBodyScore)
-        return if (score <= 0.02f) {
-            idleFill
-        } else {
-            accentColor.copy(alpha = (0.30f + 0.65f * score).coerceIn(0.3f, 0.95f))
-        }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // FRONT VIEW
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(176.dp)
-            ) {
-                val cx = size.width / 2f
-                val h = size.height
-                val outlineW = 1.1.dp.toPx()
-
-                // Head & neck collar
-                val headR = h * 0.062f
-                val headY = headR + 4.dp.toPx()
-                drawCircle(color = idleFill, radius = headR, center = Offset(cx, headY))
-                drawCircle(color = bodyStroke, radius = headR, center = Offset(cx, headY), style = Stroke(outlineW))
-
-                val shoulderY = headY + headR + h * 0.045f
-                val chestColor = colorFor(MuscleGroup.CHEST)
-                val shoulderColor = colorFor(MuscleGroup.SHOULDERS)
-                val bicepColor = colorFor(MuscleGroup.BICEPS)
-                val coreColor = colorFor(MuscleGroup.ABS_CORE)
-                val forearmColor = colorFor(MuscleGroup.FOREARMS)
-                val quadColor = colorFor(MuscleGroup.QUADS)
-
-                // Shoulders (sculpted capped deltoids)
-                val chestTopY = shoulderY + h * 0.01f
-                val chestBotY = shoulderY + h * 0.125f
-                val chestW = h * 0.21f
-                listOf(-1f, 1f).forEach { dir ->
-                    val shCx = cx + dir * (chestW * 0.56f)
-                    drawTaperedMuscle(
-                        topCenter = Offset(shCx - dir * 3.dp.toPx(), shoulderY),
-                        bottomCenter = Offset(shCx + dir * 2.dp.toPx(), shoulderY + h * 0.092f),
-                        topHalfW = h * 0.036f,
-                        midHalfW = h * 0.048f,
-                        botHalfW = h * 0.026f,
-                        fill = shoulderColor,
-                        stroke = bodyStroke,
-                        strokeW = outlineW
-                    )
-                    // Sculpted Left / Right Pectoral halves
-                    drawPecHalf(
-                        cx = cx,
-                        dir = dir,
-                        topY = chestTopY,
-                        botY = chestBotY,
-                        halfW = chestW * 0.49f,
-                        fill = chestColor,
-                        stroke = bodyStroke,
-                        strokeW = outlineW
-                    )
-                }
-
-                // Tapered Athletic Midriff / Core V-taper
-                val coreTop = chestBotY + 3.dp.toPx()
-                val coreBot = coreTop + h * 0.165f
-                drawTaperedMuscle(
-                    topCenter = Offset(cx, coreTop),
-                    bottomCenter = Offset(cx, coreBot),
-                    topHalfW = chestW * 0.42f,
-                    midHalfW = chestW * 0.34f,
-                    botHalfW = chestW * 0.43f,
-                    fill = coreColor,
-                    stroke = bodyStroke,
-                    strokeW = outlineW
-                )
-
-                // Tapered Biceps + Forearms
-                val armTopY = shoulderY + h * 0.095f
-                val armMidY = armTopY + h * 0.132f
-                val armBotY = armMidY + h * 0.125f
-                listOf(-1f, 1f).forEach { dir ->
-                    val upperCx = cx + dir * (chestW * 0.62f)
-                    val foreCx = cx + dir * (chestW * 0.68f)
-                    drawTaperedMuscle(
-                        topCenter = Offset(upperCx, armTopY),
-                        bottomCenter = Offset(upperCx + dir * 2.dp.toPx(), armMidY),
-                        topHalfW = h * 0.028f,
-                        midHalfW = h * 0.034f,
-                        botHalfW = h * 0.022f,
-                        fill = bicepColor,
-                        stroke = bodyStroke,
-                        strokeW = outlineW
-                    )
-                    drawTaperedMuscle(
-                        topCenter = Offset(foreCx, armMidY + 2.dp.toPx()),
-                        bottomCenter = Offset(foreCx + dir * 3.dp.toPx(), armBotY),
-                        topHalfW = h * 0.025f,
-                        midHalfW = h * 0.027f,
-                        botHalfW = h * 0.014f,
-                        fill = forearmColor,
-                        stroke = bodyStroke,
-                        strokeW = outlineW
-                    )
-                }
-
-                // Contoured Athletic Quads & Shins
-                val legTop = coreBot + 3.dp.toPx()
-                val legMid = legTop + h * 0.215f
-                val legBot = legMid + h * 0.175f
-                listOf(-1f, 1f).forEach { dir ->
-                    val quadCx = cx + dir * (h * 0.056f)
-                    val shinCx = cx + dir * (h * 0.050f)
-                    drawTaperedMuscle(
-                        topCenter = Offset(quadCx, legTop),
-                        bottomCenter = Offset(shinCx, legMid),
-                        topHalfW = h * 0.046f,
-                        midHalfW = h * 0.050f,
-                        botHalfW = h * 0.030f,
-                        fill = quadColor,
-                        stroke = bodyStroke,
-                        strokeW = outlineW
-                    )
-                    drawTaperedMuscle(
-                        topCenter = Offset(shinCx, legMid + 3.dp.toPx()),
-                        bottomCenter = Offset(shinCx, legBot),
-                        topHalfW = h * 0.028f,
-                        midHalfW = h * 0.032f,
-                        botHalfW = h * 0.017f,
-                        fill = idleFill,
-                        stroke = bodyStroke,
-                        strokeW = outlineW
-                    )
-                }
-            }
-            Text(
-                text = "Front",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        // BACK VIEW
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(176.dp)
-            ) {
-                val cx = size.width / 2f
-                val h = size.height
-                val outlineW = 1.1.dp.toPx()
-
-                val headR = h * 0.062f
-                val headY = headR + 4.dp.toPx()
-                drawCircle(color = idleFill, radius = headR, center = Offset(cx, headY))
-                drawCircle(color = bodyStroke, radius = headR, center = Offset(cx, headY), style = Stroke(outlineW))
-
-                val shoulderY = headY + headR + h * 0.045f
-                val backColor = colorFor(MuscleGroup.BACK)
-                val shoulderColor = colorFor(MuscleGroup.SHOULDERS)
-                val tricepColor = colorFor(MuscleGroup.TRICEPS)
-                val forearmBackColor = colorFor(MuscleGroup.FOREARMS)
-                val gluteColor = colorFor(MuscleGroup.GLUTES)
-                val hamColor = colorFor(MuscleGroup.HAMSTRINGS)
-                val calfColor = colorFor(MuscleGroup.CALVES)
-
-                // Rear deltoids & V-taper Lats/Upper Back
-                val backW = h * 0.22f
-                val backBotY = shoulderY + h * 0.21f
-                listOf(-1f, 1f).forEach { dir ->
-                    val shCx = cx + dir * (backW * 0.54f)
-                    drawTaperedMuscle(
-                        topCenter = Offset(shCx - dir * 3.dp.toPx(), shoulderY),
-                        bottomCenter = Offset(shCx + dir * 2.dp.toPx(), shoulderY + h * 0.092f),
-                        topHalfW = h * 0.036f,
-                        midHalfW = h * 0.048f,
-                        botHalfW = h * 0.026f,
-                        fill = shoulderColor,
-                        stroke = bodyStroke,
-                        strokeW = outlineW
-                    )
-                }
-
-                drawTaperedMuscle(
-                    topCenter = Offset(cx, shoulderY + 2.dp.toPx()),
-                    bottomCenter = Offset(cx, backBotY),
-                    topHalfW = backW * 0.50f,
-                    midHalfW = backW * 0.45f,
-                    botHalfW = backW * 0.34f,
-                    fill = backColor,
-                    stroke = bodyStroke,
-                    strokeW = outlineW
-                )
-
-                // Twin Sculpted Glute curves
-                val gluteTop = backBotY + 3.dp.toPx()
-                val gluteBot = gluteTop + h * 0.115f
-                listOf(-1f, 1f).forEach { dir ->
-                    val gCx = cx + dir * (h * 0.048f)
-                    drawTaperedMuscle(
-                        topCenter = Offset(gCx, gluteTop),
-                        bottomCenter = Offset(gCx + dir * 2.dp.toPx(), gluteBot),
-                        topHalfW = h * 0.042f,
-                        midHalfW = h * 0.052f,
-                        botHalfW = h * 0.044f,
-                        fill = gluteColor,
-                        stroke = bodyStroke,
-                        strokeW = outlineW
-                    )
-                }
-
-                // Triceps & Forearms
-                val armTopY = shoulderY + h * 0.095f
-                val armMidY = armTopY + h * 0.132f
-                val armBotY = armMidY + h * 0.125f
-                listOf(-1f, 1f).forEach { dir ->
-                    val upperCx = cx + dir * (backW * 0.61f)
-                    val foreCx = cx + dir * (backW * 0.66f)
-                    drawTaperedMuscle(
-                        topCenter = Offset(upperCx, armTopY),
-                        bottomCenter = Offset(upperCx + dir * 2.dp.toPx(), armMidY),
-                        topHalfW = h * 0.028f,
-                        midHalfW = h * 0.034f,
-                        botHalfW = h * 0.022f,
-                        fill = tricepColor,
-                        stroke = bodyStroke,
-                        strokeW = outlineW
-                    )
-                    drawTaperedMuscle(
-                        topCenter = Offset(foreCx, armMidY + 2.dp.toPx()),
-                        bottomCenter = Offset(foreCx + dir * 3.dp.toPx(), armBotY),
-                        topHalfW = h * 0.025f,
-                        midHalfW = h * 0.027f,
-                        botHalfW = h * 0.014f,
-                        fill = forearmBackColor,
-                        stroke = bodyStroke,
-                        strokeW = outlineW
-                    )
-                }
-
-                // Hamstrings + Diamond Calves
-                val legTop = gluteBot + 3.dp.toPx()
-                val legMid = legTop + h * 0.185f
-                val legBot = legMid + h * 0.165f
-                listOf(-1f, 1f).forEach { dir ->
-                    val hamCx = cx + dir * (h * 0.054f)
-                    val calfCx = cx + dir * (h * 0.050f)
-                    drawTaperedMuscle(
-                        topCenter = Offset(hamCx, legTop),
-                        bottomCenter = Offset(calfCx, legMid),
-                        topHalfW = h * 0.044f,
-                        midHalfW = h * 0.047f,
-                        botHalfW = h * 0.029f,
-                        fill = hamColor,
-                        stroke = bodyStroke,
-                        strokeW = outlineW
-                    )
-                    drawTaperedMuscle(
-                        topCenter = Offset(calfCx, legMid + 3.dp.toPx()),
-                        bottomCenter = Offset(calfCx, legBot),
-                        topHalfW = h * 0.026f,
-                        midHalfW = h * 0.038f,
-                        botHalfW = h * 0.016f,
-                        fill = calfColor,
-                        stroke = bodyStroke,
-                        strokeW = outlineW
-                    )
-                }
-            }
-            Text(
-                text = "Back",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-private fun DrawScope.drawTaperedMuscle(
-    topCenter: Offset,
-    bottomCenter: Offset,
-    topHalfW: Float,
-    midHalfW: Float,
-    botHalfW: Float,
-    fill: Color,
-    stroke: Color,
-    strokeW: Float
-) {
-    val midY = (topCenter.y + bottomCenter.y) / 2f
-    val midX = (topCenter.x + bottomCenter.x) / 2f
-    val path = Path().apply {
-        moveTo(topCenter.x, topCenter.y)
-        quadraticTo(
-            topCenter.x + topHalfW,
-            topCenter.y,
-            midX + midHalfW,
-            midY
-        )
-        quadraticTo(
-            bottomCenter.x + botHalfW,
-            bottomCenter.y,
-            bottomCenter.x,
-            bottomCenter.y
-        )
-        quadraticTo(
-            bottomCenter.x - botHalfW,
-            bottomCenter.y,
-            midX - midHalfW,
-            midY
-        )
-        quadraticTo(
-            topCenter.x - topHalfW,
-            topCenter.y,
-            topCenter.x,
-            topCenter.y
-        )
-        close()
-    }
-    drawPath(path = path, color = fill)
-    drawPath(
-        path = path,
-        color = stroke,
-        style = Stroke(width = strokeW, join = StrokeJoin.Round, cap = StrokeCap.Round)
-    )
-}
-
-private fun DrawScope.drawPecHalf(
-    cx: Float,
-    dir: Float,
-    topY: Float,
-    botY: Float,
-    halfW: Float,
-    fill: Color,
-    stroke: Color,
-    strokeW: Float
-) {
-    val innerX = cx + dir * 2.dp.toPx()
-    val outerX = cx + dir * halfW
-    val path = Path().apply {
-        moveTo(innerX, topY + (botY - topY) * 0.14f)
-        quadraticTo((innerX + outerX) / 2f, topY, outerX, topY + (botY - topY) * 0.25f)
-        quadraticTo(outerX - dir * halfW * 0.08f, botY, innerX + dir * halfW * 0.25f, botY)
-        quadraticTo(innerX, botY - (botY - topY) * 0.12f, innerX, topY + (botY - topY) * 0.14f)
-        close()
-    }
-    drawPath(path = path, color = fill)
-    drawPath(
-        path = path,
-        color = stroke,
-        style = Stroke(width = strokeW, join = StrokeJoin.Round, cap = StrokeCap.Round)
-    )
 }
 
 @Composable
@@ -800,6 +458,105 @@ private fun MuscleBalanceRadarChart(
         if (hasCurrentData) {
             currentPoints.forEach { pt ->
                 drawCircle(color = accentColor, radius = 3.5.dp.toPx(), center = pt)
+            }
+        }
+    }
+}
+
+/** Weekly shading: 12+ working sets is fully lit; a light touch still shows. */
+private fun weeklyMuscleIntensity(summary: WeeklyMuscleMapSummary): Map<MuscleGroup, Float> {
+    val sets = summary.setsByMuscle
+    if (sets.isEmpty()) return summary.stimulusByMuscle
+    val fullBody = sets[MuscleGroup.FULL_BODY] ?: 0
+    return AnatomyArt.MappedGroups.associateWith { group ->
+        val count = (sets[group] ?: 0) + (fullBody * 0.5f).toInt()
+        if (count <= 0) 0f else (count / FULL_WEEK_SETS).coerceIn(0.15f, 1f)
+    }.filterValues { it > 0f }
+}
+
+private const val FULL_WEEK_SETS = 12f
+
+@Composable
+private fun MuscleSetsLegend(accentColor: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "0 sets",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(6.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.surfaceVariant,
+                            accentColor.copy(alpha = 0.45f),
+                            accentColor
+                        )
+                    )
+                )
+        )
+        Text(
+            text = "12+ sets",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun MuscleWeekDetail(
+    muscle: MuscleGroup,
+    sets: Int,
+    exercises: List<String>,
+    accentColor: Color
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = muscle.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = if (sets == 1) "1 set" else "$sets sets",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = if (sets > 0) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = when {
+                    sets == 0 -> "Not trained in the last 7 days."
+                    sets < 10 -> "Building up. Around 10 to 20 hard sets a week is a common target for growth."
+                    sets <= 20 -> "Right in the usual growth range for a week."
+                    else -> "A big week for this muscle. Recovery matters as much as the next set."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (exercises.isNotEmpty()) {
+                Text(
+                    text = exercises.take(5).joinToString(" · "),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2
+                )
             }
         }
     }

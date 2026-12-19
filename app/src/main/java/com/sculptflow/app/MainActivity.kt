@@ -125,6 +125,17 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.serialization.Serializable
+import com.sculptflow.domain.usecase.PersonalRecordHit
+import com.sculptflow.app.presentation.train.LiveWorkoutScreen
+import com.sculptflow.app.presentation.onboarding.WelcomeScreen
+import com.sculptflow.app.presentation.more.MoreEvent
+import com.sculptflow.app.presentation.components.PersonalRecordCelebration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.activity.compose.BackHandler
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.delay
@@ -139,6 +150,7 @@ import java.time.LocalDateTime
 @Serializable data object MoreRoute
 @Serializable data object LibraryRoute
 @Serializable data object BodyCheckInRoute
+@Serializable data object LiveWorkoutRoute
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -182,6 +194,20 @@ private fun SculptFlowRoot(container: AppContainer) {
     val snackbarHostState = remember { SnackbarHostState() }
     val hazeState = rememberHazeState()
     var pendingCelebrationPerk by remember { mutableStateOf<BoyfriendPerk?>(null) }
+    var pendingRecord by remember { mutableStateOf<PersonalRecordHit?>(null) }
+    // null = still checking; first open only shows the welcome to people with no workouts yet.
+    var showWelcome by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) {
+        val prefs = container.preferencesStore.state.value
+        showWelcome = if (prefs.hasSeenWelcome) {
+            false
+        } else {
+            val hasHistory = runCatching { container.workoutLogRepository.getAllLogsOnce().isNotEmpty() }
+                .getOrDefault(false)
+            if (hasHistory) container.preferencesStore.markWelcomeSeen()
+            !hasHistory
+        }
+    }
     var askedNotificationPermission by remember { mutableStateOf(false) }
     var checkInInitialMetric by remember { mutableStateOf<BodyMetricType?>(null) }
     var checkInOpenHeight by remember { mutableStateOf(false) }
@@ -258,6 +284,9 @@ private fun SculptFlowRoot(container: AppContainer) {
                 }
                 is TrainEffect.OpenScratchCard -> {
                     pendingCelebrationPerk = effect.perk
+                }
+                is TrainEffect.PersonalRecord -> {
+                    pendingRecord = effect.hit
                 }
             }
         }
@@ -385,11 +414,48 @@ private fun SculptFlowRoot(container: AppContainer) {
                                 state = trainState,
                                 onEvent = trainViewModel::onEvent,
                                 onOpenUnlockedPerk = { perk -> pendingCelebrationPerk = perk },
+                                onStartLiveWorkout = {
+                                    trainViewModel.markLiveSessionStarted()
+                                    navController.navigate(LiveWorkoutRoute) { launchSingleTop = true }
+                                },
                                 onOpenAddExercises = { dayType ->
                                     libraryViewModel.onEvent(LibraryEvent.SetTargetRoutineDay(dayType))
                                     navController.navigate(LibraryRoute) {
                                         launchSingleTop = true
                                     }
+                                }
+                            )
+                        }
+                        composable<LiveWorkoutRoute>(
+                            enterTransition = {
+                                if (reducedMotion) fadeIn(tween(90))
+                                else slideInVertically(tween(320)) { h -> h / 3 } + fadeIn(tween(220))
+                            },
+                            popExitTransition = {
+                                if (reducedMotion) fadeOut(tween(90))
+                                else slideOutVertically(tween(260)) { h -> h / 3 } + fadeOut(tween(200))
+                            }
+                        ) {
+                            val trainState by trainViewModel.uiState.collectAsStateWithLifecycle()
+                            val liveStart by trainViewModel.liveSessionStart.collectAsStateWithLifecycle()
+                            val view = LocalView.current
+                            DisposableEffect(view) {
+                                // Keep the screen on for the whole live session.
+                                view.keepScreenOn = true
+                                onDispose { view.keepScreenOn = false }
+                            }
+                            LiveWorkoutScreen(
+                                state = trainState,
+                                sessionStartedAtMs = liveStart
+                                    ?.takeIf { it.first == trainState.selectedDateIso }
+                                    ?.second,
+                                onEvent = trainViewModel::onEvent,
+                                onMinimize = { navController.popBackStack() },
+                                onFinish = {
+                                    if (trainState.completedExerciseCount > 0) {
+                                        trainViewModel.onEvent(TrainEvent.OpenRecap)
+                                    }
+                                    navController.popBackStack()
                                 }
                             )
                         }
@@ -463,7 +529,8 @@ private fun SculptFlowRoot(container: AppContainer) {
 
                     val isFullScreenSubRoute =
                         currentDestination?.hasRoute<BodyCheckInRoute>() == true ||
-                        currentDestination?.hasRoute<LibraryRoute>() == true
+                        currentDestination?.hasRoute<LibraryRoute>() == true ||
+                        currentDestination?.hasRoute<LiveWorkoutRoute>() == true
 
                     val isBodyCheckIn = currentDestination?.hasRoute<BodyCheckInRoute>() == true
                     val snackbarBottom = when {
@@ -496,6 +563,12 @@ private fun SculptFlowRoot(container: AppContainer) {
                             onDismiss = { pendingCelebrationPerk = null }
                         )
                     }
+
+                    PersonalRecordCelebration(
+                        hit = pendingRecord,
+                        weightUnit = progressState.weightUnit,
+                        onDismiss = { pendingRecord = null }
+                    )
 
                     // Floating Studio Liquid Glass Navigation Capsule (hidden on full-screen sub-routes)
                     if (!isFullScreenSubRoute) {
@@ -539,6 +612,25 @@ private fun SculptFlowRoot(container: AppContainer) {
                             modifier = Modifier.align(Alignment.BottomCenter)
                         )
                     }
+
+                    if (showWelcome == true) {
+                        val finishWelcome = {
+                            container.preferencesStore.markWelcomeSeen()
+                            showWelcome = false
+                        }
+                        BackHandler(onBack = finishWelcome)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pointerInput(Unit) { detectTapGestures { } }
+                        ) {
+                            WelcomeScreen(
+                                weightUnit = moreState.weightUnit,
+                                onSelectWeightUnit = { unit -> moreViewModel.onEvent(MoreEvent.SetWeightUnit(unit)) },
+                                onDone = finishWelcome
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -552,6 +644,7 @@ private fun routeOrder(route: String?): Int = when {
     route?.contains("MoreRoute") == true -> 3
     route?.contains("BodyCheckInRoute") == true -> 4
     route?.contains("LibraryRoute") == true -> 5
+    route?.contains("LiveWorkoutRoute") == true -> 6
     else -> 0
 }
 

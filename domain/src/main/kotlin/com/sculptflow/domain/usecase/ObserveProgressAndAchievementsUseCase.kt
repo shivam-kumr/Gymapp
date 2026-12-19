@@ -272,6 +272,7 @@ class ObserveProgressAndAchievementsUseCase(
         val weekStartIso = weekDates.first().toString()
         val todayIso = today.toString()
         val weekMuscleSets = mutableMapOf<MuscleGroup, Int>()
+        val weekMuscleExercises = mutableMapOf<MuscleGroup, LinkedHashSet<String>>()
         var weekWorkouts = 0
         var weekVol = 0.0
         var weekSets = 0
@@ -303,6 +304,8 @@ class ObserveProgressAndAchievementsUseCase(
                     } else {
                         weekSets += sets
                         weekMuscleSets[entry.muscleGroup] = (weekMuscleSets[entry.muscleGroup] ?: 0) + sets
+                        weekMuscleExercises.getOrPut(entry.muscleGroup) { linkedSetOf() }
+                            .add(entry.exerciseName)
                         val repsFallback = parseAverageReps(entry.completedReps) ?: ex?.defaultReps ?: 10
                         val weightFallback = entry.weightKg ?: 0.0
                         weekVol += if (completedPerSet.isNotEmpty()) {
@@ -338,7 +341,9 @@ class ObserveProgressAndAchievementsUseCase(
             radarAxes = radar,
             weekWorkoutsCount = weekWorkouts,
             weekVolumeKg = weekVol,
-            weekSetsCount = weekSets
+            weekSetsCount = weekSets,
+            setsByMuscle = weekMuscleSets.filterKeys { it != MuscleGroup.CARDIO },
+            exercisesByMuscle = weekMuscleExercises.mapValues { (_, names) -> names.toList() }
         )
     }
 
@@ -398,7 +403,7 @@ class ObserveProgressAndAchievementsUseCase(
                     val reps = parseAverageReps(entry.completedReps)
                         ?: catalogMap[entry.exerciseId]?.defaultReps
                         ?: 10
-                    val epley1Rm = ((weight * (1.0 + reps / 30.0)) * 10.0).roundToInt() / 10.0
+                    val epley1Rm = StrengthMath.estimatedOneRepMaxKg(weight, reps)
                     ExerciseStrengthPoint(
                         dateIso = day.dateIso,
                         weightKg = ((weight * 10.0).roundToInt() / 10.0),
@@ -414,7 +419,12 @@ class ObserveProgressAndAchievementsUseCase(
 
         if (points.isEmpty()) return null
         val displayName = catalogMap[resolvedGroup]?.name ?: points.last().second
-        val seriesPoints = points.map { it.first }
+        var runningBest = 0.0
+        val seriesPoints = points.map { it.first }.mapIndexed { index, point ->
+            val isRecord = index > 0 && point.estimated1RmKg > runningBest + 0.05
+            runningBest = maxOf(runningBest, point.estimated1RmKg)
+            point.copy(isPersonalRecord = isRecord)
+        }
         return ExerciseStrengthSeries(
             prGroupId = resolvedGroup,
             exerciseName = displayName,

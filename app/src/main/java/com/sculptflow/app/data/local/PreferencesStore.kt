@@ -30,7 +30,8 @@ data class UserPreferences(
     val gymReminderEnabled: Boolean = false,
     val gymReminderHour: Int = 19,
     val gymReminderMinute: Int = 0,
-    val streakSaverEnabled: Boolean = true
+    val streakSaverEnabled: Boolean = true,
+    val hasSeenWelcome: Boolean = false
 )
 
 class PreferencesStore(context: Context) {
@@ -82,8 +83,14 @@ class PreferencesStore(context: Context) {
             gymReminderEnabled = prefs.getBoolean(KEY_REMINDER_ENABLED, false),
             gymReminderHour = prefs.getInt(KEY_REMINDER_HOUR, 19).coerceIn(5, 22),
             gymReminderMinute = prefs.getInt(KEY_REMINDER_MINUTE, 0).coerceIn(0, 59),
-            streakSaverEnabled = prefs.getBoolean(KEY_STREAK_SAVER, true)
+            streakSaverEnabled = prefs.getBoolean(KEY_STREAK_SAVER, true),
+            hasSeenWelcome = prefs.getBoolean(KEY_WELCOME_SEEN, false)
         )
+    }
+
+    fun markWelcomeSeen() {
+        prefs.edit().putBoolean(KEY_WELCOME_SEEN, true).apply()
+        _state.value = _state.value.copy(hasSeenWelcome = true)
     }
 
     fun setThemeMode(mode: AppThemeMode) {
@@ -236,6 +243,7 @@ class PreferencesStore(context: Context) {
         private const val KEY_REMINDER_HOUR = "gym_reminder_hour"
         private const val KEY_REMINDER_MINUTE = "gym_reminder_minute"
         private const val KEY_STREAK_SAVER = "streak_saver_enabled"
+        private const val KEY_WELCOME_SEEN = "welcome_seen"
         const val KEY_WIDGET_SPLIT = "widget_split_label"
         const val KEY_WIDGET_STREAK = "widget_streak_days"
         const val KEY_WIDGET_FREEZES = "widget_freezes_left"

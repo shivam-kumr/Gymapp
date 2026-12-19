@@ -1,6 +1,8 @@
 package com.sculptflow.app.designsystem.components
 
+import android.content.Context
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -51,18 +53,12 @@ fun ExerciseAssetImage(
     val reducedMotion = LocalReducedMotion.current
     val assetPath = "exercises/$assetFolder/${frameIndex.coerceIn(0, 1)}.jpg"
 
-    val bitmapState = produceState<ImageBitmap?>(initialValue = null, key1 = assetFolder, key2 = frameIndex) {
-        value = if (assetFolder.isBlank()) {
-            null
-        } else {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    context.assets.open(assetPath).use { stream ->
-                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                    }
-                }.getOrNull()
-            }
-        }
+    val bitmapState = produceState(
+        initialValue = ExerciseFrameCache.peek(assetPath),
+        key1 = assetFolder,
+        key2 = frameIndex
+    ) {
+        value = if (assetFolder.isBlank()) null else ExerciseFrameCache.load(context, assetPath)
     }
 
     val outlineColor = if (darkTheme) {
@@ -110,5 +106,29 @@ fun ExerciseAssetImage(
                 }
             }
         }
+    }
+}
+
+/**
+ * Small in-memory cache of decoded exercise frames. Lists, the guide sheet and the live
+ * workout screen show the same photos over and over; decoding each once keeps scrolling smooth
+ * and lets the demo loop swap frames without a flash.
+ */
+object ExerciseFrameCache {
+    private val cache = object : LruCache<String, ImageBitmap>(48) {}
+
+    fun peek(assetPath: String): ImageBitmap? = cache.get(assetPath)
+
+    suspend fun load(context: Context, assetPath: String): ImageBitmap? {
+        cache.get(assetPath)?.let { return it }
+        val decoded = withContext(Dispatchers.IO) {
+            runCatching {
+                context.assets.open(assetPath).use { stream ->
+                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+        if (decoded != null) cache.put(assetPath, decoded)
+        return decoded
     }
 }

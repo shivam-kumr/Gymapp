@@ -72,7 +72,9 @@ data class ExerciseStrengthPoint(
     val weightKg: Double,
     val repsCount: Int,
     val repsLabel: String,
-    val estimated1RmKg: Double
+    val estimated1RmKg: Double,
+    /** True when this session set a new best estimated 1RM at the time it was logged. */
+    val isPersonalRecord: Boolean = false
 )
 
 data class ExerciseStrengthSeries(
