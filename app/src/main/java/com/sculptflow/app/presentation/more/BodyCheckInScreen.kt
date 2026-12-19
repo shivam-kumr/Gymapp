@@ -518,11 +518,7 @@ fun BodyCheckInScreen(
                 AnimatedContent(
                     targetState = activeTab,
                     transitionSpec = {
-                        if (reducedMotion) {
-                            fadeIn(tween(90)) togetherWith fadeOut(tween(90))
-                        } else {
-                            (fadeIn(tween(220)) togetherWith fadeOut(tween(140)))
-                        }
+                        SculptMotion.labelCrossfadeTransform(reducedMotion)
                     },
                     label = "activeDialSwitch"
                 ) { currentTab ->
@@ -671,7 +667,11 @@ fun BodyCheckInScreen(
                                             }
                                         }
 
-                                        AnimatedVisibility(visible = showGoalEditor) {
+                                        AnimatedVisibility(
+                                            visible = showGoalEditor,
+                                            enter = SculptMotion.expandRevealEnter(reducedMotion),
+                                            exit = SculptMotion.expandRevealExit(reducedMotion)
+                                        ) {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 verticalAlignment = Alignment.CenterVertically,
@@ -1318,12 +1318,18 @@ fun BodyCheckInScreen(
                             activeTab is CheckInPickerTab.Height && hasModifiedHeightProfile -> "Save Height & Check-In"
                             else -> "Save Check-In"
                         }
-                        Text(
-                            text = ctaLabel,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        AnimatedContent(
+                            targetState = ctaLabel,
+                            transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
+                            label = "checkInSaveCtaLabel"
+                        ) { text ->
+                            Text(
+                                text = text,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
             }

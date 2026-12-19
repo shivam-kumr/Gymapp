@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -13,8 +14,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -368,47 +371,44 @@ private fun SculptFlowRoot(container: AppContainer) {
                         navController = navController,
                         startDestination = TrainRoute,
                         enterTransition = {
-                            if (reducedMotion) {
-                                fadeIn(tween(90))
-                            } else {
-                                val from = routeOrder(initialState.destination.route)
-                                val to = routeOrder(targetState.destination.route)
-                                val forward = to >= from
-                                slideInHorizontally(tween(240)) { w -> if (forward) w / 6 else -w / 6 } +
-                                    fadeIn(tween(200))
-                            }
+                            val from = routeOrder(initialState.destination.route)
+                            val to = routeOrder(targetState.destination.route)
+                            SculptMotion.navEnter(forward = to >= from, reducedMotion = reducedMotion)
                         },
                         exitTransition = {
-                            if (reducedMotion) {
-                                fadeOut(tween(90))
-                            } else {
-                                val from = routeOrder(initialState.destination.route)
-                                val to = routeOrder(targetState.destination.route)
-                                val forward = to >= from
-                                slideOutHorizontally(tween(200)) { w -> if (forward) -w / 6 else w / 6 } +
-                                    fadeOut(tween(160))
-                            }
+                            val from = routeOrder(initialState.destination.route)
+                            val to = routeOrder(targetState.destination.route)
+                            SculptMotion.navExit(forward = to >= from, reducedMotion = reducedMotion)
                         },
                         popEnterTransition = {
-                            if (reducedMotion) {
-                                fadeIn(tween(90))
-                            } else {
-                                slideInHorizontally(tween(240)) { w -> -w / 5 } + fadeIn(tween(200))
-                            }
+                            SculptMotion.navPopEnter(reducedMotion = reducedMotion)
                         },
                         popExitTransition = {
-                            if (reducedMotion) {
-                                fadeOut(tween(90))
-                            } else {
-                                slideOutHorizontally(tween(200)) { w -> w / 5 } + fadeOut(tween(160))
-                            }
+                            SculptMotion.navPopExit(reducedMotion = reducedMotion)
                         },
                         modifier = Modifier
                             .fillMaxSize()
                             .hazeSource(state = hazeState)
                             .statusBarsPadding()
                     ) {
-                        composable<TrainRoute> {
+                        composable<TrainRoute>(
+                            exitTransition = {
+                                if (targetState.destination.hasRoute<LiveWorkoutRoute>()) {
+                                    SculptMotion.modalBackdropExit(reducedMotion)
+                                } else {
+                                    val from = routeOrder(initialState.destination.route)
+                                    val to = routeOrder(targetState.destination.route)
+                                    SculptMotion.navExit(forward = to >= from, reducedMotion = reducedMotion)
+                                }
+                            },
+                            popEnterTransition = {
+                                if (initialState.destination.hasRoute<LiveWorkoutRoute>()) {
+                                    SculptMotion.modalBackdropPopEnter(reducedMotion)
+                                } else {
+                                    SculptMotion.navPopEnter(reducedMotion)
+                                }
+                            }
+                        ) {
                             val trainState by trainViewModel.uiState.collectAsStateWithLifecycle()
                             TrainScreen(
                                 state = trainState,
@@ -427,14 +427,10 @@ private fun SculptFlowRoot(container: AppContainer) {
                             )
                         }
                         composable<LiveWorkoutRoute>(
-                            enterTransition = {
-                                if (reducedMotion) fadeIn(tween(90))
-                                else slideInVertically(tween(320)) { h -> h / 3 } + fadeIn(tween(220))
-                            },
-                            popExitTransition = {
-                                if (reducedMotion) fadeOut(tween(90))
-                                else slideOutVertically(tween(260)) { h -> h / 3 } + fadeOut(tween(200))
-                            }
+                            enterTransition = { SculptMotion.modalEnter(reducedMotion) },
+                            exitTransition = { SculptMotion.modalExit(reducedMotion) },
+                            popEnterTransition = { SculptMotion.modalEnter(reducedMotion) },
+                            popExitTransition = { SculptMotion.modalExit(reducedMotion) }
                         ) {
                             val trainState by trainViewModel.uiState.collectAsStateWithLifecycle()
                             val liveStart by trainViewModel.liveSessionStart.collectAsStateWithLifecycle()
@@ -570,8 +566,23 @@ private fun SculptFlowRoot(container: AppContainer) {
                         onDismiss = { pendingRecord = null }
                     )
 
-                    // Floating Studio Liquid Glass Navigation Capsule (hidden on full-screen sub-routes)
-                    if (!isFullScreenSubRoute) {
+                    // Floating Studio Liquid Glass Navigation Capsule (slides out on full-screen sub-routes)
+                    AnimatedVisibility(
+                        visible = !isFullScreenSubRoute,
+                        enter = if (reducedMotion) {
+                            fadeIn(tween(SculptMotion.DURATION_INSTANT_MS))
+                        } else {
+                            slideInVertically(SculptMotion.fastTween(false)) { it } +
+                                fadeIn(SculptMotion.fastTween(false))
+                        },
+                        exit = if (reducedMotion) {
+                            fadeOut(tween(SculptMotion.DURATION_INSTANT_MS))
+                        } else {
+                            slideOutVertically(SculptMotion.fastExitTween(false)) { it } +
+                                fadeOut(SculptMotion.fastExitTween(false))
+                        },
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    ) {
                         CompactFixedLiquidGlassBar(
                             isTrainSelected = currentDestination?.hasRoute<TrainRoute>() == true,
                             isCalendarSelected = currentDestination?.hasRoute<CalendarRoute>() == true,
@@ -608,12 +619,20 @@ private fun SculptFlowRoot(container: AppContainer) {
                                     launchSingleTop = true
                                     restoreState = true
                                 }
-                            },
-                            modifier = Modifier.align(Alignment.BottomCenter)
+                            }
                         )
                     }
 
-                    if (showWelcome == true) {
+                    AnimatedVisibility(
+                        visible = showWelcome == true,
+                        enter = fadeIn(SculptMotion.fastTween(reducedMotion)),
+                        exit = if (reducedMotion) {
+                            fadeOut(tween(SculptMotion.DURATION_INSTANT_MS))
+                        } else {
+                            fadeOut(SculptMotion.exitTween(false)) +
+                                scaleOut(SculptMotion.exitTween(false), targetScale = 1.03f)
+                        }
+                    ) {
                         val finishWelcome = {
                             container.preferencesStore.markWelcomeSeen()
                             showWelcome = false
@@ -778,6 +797,11 @@ private fun CompactGlassTabItem(
         animationSpec = SculptMotion.dayColorSpec(reducedMotion),
         label = "tabPillBg"
     )
+    val pillScaleX by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.55f,
+        animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
+        label = "tabPillScaleX"
+    )
     val iconScale by animateFloatAsState(
         targetValue = if (selected && !reducedMotion) 1.08f else 1f,
         animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
@@ -810,11 +834,16 @@ private fun CompactGlassTabItem(
             modifier = Modifier
                 .padding(bottom = 2.dp)
                 .width(50.dp)
-                .height(28.dp)
-                .clip(SculptShapes.PillRadius)
-                .background(activePillColor),
+                .height(28.dp),
             contentAlignment = Alignment.Center
         ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { scaleX = pillScaleX }
+                    .clip(SculptShapes.PillRadius)
+                    .background(activePillColor)
+            )
             Icon(
                 imageVector = icon,
                 contentDescription = label,
@@ -827,16 +856,24 @@ private fun CompactGlassTabItem(
                     }
             )
 
-            if (badgeText != null) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = badgeText != null,
+                enter = scaleIn(
+                    animationSpec = if (reducedMotion) tween(0) else SculptMotion.bouncySpring(),
+                    initialScale = 0.5f
+                ) + fadeIn(SculptMotion.fastTween(reducedMotion)),
+                exit = scaleOut(SculptMotion.fastExitTween(reducedMotion), targetScale = 0.6f) +
+                    fadeOut(SculptMotion.fastExitTween(reducedMotion)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 2.dp, y = (-2).dp)
+            ) {
                 Surface(
                     shape = SculptShapes.PillRadius,
-                    color = accent.primary,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 2.dp, y = (-2).dp)
+                    color = accent.primary
                 ) {
                     Text(
-                        text = badgeText,
+                        text = badgeText.orEmpty(),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -848,7 +885,8 @@ private fun CompactGlassTabItem(
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                     )
                 }
-            } else if (showPulseDot) {
+            }
+            if (badgeText == null && showPulseDot) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)

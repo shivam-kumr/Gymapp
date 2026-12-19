@@ -2,8 +2,12 @@ package com.sculptflow.app.presentation.train
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -260,6 +265,16 @@ fun ExerciseWorkoutCard(
                 Spacer(modifier = Modifier.width(6.dp))
 
                 if (isResistance) {
+                    val chevronRotation by animateFloatAsState(
+                        targetValue = if (isExpanded) 180f else 0f,
+                        animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
+                        label = "setsChevronRotation"
+                    )
+                    val setsTint by animateColorAsState(
+                        targetValue = if (isExpanded) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = SculptMotion.fastTween(reducedMotion),
+                        label = "setsTint"
+                    )
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
@@ -274,18 +289,30 @@ fun ExerciseWorkoutCard(
                             Text(
                                 text = "Sets",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (isExpanded) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = setsTint
                             )
                             Icon(
-                                imageVector = if (isExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
                                 contentDescription = "Toggle inline sets",
-                                tint = if (isExpanded) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(17.dp)
+                                tint = setsTint,
+                                modifier = Modifier
+                                    .size(17.dp)
+                                    .graphicsLayer { rotationZ = chevronRotation }
                             )
                         }
                     }
                 }
 
+                val checkBg by animateColorAsState(
+                    targetValue = if (isCompleted) accent.primary else Color.Transparent,
+                    animationSpec = SculptMotion.dayColorSpec(reducedMotion),
+                    label = "exCheckBg"
+                )
+                val checkBorder by animateColorAsState(
+                    targetValue = if (isCompleted) accent.primary else MaterialTheme.colorScheme.outline,
+                    animationSpec = SculptMotion.dayColorSpec(reducedMotion),
+                    label = "exCheckBorder"
+                )
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -301,15 +328,23 @@ fun ExerciseWorkoutCard(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(if (isCompleted) accent.primary else Color.Transparent)
+                            .background(checkBg)
                             .border(
                                 width = 1.6.dp,
-                                color = if (isCompleted) accent.primary else MaterialTheme.colorScheme.outline,
+                                color = checkBorder,
                                 shape = CircleShape
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (isCompleted) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isCompleted,
+                            enter = scaleIn(
+                                animationSpec = if (reducedMotion) tween(0) else SculptMotion.bouncySpring(),
+                                initialScale = 0.4f
+                            ) + fadeIn(SculptMotion.fastTween(reducedMotion)),
+                            exit = scaleOut(SculptMotion.fastExitTween(reducedMotion), targetScale = 0.5f) +
+                                fadeOut(SculptMotion.fastExitTween(reducedMotion))
+                        ) {
                             Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = "Completed",
@@ -323,8 +358,8 @@ fun ExerciseWorkoutCard(
 
             AnimatedVisibility(
                 visible = isExpanded && isResistance,
-                enter = expandVertically(),
-                exit = shrinkVertically()
+                enter = SculptMotion.expandRevealEnter(reducedMotion),
+                exit = SculptMotion.expandRevealExit(reducedMotion)
             ) {
                 InlineHevySetTable(
                     exercise = exercise,

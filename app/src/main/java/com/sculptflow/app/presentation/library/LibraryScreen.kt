@@ -1,5 +1,13 @@
 package com.sculptflow.app.presentation.library
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.material.icons.rounded.SearchOff
 import com.sculptflow.app.designsystem.components.SculptEmptyState
 import androidx.compose.foundation.BorderStroke
@@ -42,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +66,7 @@ import com.sculptflow.app.designsystem.components.MuscleFilterPill
 import com.sculptflow.app.designsystem.components.MustPerformBadge
 import com.sculptflow.app.designsystem.components.rememberBottomNavClearance
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
+import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
 import com.sculptflow.app.designsystem.theme.SculptMotion
 import com.sculptflow.app.designsystem.theme.SculptPalette
@@ -76,6 +86,7 @@ fun LibraryScreen(
 ) {
     val accent = LocalSplitAccent.current
     val darkTheme = LocalDarkTheme.current
+    val reducedMotion = LocalReducedMotion.current
     val bottomClearance = rememberBottomNavClearance(28.dp)
 
     LazyColumn(
@@ -137,7 +148,15 @@ fun LibraryScreen(
                     )
                 },
                 trailingIcon = {
-                    if (state.searchQuery.isNotEmpty()) {
+                    AnimatedVisibility(
+                        visible = state.searchQuery.isNotEmpty(),
+                        enter = scaleIn(
+                            animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
+                            initialScale = 0.6f
+                        ) + fadeIn(SculptMotion.fastTween(reducedMotion)),
+                        exit = scaleOut(SculptMotion.fastExitTween(reducedMotion), targetScale = 0.7f) +
+                            fadeOut(SculptMotion.fastExitTween(reducedMotion))
+                    ) {
                         IconButton(onClick = { onEvent(LibraryEvent.SearchQueryChanged("")) }) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
@@ -261,11 +280,20 @@ fun LibraryScreen(
                 )
             val isAddedAnywhere = state.addedByDay.values.any { exercise.id in it }
             val highlightAdded = isAddedToTarget || (targetDay == null && isAddedAnywhere)
+            val cardBorder by animateColorAsState(
+                targetValue = if (highlightAdded) accent.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline,
+                animationSpec = SculptMotion.fastTween(reducedMotion),
+                label = "libCardBorder"
+            )
 
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .animateItem()
+                    .animateItem(
+                        fadeInSpec = SculptMotion.fastTween(reducedMotion),
+                        fadeOutSpec = SculptMotion.fastExitTween(reducedMotion),
+                        placementSpec = if (reducedMotion) null else SculptMotion.snappySpring()
+                    )
                     .sculptPressScale(cardInteraction, SculptMotion.CARD_PRESS_SCALE)
                     .clip(SculptShapes.RowRadius)
                     .clickable(interactionSource = cardInteraction, indication = null) {
@@ -273,10 +301,7 @@ fun LibraryScreen(
                     },
                 shape = SculptShapes.RowRadius,
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (highlightAdded) accent.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline
-                )
+                border = BorderStroke(width = 1.dp, color = cardBorder)
             ) {
                 Row(
                     modifier = Modifier
@@ -332,6 +357,16 @@ fun LibraryScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val addInteraction = remember("add_${exercise.id}") { MutableInteractionSource() }
+                        val addBg by animateColorAsState(
+                            targetValue = if (highlightAdded) accent.primary else accent.softContainer,
+                            animationSpec = SculptMotion.fastTween(reducedMotion),
+                            label = "libAddBg"
+                        )
+                        val addBorder by animateColorAsState(
+                            targetValue = if (highlightAdded) accent.primary else accent.primary.copy(alpha = 0.40f),
+                            animationSpec = SculptMotion.fastTween(reducedMotion),
+                            label = "libAddBorder"
+                        )
                         Surface(
                             modifier = Modifier
                                 .size(34.dp)
@@ -341,19 +376,22 @@ fun LibraryScreen(
                                     onEvent(LibraryEvent.RequestAddExercise(exercise))
                                 },
                             shape = CircleShape,
-                            color = if (highlightAdded) accent.primary else accent.softContainer,
-                            border = BorderStroke(
-                                1.dp,
-                                if (highlightAdded) accent.primary else accent.primary.copy(alpha = 0.40f)
-                            )
+                            color = addBg,
+                            border = BorderStroke(1.dp, addBorder)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (highlightAdded) Icons.Rounded.Check else Icons.Rounded.Add,
-                                    contentDescription = if (highlightAdded) "Added to routine" else "Add to routine",
-                                    tint = if (highlightAdded) Color.White else accent.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                AnimatedContent(
+                                    targetState = highlightAdded,
+                                    transitionSpec = { SculptMotion.iconSwapTransform(reducedMotion) },
+                                    label = "libAddIcon"
+                                ) { added ->
+                                    Icon(
+                                        imageVector = if (added) Icons.Rounded.Check else Icons.Rounded.Add,
+                                        contentDescription = if (added) "Added to routine" else "Add to routine",
+                                        tint = if (added) Color.White else accent.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                         Icon(
@@ -493,9 +531,20 @@ private fun SelectTargetRoutineSheet(
                 style = MaterialTheme.typography.bodyMedium,
                 color = accent.primary
             )
+            val reducedMotion = LocalReducedMotion.current
             routines.forEach { day ->
                 val isAdded = day in addedInDays
                 val interaction = remember(day) { MutableInteractionSource() }
+                val rowBg by animateColorAsState(
+                    targetValue = if (isAdded) accent.softContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                    label = "pickerRowBg"
+                )
+                val rowBorder by animateColorAsState(
+                    targetValue = if (isAdded) accent.primary else MaterialTheme.colorScheme.outline,
+                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                    label = "pickerRowBorder"
+                )
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -505,8 +554,8 @@ private fun SelectTargetRoutineSheet(
                             onSelectDay(day)
                         },
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isAdded) accent.softContainer else MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(1.dp, if (isAdded) accent.primary else MaterialTheme.colorScheme.outline)
+                    color = rowBg,
+                    border = BorderStroke(1.dp, rowBorder)
                 ) {
                     Row(
                         modifier = Modifier
@@ -520,11 +569,17 @@ private fun SelectTargetRoutineSheet(
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = if (isAdded) accent.onSoftContainer else MaterialTheme.colorScheme.onSurface
                         )
-                        Icon(
-                            imageVector = if (isAdded) Icons.Rounded.Check else Icons.Rounded.Add,
-                            contentDescription = null,
-                            tint = if (isAdded) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        AnimatedContent(
+                            targetState = isAdded,
+                            transitionSpec = { SculptMotion.iconSwapTransform(reducedMotion) },
+                            label = "pickerRowIcon"
+                        ) { added ->
+                            Icon(
+                                imageVector = if (added) Icons.Rounded.Check else Icons.Rounded.Add,
+                                contentDescription = null,
+                                tint = if (added) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

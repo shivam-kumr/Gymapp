@@ -3,6 +3,7 @@ package com.sculptflow.app.presentation.train
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -174,20 +175,29 @@ fun TrainScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = state.selectedDayType.label,
-                        style = MaterialTheme.typography.headlineLarge.let { base ->
-                            if (state.selectedDayType.label.length > 9) {
-                                base.copy(fontSize = 23.sp, lineHeight = 28.sp)
-                            } else {
-                                base
-                            }
+                    AnimatedContent(
+                        targetState = state.activeUnifiedTab to state.selectedDayType.label,
+                        transitionSpec = {
+                            val forward = targetState.first.ordinal >= initialState.first.ordinal
+                            SculptMotion.directionalTabTransform(forward = forward, reducedMotion = reducedMotion)
                         },
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        label = "trainHeaderTitle",
                         modifier = Modifier.weight(1f)
-                    )
+                    ) { (_, label) ->
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.headlineLarge.let { base ->
+                                if (label.length > 9) {
+                                    base.copy(fontSize = 23.sp, lineHeight = 28.sp)
+                                } else {
+                                    base
+                                }
+                            },
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
                     Spacer(modifier = Modifier.width(10.dp))
 
@@ -332,6 +342,11 @@ fun TrainScreen(
             if (state.selectedDateIso != todayIso) {
                 item(key = "past_date_banner") {
                     Surface(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = SculptMotion.fastTween(reducedMotion),
+                            fadeOutSpec = SculptMotion.fastExitTween(reducedMotion),
+                            placementSpec = if (reducedMotion) null else SculptMotion.snappySpring()
+                        ),
                         shape = SculptShapes.RowRadius,
                         color = accent.softContainer.copy(alpha = if (darkTheme) 0.5f else 0.72f),
                         border = BorderStroke(1.dp, accent.primary.copy(alpha = 0.35f))
@@ -369,10 +384,8 @@ fun TrainScreen(
             item(key = "status_banner_host") {
                 AnimatedVisibility(
                     visible = state.sessionStatus != SessionStatus.WORKOUT,
-                    enter = expandVertically(
-                        animationSpec = if (reducedMotion) tween(0) else SculptMotion.gentleSpring()
-                    ) + fadeIn(SculptMotion.fastTween(reducedMotion)),
-                    exit = shrinkVertically() + fadeOut(SculptMotion.fastTween(reducedMotion))
+                    enter = SculptMotion.expandRevealEnter(reducedMotion),
+                    exit = SculptMotion.expandRevealExit(reducedMotion)
                 ) {
                     val isFrozen = state.sessionStatus == SessionStatus.STREAK_FREEZE
                     Surface(
@@ -443,13 +456,19 @@ fun TrainScreen(
                                     state.selectedDayType == state.suggestedDayType -> "SUGGESTED TODAY"
                                     else -> "ACTIVE ROUTINE"
                                 }
-                                Text(
-                                    text = eyebrow,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = accent.primary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                AnimatedContent(
+                                    targetState = eyebrow,
+                                    transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
+                                    label = "heroEyebrow"
+                                ) { text ->
+                                    Text(
+                                        text = text,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = accent.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
 
                                 val progressTitle = when {
                                     state.isWorkoutComplete -> "Session Complete!"
@@ -460,13 +479,19 @@ fun TrainScreen(
                                     else ->
                                         "${state.completedExerciseCount} of ${state.exercises.size} done"
                                 }
-                                Text(
-                                    text = progressTitle,
-                                    style = MaterialTheme.typography.headlineSmall.copy(
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                AnimatedContent(
+                                    targetState = progressTitle,
+                                    transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
+                                    label = "heroProgressTitle"
+                                ) { text ->
+                                    Text(
+                                        text = text,
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
 
                                 val subtitle = when {
                                     state.selectedDayType == WorkoutDayType.REST_CARDIO ->
@@ -477,11 +502,17 @@ fun TrainScreen(
                                         "All Key Lifts done for today!"
                                     else -> "Ready to lift"
                                 }
-                                Text(
-                                    text = subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                AnimatedContent(
+                                    targetState = subtitle,
+                                    transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
+                                    label = "heroSubtitle"
+                                ) { text ->
+                                    Text(
+                                        text = text,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 state.todayCycleTag?.let { cycle ->
                                     Text(
                                         text = "${cycle.label}: ${cycle.guidance}",
@@ -511,22 +542,35 @@ fun TrainScreen(
                         // The one primary action on Train: go into the focused live workout.
                         val canGoLive = state.selectedDayType != WorkoutDayType.STRETCH &&
                             state.exercises.isNotEmpty()
-                        if (canGoLive) {
+                        AnimatedVisibility(
+                            visible = canGoLive,
+                            enter = SculptMotion.expandRevealEnter(reducedMotion),
+                            exit = SculptMotion.expandRevealExit(reducedMotion)
+                        ) {
                             val liveLabel = when {
                                 state.isWorkoutComplete -> "Review workout"
                                 state.completedExerciseCount > 0 ->
                                     "Resume workout  ·  ${state.completedExerciseCount}/${state.exercises.size}"
                                 else -> "Start workout"
                             }
+                            val ctaInteraction = remember { MutableInteractionSource() }
+                            val ctaColor by animateColorAsState(
+                                targetValue = accent.primary,
+                                animationSpec = SculptMotion.dayColorSpec(reducedMotion),
+                                label = "trainStartCtaBg"
+                            )
                             Button(
                                 onClick = onStartLiveWorkout,
+                                interactionSource = ctaInteraction,
                                 shape = SculptShapes.PillRadius,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = accent.primary,
+                                    containerColor = ctaColor,
                                     contentColor = Color.White
                                 ),
                                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .sculptPressScale(ctaInteraction, 0.96f)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.PlayArrow,
@@ -534,7 +578,13 @@ fun TrainScreen(
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = liveLabel, style = MaterialTheme.typography.titleMedium)
+                                AnimatedContent(
+                                    targetState = liveLabel,
+                                    transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
+                                    label = "trainStartCtaLabel"
+                                ) { text ->
+                                    Text(text = text, style = MaterialTheme.typography.titleMedium)
+                                }
                             }
                         }
 
@@ -682,24 +732,35 @@ fun TrainScreen(
                                         tint = waterBlue,
                                         modifier = Modifier.size(13.dp)
                                     )
-                                    Text(
-                                        text = "%.1fL".format(state.hydrationMl / 1000.0),
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = waterBlue,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
+                                    RollingNumericContent(
+                                        targetState = state.hydrationMl,
+                                        label = "headerHydrationMl",
+                                        ascendingByComparison = { o, n -> n >= o }
+                                    ) { ml ->
+                                        Text(
+                                            text = "%.1fL".format(ml / 1000.0),
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = waterBlue,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
+                                val addWaterInteraction = remember { MutableInteractionSource() }
                                 Surface(
                                     shape = SculptShapes.PillRadius,
                                     color = waterBlue.copy(alpha = if (darkTheme) 0.18f else 0.12f),
                                     border = BorderStroke(0.9.dp, waterBlue.copy(alpha = 0.42f)),
                                     modifier = Modifier
+                                        .sculptPressScale(addWaterInteraction, 0.92f)
                                         .clip(SculptShapes.PillRadius)
-                                        .clickable { onEvent(TrainEvent.AddHydration(250)) }
+                                        .clickable(
+                                            interactionSource = addWaterInteraction,
+                                            indication = null
+                                        ) { onEvent(TrainEvent.AddHydration(250)) }
                                 ) {
                                     Text(
                                         text = "+ 250ml",
@@ -836,7 +897,11 @@ fun TrainScreen(
                         onSaveSets = { _, _ -> },
                         onStartTimer = { secs, label -> onEvent(TrainEvent.StartTimer(secs, label)) },
                         onOpenGuide = { onEvent(TrainEvent.OpenGuide(exercise)) },
-                        modifier = Modifier.animateItem()
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = SculptMotion.fastTween(reducedMotion),
+                            fadeOutSpec = SculptMotion.fastExitTween(reducedMotion),
+                            placementSpec = if (reducedMotion) null else SculptMotion.snappySpring()
+                        )
                     )
                 }
             } else {
@@ -861,7 +926,11 @@ fun TrainScreen(
                         onStartTimer = { secs, label -> onEvent(TrainEvent.StartTimer(secs, label)) },
                         onOpenGuide = { onEvent(TrainEvent.OpenGuide(exercise)) },
                         swappedFromName = state.swappedOriginalByDisplayedId[exercise.id]?.name,
-                        modifier = Modifier.animateItem()
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = SculptMotion.fastTween(reducedMotion),
+                            fadeOutSpec = SculptMotion.fastExitTween(reducedMotion),
+                            placementSpec = if (reducedMotion) null else SculptMotion.snappySpring()
+                        )
                     )
                 }
             }
@@ -912,8 +981,8 @@ fun TrainScreen(
         // Opaque High-Contrast Rest/Cardio Timer Dock with Live Draining Progress Bar & Final-5s Pulse
         AnimatedVisibility(
             visible = state.isTimerRunning,
-            enter = fadeIn(SculptMotion.fastTween(reducedMotion)) + slideInVertically { it / 2 },
-            exit = fadeOut(SculptMotion.fastTween(reducedMotion)) + slideOutVertically { it / 2 },
+            enter = SculptMotion.dockEnter(reducedMotion),
+            exit = SculptMotion.dockExit(reducedMotion),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()

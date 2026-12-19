@@ -1,5 +1,6 @@
 package com.sculptflow.app.designsystem.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -257,17 +258,23 @@ fun FittrWingDatePill(
 ) {
     val accent = LocalSplitAccent.current
     val darkTheme = LocalDarkTheme.current
+    val reducedMotion = LocalReducedMotion.current
     val containerColor = if (darkTheme) SculptPalette.SurfaceDark else SculptPalette.SurfaceLight
     val dividerColor = MaterialTheme.colorScheme.outline
+    val borderColor by animateColorAsState(
+        targetValue = if (isAccentHighlight) accent.primary.copy(alpha = 0.55f) else dividerColor,
+        animationSpec = SculptMotion.fastTween(reducedMotion),
+        label = "wingDateBorder"
+    )
+    val prevInteraction = remember { MutableInteractionSource() }
+    val pickInteraction = remember { MutableInteractionSource() }
+    val nextInteraction = remember { MutableInteractionSource() }
 
     Surface(
         modifier = modifier.height(38.dp),
         shape = SculptShapes.PillRadius,
         color = containerColor,
-        border = BorderStroke(
-            0.9.dp,
-            if (isAccentHighlight) accent.primary.copy(alpha = 0.55f) else dividerColor
-        )
+        border = BorderStroke(0.9.dp, borderColor)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically
@@ -276,8 +283,9 @@ fun FittrWingDatePill(
                 modifier = Modifier
                     .width(34.dp)
                     .height(38.dp)
+                    .sculptPressScale(prevInteraction, 0.88f)
                     .semantics { contentDescription = "Previous day" }
-                    .clickable(onClick = onPreviousDay),
+                    .clickable(interactionSource = prevInteraction, indication = null, onClick = onPreviousDay),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -297,8 +305,9 @@ fun FittrWingDatePill(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .height(38.dp)
+                    .sculptPressScale(pickInteraction, 0.96f)
                     .semantics { contentDescription = "Pick any date" }
-                    .clickable(onClick = onPickDate)
+                    .clickable(interactionSource = pickInteraction, indication = null, onClick = onPickDate)
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -309,16 +318,22 @@ fun FittrWingDatePill(
                     tint = if (isAccentHighlight) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(14.dp)
                 )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = if (isAccentHighlight) accent.primary else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                AnimatedContent(
+                    targetState = label,
+                    transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
+                    label = "wingDateLabel"
+                ) { text ->
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = if (isAccentHighlight) accent.primary else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
             Box(
                 modifier = Modifier
@@ -330,8 +345,14 @@ fun FittrWingDatePill(
                 modifier = Modifier
                     .width(34.dp)
                     .height(38.dp)
+                    .sculptPressScale(nextInteraction, 0.88f)
                     .semantics { contentDescription = "Next day" }
-                    .clickable(enabled = canGoNext, onClick = onNextDay),
+                    .clickable(
+                        interactionSource = nextInteraction,
+                        indication = null,
+                        enabled = canGoNext,
+                        onClick = onNextDay
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -362,6 +383,7 @@ fun <T> FittrUnderlineTabs(
     modifier: Modifier = Modifier,
     badgeCountOf: (T) -> Int = { 0 }
 ) {
+    val reducedMotion = LocalReducedMotion.current
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -371,9 +393,29 @@ fun <T> FittrUnderlineTabs(
                 val selected = item == selectedItem
                 val badgeCount = badgeCountOf(item)
                 val interaction = remember(item) { MutableInteractionSource() }
+                val textColor by animateColorAsState(
+                    targetValue = if (selected) {
+                        MaterialTheme.colorScheme.onBackground
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                    label = "underlineTabFg"
+                )
+                val indicatorScale by animateFloatAsState(
+                    targetValue = if (selected) 1f else 0f,
+                    animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
+                    label = "underlineTabScale"
+                )
+                val indicatorColor by animateColorAsState(
+                    targetValue = if (selected) accentColor else Color.Transparent,
+                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                    label = "underlineTabColor"
+                )
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .sculptPressScale(interaction, 0.96f)
                         .clickable(interactionSource = interaction, indication = null) {
                             onSelect(item)
                         },
@@ -390,15 +432,19 @@ fun <T> FittrUnderlineTabs(
                                 fontSize = 14.5.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             ),
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.onBackground
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            color = textColor,
                             maxLines = 1,
                             softWrap = false
                         )
-                        if (badgeCount > 0) {
+                        AnimatedVisibility(
+                            visible = badgeCount > 0,
+                            enter = scaleIn(
+                                animationSpec = if (reducedMotion) tween(0) else SculptMotion.bouncySpring(),
+                                initialScale = 0.5f
+                            ) + fadeIn(SculptMotion.fastTween(reducedMotion)),
+                            exit = scaleOut(SculptMotion.fastExitTween(reducedMotion)) +
+                                fadeOut(SculptMotion.fastExitTween(reducedMotion))
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .size(7.dp)
@@ -411,8 +457,9 @@ fun <T> FittrUnderlineTabs(
                         modifier = Modifier
                             .fillMaxWidth(0.76f)
                             .height(2.5.dp)
+                            .graphicsLayer { scaleX = indicatorScale }
                             .clip(SculptShapes.PillRadius)
-                            .background(if (selected) accentColor else Color.Transparent)
+                            .background(indicatorColor)
                     )
                 }
             }
@@ -447,7 +494,11 @@ fun MuscleFilterPill(
         animationSpec = SculptMotion.fastTween(reducedMotion),
         label = "chipFg"
     )
-    val borderColor = if (selected) accent.primary else MaterialTheme.colorScheme.outline
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) accent.primary else MaterialTheme.colorScheme.outline,
+        animationSpec = SculptMotion.fastTween(reducedMotion),
+        label = "chipBorder"
+    )
 
     Surface(
         modifier = modifier

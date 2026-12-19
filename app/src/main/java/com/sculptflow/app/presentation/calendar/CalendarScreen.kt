@@ -158,10 +158,8 @@ fun CalendarScreen(
             val yesterdayIso = freezeSummary.missedYesterdayDateIso
             AnimatedVisibility(
                 visible = yesterdayIso != null,
-                enter = expandVertically(
-                    animationSpec = if (reducedMotion) tween(0) else SculptMotion.gentleSpring()
-                ) + fadeIn(SculptMotion.fastTween(reducedMotion)),
-                exit = shrinkVertically() + fadeOut(SculptMotion.fastTween(reducedMotion))
+                enter = SculptMotion.expandRevealEnter(reducedMotion),
+                exit = SculptMotion.expandRevealExit(reducedMotion)
             ) {
                 if (yesterdayIso != null) {
                     Surface(
@@ -537,18 +535,10 @@ fun CalendarScreen(
                         AnimatedContent(
                             targetState = state.displayedMonth,
                             transitionSpec = {
-                                if (reducedMotion) {
-                                    ContentTransform(fadeIn(tween(90)), fadeOut(tween(90)))
-                                } else {
-                                    val forward = targetState.isAfter(initialState)
-                                    val enter = slideInHorizontally(tween(220)) { w ->
-                                        if (forward) w / 4 else -w / 4
-                                    } + fadeIn(tween(200))
-                                    val exit = slideOutHorizontally(tween(180)) { w ->
-                                        if (forward) -w / 4 else w / 4
-                                    } + fadeOut(tween(150))
-                                    ContentTransform(enter, exit)
-                                }
+                                SculptMotion.directionalTabTransform(
+                                    forward = targetState.isAfter(initialState),
+                                    reducedMotion = reducedMotion
+                                )
                             },
                             modifier = Modifier.weight(1f),
                             label = "monthTitleSlide"
@@ -588,18 +578,10 @@ fun CalendarScreen(
                     AnimatedContent(
                         targetState = state.displayedMonth,
                         transitionSpec = {
-                            if (reducedMotion) {
-                                ContentTransform(fadeIn(tween(100)), fadeOut(tween(90)))
-                            } else {
-                                val forward = targetState.isAfter(initialState)
-                                val enter = slideInHorizontally(tween(240)) { w ->
-                                    if (forward) w / 3 else -w / 3
-                                } + fadeIn(tween(220))
-                                val exit = slideOutHorizontally(tween(190)) { w ->
-                                    if (forward) -w / 3 else w / 3
-                                } + fadeOut(tween(160))
-                                ContentTransform(enter, exit)
-                            }
+                            SculptMotion.directionalTabTransform(
+                                forward = targetState.isAfter(initialState),
+                                reducedMotion = reducedMotion
+                            )
                         },
                         label = "monthGridSlide"
                     ) { month ->

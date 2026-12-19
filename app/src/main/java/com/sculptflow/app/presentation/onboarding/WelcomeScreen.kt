@@ -1,10 +1,14 @@
 package com.sculptflow.app.presentation.onboarding
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +53,7 @@ import com.sculptflow.app.designsystem.theme.LocalSplitAccent
 import com.sculptflow.app.designsystem.theme.SculptMotion
 import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
+import com.sculptflow.app.designsystem.theme.sculptPressScale
 import com.sculptflow.domain.model.MuscleGroup
 import com.sculptflow.domain.model.WeightUnit
 import kotlinx.coroutines.launch
@@ -127,6 +132,7 @@ fun WelcomeScreen(
             }
         }
 
+        val reducedMotion = LocalReducedMotion.current
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -134,10 +140,15 @@ fun WelcomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (pager.currentPage == 2) {
+            AnimatedVisibility(
+                visible = pager.currentPage == 2,
+                enter = SculptMotion.expandRevealEnter(reducedMotion),
+                exit = SculptMotion.expandRevealExit(reducedMotion)
+            ) {
                 UnitPicker(selected = weightUnit, onSelect = onSelectWeightUnit)
             }
             PagerDots(count = 3, current = pager.currentPage)
+            val ctaInteraction = remember { MutableInteractionSource() }
             Button(
                 onClick = {
                     if (pager.currentPage < 2) {
@@ -146,15 +157,24 @@ fun WelcomeScreen(
                         onDone()
                     }
                 },
+                interactionSource = ctaInteraction,
                 shape = SculptShapes.PillRadius,
                 colors = ButtonDefaults.buttonColors(containerColor = accent.primary, contentColor = Color.White),
                 contentPadding = PaddingValues(vertical = 16.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .sculptPressScale(ctaInteraction, 0.96f)
             ) {
-                Text(
-                    text = if (pager.currentPage < 2) "Next" else "Let's train",
-                    style = MaterialTheme.typography.titleMedium
-                )
+                AnimatedContent(
+                    targetState = if (pager.currentPage < 2) "Next" else "Let's train",
+                    transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
+                    label = "welcomeCtaLabel"
+                ) { text ->
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
             }
         }
     }
@@ -297,6 +317,7 @@ private fun SetRowPreview() {
 @Composable
 private fun UnitPicker(selected: WeightUnit, onSelect: (WeightUnit) -> Unit) {
     val accent = LocalSplitAccent.current
+    val reducedMotion = LocalReducedMotion.current
     Row(
         modifier = Modifier
             .clip(SculptShapes.PillRadius)
@@ -306,17 +327,29 @@ private fun UnitPicker(selected: WeightUnit, onSelect: (WeightUnit) -> Unit) {
     ) {
         WeightUnit.entries.forEach { unit ->
             val isOn = unit == selected
+            val interaction = remember(unit) { MutableInteractionSource() }
+            val bg by animateColorAsState(
+                targetValue = if (isOn) accent.primary else Color.Transparent,
+                animationSpec = SculptMotion.fastTween(reducedMotion),
+                label = "welcomeUnitBg"
+            )
+            val fg by animateColorAsState(
+                targetValue = if (isOn) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                animationSpec = SculptMotion.fastTween(reducedMotion),
+                label = "welcomeUnitFg"
+            )
             Box(
                 modifier = Modifier
+                    .sculptPressScale(interaction, 0.94f)
                     .clip(SculptShapes.PillRadius)
-                    .background(if (isOn) accent.primary else Color.Transparent)
-                    .clickable { onSelect(unit) }
+                    .background(bg)
+                    .clickable(interactionSource = interaction, indication = null) { onSelect(unit) }
                     .padding(horizontal = 22.dp, vertical = 10.dp)
             ) {
                 Text(
                     text = "I lift in ${unit.label}",
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (isOn) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = fg
                 )
             }
         }

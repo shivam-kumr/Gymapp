@@ -6,6 +6,10 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,6 +87,7 @@ import com.sculptflow.app.designsystem.components.LiquidGlassSurface
 import com.sculptflow.app.designsystem.components.SculptSwitch
 import com.sculptflow.app.designsystem.components.rememberBottomNavClearance
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
+import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
 import com.sculptflow.app.designsystem.theme.RollingNumericContent
 import com.sculptflow.app.designsystem.theme.SculptMotion
@@ -112,6 +117,7 @@ fun MoreScreen(
     modifier: Modifier = Modifier
 ) {
     val accent = LocalSplitAccent.current
+    val reducedMotion = LocalReducedMotion.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showAboutDialog by remember { mutableStateOf(false) }
@@ -358,6 +364,21 @@ fun MoreScreen(
                             AppThemeMode.entries.forEach { mode ->
                                 val selected = state.themeMode == mode
                                 val pillInteraction = remember(mode) { MutableInteractionSource() }
+                                val pillBg by animateColorAsState(
+                                    targetValue = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                                    label = "themePillBg"
+                                )
+                                val pillFg by animateColorAsState(
+                                    targetValue = if (selected) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                                    label = "themePillFg"
+                                )
+                                val pillBorder by animateColorAsState(
+                                    targetValue = if (selected) MaterialTheme.colorScheme.outline else Color.Transparent,
+                                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                                    label = "themePillBorder"
+                                )
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)
@@ -368,12 +389,8 @@ fun MoreScreen(
                                             onEvent(MoreEvent.SetThemeMode(mode))
                                         },
                                     shape = SculptShapes.PillRadius,
-                                    color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-                                    border = if (selected) {
-                                        BorderStroke(0.9.dp, MaterialTheme.colorScheme.outline)
-                                    } else {
-                                        null
-                                    }
+                                    color = pillBg,
+                                    border = BorderStroke(0.9.dp, pillBorder)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
@@ -382,7 +399,7 @@ fun MoreScreen(
                                                 fontSize = 13.sp,
                                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                             ),
-                                            color = if (selected) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = pillFg,
                                             maxLines = 1,
                                             softWrap = false
                                         )
@@ -432,13 +449,23 @@ fun MoreScreen(
                                 false to "lbs · in"
                             ).forEach { (metricOption, label) ->
                                 val selected = isMetric == metricOption
+                                val unitInteraction = remember(metricOption) { MutableInteractionSource() }
+                                val unitBg by animateColorAsState(
+                                    targetValue = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                                    label = "unitPillBg"
+                                )
+                                val unitFg by animateColorAsState(
+                                    targetValue = if (selected) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                                    label = "unitPillFg"
+                                )
                                 Box(
                                     modifier = Modifier
+                                        .sculptPressScale(unitInteraction, 0.94f)
                                         .clip(SculptShapes.PillRadius)
-                                        .background(
-                                            if (selected) MaterialTheme.colorScheme.surface else Color.Transparent
-                                        )
-                                        .clickable {
+                                        .background(unitBg)
+                                        .clickable(interactionSource = unitInteraction, indication = null) {
                                             if (metricOption) {
                                                 onEvent(MoreEvent.SetWeightUnit(WeightUnit.KG))
                                                 onEvent(MoreEvent.SetLengthUnit(LengthUnit.CM))
@@ -455,7 +482,7 @@ fun MoreScreen(
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                         ),
-                                        color = if (selected) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = unitFg,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -511,15 +538,26 @@ fun MoreScreen(
                             )
                         }
                         Spacer(modifier = Modifier.width(4.dp))
+                        val restChevronRotation by animateFloatAsState(
+                            targetValue = if (showRestEditor) 180f else 0f,
+                            animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
+                            label = "restChevronRotation"
+                        )
                         Icon(
-                            imageVector = if (showRestEditor) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
                             contentDescription = "Adjust rest timer",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier
+                                .size(18.dp)
+                                .graphicsLayer { rotationZ = restChevronRotation }
                         )
                     }
 
-                    AnimatedVisibility(visible = showRestEditor) {
+                    AnimatedVisibility(
+                        visible = showRestEditor,
+                        enter = SculptMotion.expandRevealEnter(reducedMotion),
+                        exit = SculptMotion.expandRevealExit(reducedMotion)
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -532,15 +570,32 @@ fun MoreScreen(
                             }
                             listOf(60, 90, 120).forEach { preset ->
                                 val isPreset = state.defaultRestSeconds == preset
+                                val presetInteraction = remember(preset) { MutableInteractionSource() }
+                                val presetBg by animateColorAsState(
+                                    targetValue = if (isPreset) accent.softContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                                    label = "restPresetBg"
+                                )
+                                val presetBorder by animateColorAsState(
+                                    targetValue = if (isPreset) accent.primary else Color.Transparent,
+                                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                                    label = "restPresetBorder"
+                                )
+                                val presetFg by animateColorAsState(
+                                    targetValue = if (isPreset) accent.primary else MaterialTheme.colorScheme.onSurface,
+                                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                                    label = "restPresetFg"
+                                )
                                 Surface(
                                     shape = SculptShapes.PillRadius,
-                                    color = if (isPreset) accent.softContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                    border = if (isPreset) BorderStroke(1.dp, accent.primary) else null,
+                                    color = presetBg,
+                                    border = BorderStroke(1.dp, presetBorder),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .sculptPressScale(presetInteraction, 0.94f)
                                         .height(32.dp)
                                         .clip(SculptShapes.PillRadius)
-                                        .clickable {
+                                        .clickable(interactionSource = presetInteraction, indication = null) {
                                             val delta = preset - state.defaultRestSeconds
                                             if (delta != 0) onEvent(MoreEvent.AdjustDefaultRest(delta))
                                         }
@@ -551,7 +606,7 @@ fun MoreScreen(
                                             style = MaterialTheme.typography.labelMedium.copy(
                                                 fontWeight = FontWeight.Bold
                                             ),
-                                            color = if (isPreset) accent.primary else MaterialTheme.colorScheme.onSurface,
+                                            color = presetFg,
                                             maxLines = 1
                                         )
                                     }
@@ -682,7 +737,11 @@ fun MoreScreen(
                     )
                 }
 
-                AnimatedVisibility(visible = state.gymReminderEnabled) {
+                AnimatedVisibility(
+                    visible = state.gymReminderEnabled,
+                    enter = SculptMotion.expandRevealEnter(reducedMotion),
+                    exit = SculptMotion.expandRevealExit(reducedMotion)
+                ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         SettingsRowHairline()
                         Row(

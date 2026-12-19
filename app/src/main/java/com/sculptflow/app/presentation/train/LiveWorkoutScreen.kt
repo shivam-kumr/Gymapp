@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.train
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -88,10 +89,12 @@ import com.sculptflow.app.designsystem.components.SculptEmptyState
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
+import com.sculptflow.app.designsystem.theme.RollingNumericContent
 import com.sculptflow.app.designsystem.theme.SculptHaptics
 import com.sculptflow.app.designsystem.theme.SculptMotion
 import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
+import com.sculptflow.app.designsystem.theme.sculptPressScale
 import com.sculptflow.domain.model.Exercise
 import com.sculptflow.domain.model.ExerciseLogEntry
 import com.sculptflow.domain.model.MuscleGroup
@@ -225,8 +228,8 @@ fun LiveWorkoutScreen(
         ) {
             AnimatedVisibility(
                 visible = state.isTimerRunning,
-                enter = fadeIn(SculptMotion.fastTween(reducedMotion)) + slideInVertically { it / 2 },
-                exit = fadeOut(SculptMotion.fastTween(reducedMotion)) + slideOutVertically { it / 2 }
+                enter = SculptMotion.dockEnter(reducedMotion),
+                exit = SculptMotion.dockExit(reducedMotion)
             ) {
                 RestTimerDock(
                     remainingSec = state.timerRemainingSec,
@@ -239,47 +242,65 @@ fun LiveWorkoutScreen(
             }
             AnimatedVisibility(
                 visible = !state.isTimerRunning,
-                enter = fadeIn(SculptMotion.fastTween(reducedMotion)),
-                exit = fadeOut(SculptMotion.fastTween(reducedMotion))
+                enter = SculptMotion.dockEnter(reducedMotion),
+                exit = SculptMotion.dockExit(reducedMotion)
             ) {
                 val current = exercises[currentIndex]
                 val next = exercises.getOrNull(currentIndex + 1)
                 val allLogged = exercises.all { it.isFullyLogged(state.logEntriesByExerciseId[it.id]) }
+                val isFinishAction = allLogged || next == null
                 val label = when {
-                    allLogged || next == null -> "Finish workout"
+                    isFinishAction -> "Finish workout"
                     current.isFullyLogged(state.logEntriesByExerciseId[current.id]) -> "Next: ${next.name}"
                     else -> "Skip to ${next.name}"
                 }
+                val liveCtaInteraction = remember { MutableInteractionSource() }
+                val liveCtaBg by animateColorAsState(
+                    targetValue = if (isFinishAction) SculptPalette.SuccessGreen else accent.primary,
+                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                    label = "liveBottomCtaBg"
+                )
                 Button(
                     onClick = {
-                        if (allLogged || next == null) {
+                        if (isFinishAction) {
                             onFinish()
                         } else {
                             scope.launch { pagerState.animateScrollToPage(currentIndex + 1) }
                         }
                     },
+                    interactionSource = liveCtaInteraction,
                     shape = SculptShapes.PillRadius,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = accent.primary,
+                        containerColor = liveCtaBg,
                         contentColor = Color.White
                     ),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .sculptPressScale(liveCtaInteraction, 0.96f)
                 ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    AnimatedContent(
+                        targetState = label,
+                        transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
+                        label = "liveBottomCtaLabel",
                         modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (!(allLogged || next == null)) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
+                    ) { text ->
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                    }
+                    AnimatedVisibility(visible = !isFinishAction) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -366,11 +387,32 @@ private fun LiveHeader(
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
-            Text(
-                text = "Exercise ${exerciseIndex + 1} of $exerciseCount  ·  $clock",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Exercise ",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                RollingNumericContent(
+                    targetState = exerciseIndex + 1,
+                    label = "liveExerciseIndex",
+                    ascendingByComparison = { o, n -> n >= o }
+                ) { idx ->
+                    Text(
+                        text = "$idx",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = " of $exerciseCount  ·  $clock",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         TextButton(onClick = onFinish, enabled = canFinish) {
             Text("Finish", fontWeight = FontWeight.Bold)
@@ -616,37 +658,57 @@ private fun LiveExercisePage(
         } else {
             // Cardio and mobility: one tap to log, plus a timer when the exercise has a duration.
             val done = logEntry?.isCompleted == true
+            val reducedMotion = LocalReducedMotion.current
             val minutes = exercise.defaultDurationMinutes.takeIf { it > 0 }
             if (minutes != null) {
+                val timerInteraction = remember { MutableInteractionSource() }
                 Button(
                     onClick = { onStartTimer(minutes * 60, exercise.name) },
+                    interactionSource = timerInteraction,
                     shape = SculptShapes.PillRadius,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accent.softContainer,
                         contentColor = accent.onSoftContainer
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .sculptPressScale(timerInteraction, 0.96f)
                 ) {
                     Icon(Icons.Rounded.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Start $minutes min timer", fontWeight = FontWeight.Bold)
                 }
             }
+            val doneBtnInteraction = remember { MutableInteractionSource() }
+            val doneBtnBg by animateColorAsState(
+                targetValue = if (done) SculptPalette.SuccessGreen else accent.primary,
+                animationSpec = SculptMotion.fastTween(reducedMotion),
+                label = "liveMarkDoneBg"
+            )
             Button(
                 onClick = {
                     SculptHaptics.completion(haptic, !done)
                     onToggleSimple()
                 },
+                interactionSource = doneBtnInteraction,
                 shape = SculptShapes.PillRadius,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (done) SculptPalette.SuccessGreen else accent.primary,
+                    containerColor = doneBtnBg,
                     contentColor = Color.White
                 ),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .sculptPressScale(doneBtnInteraction, 0.96f)
             ) {
                 Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(if (done) "Done" else "Mark as done", fontWeight = FontWeight.Bold)
+                AnimatedContent(
+                    targetState = done,
+                    transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
+                    label = "liveMarkDoneLabel"
+                ) { isDone ->
+                    Text(if (isDone) "Done" else "Mark as done", fontWeight = FontWeight.Bold)
+                }
             }
         }
 
@@ -831,11 +893,22 @@ private fun LiveSetRow(
                     modifier = Modifier.weight(1f)
                 )
                 val checkInteraction = remember { MutableInteractionSource() }
+                val checkBg by animateColorAsState(
+                    targetValue = if (done) SculptPalette.SuccessGreen else accent.softContainer,
+                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                    label = "liveSetCheckBg"
+                )
+                val checkTint by animateColorAsState(
+                    targetValue = if (done) Color.White else accent.onSoftContainer,
+                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                    label = "liveSetCheckTint"
+                )
                 Box(
                     modifier = Modifier
                         .size(48.dp)
+                        .sculptPressScale(checkInteraction, 0.88f)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(if (done) SculptPalette.SuccessGreen else accent.softContainer)
+                        .background(checkBg)
                         .clickable(interactionSource = checkInteraction, indication = null, onClick = onToggleDone)
                         .semantics {
                             contentDescription = if (done) "Set ${set.setNumber} done, tap to undo" else "Complete set ${set.setNumber}"
@@ -845,7 +918,7 @@ private fun LiveSetRow(
                     Icon(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = null,
-                        tint = if (done) Color.White else accent.onSoftContainer,
+                        tint = checkTint,
                         modifier = Modifier.size(24.dp)
                     )
                 }

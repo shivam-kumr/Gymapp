@@ -173,13 +173,17 @@ fun ProgressScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 if (state.monthlyWrapped != null) {
+                    val wrappedInteraction = remember { MutableInteractionSource() }
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = accent.softContainer,
                         border = BorderStroke(1.dp, accent.primary.copy(alpha = 0.35f)),
                         modifier = Modifier
+                            .sculptPressScale(wrappedInteraction, 0.94f)
                             .clip(RoundedCornerShape(999.dp))
-                            .clickable { showWrappedSheet = true }
+                            .clickable(interactionSource = wrappedInteraction, indication = null) {
+                                showWrappedSheet = true
+                            }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -246,17 +250,8 @@ fun ProgressScreen(
             AnimatedContent(
                 targetState = state.selectedTab,
                 transitionSpec = {
-                    if (reducedMotion) {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    } else {
-                        val forward = targetState.ordinal > initialState.ordinal
-                        val enterOffset: (Int) -> Int = { width -> if (forward) width / 8 else -width / 8 }
-                        val exitOffset: (Int) -> Int = { width -> if (forward) -width / 10 else width / 10 }
-                        (fadeIn(SculptMotion.fastTween(false)) +
-                            slideInHorizontally(SculptMotion.fastTween(false), enterOffset)) togetherWith
-                            (fadeOut(tween(durationMillis = 120, easing = FastOutSlowInEasing)) +
-                                slideOutHorizontally(tween(durationMillis = 120, easing = FastOutSlowInEasing), exitOffset))
-                    }
+                    val forward = targetState.ordinal >= initialState.ordinal
+                    SculptMotion.directionalTabTransform(forward = forward, reducedMotion = reducedMotion)
                 },
                 label = "progressTabContent"
             ) { tab ->
@@ -752,23 +747,40 @@ private fun PerksTabContent(
             ) {
                 items(PerkWalletFilter.entries, key = { it.name }) { filter ->
                     val selected = filter == state.perkWalletFilter
+                    val reducedMotion = LocalReducedMotion.current
+                    val pillInteraction = remember(filter) { MutableInteractionSource() }
+                    val pillBg by animateColorAsState(
+                        targetValue = if (selected) accentColor else MaterialTheme.colorScheme.surface,
+                        animationSpec = SculptMotion.fastTween(reducedMotion),
+                        label = "perkFilterBg"
+                    )
+                    val pillBorder by animateColorAsState(
+                        targetValue = if (selected) accentColor else MaterialTheme.colorScheme.outline,
+                        animationSpec = SculptMotion.fastTween(reducedMotion),
+                        label = "perkFilterBorder"
+                    )
+                    val pillFg by animateColorAsState(
+                        targetValue = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                        animationSpec = SculptMotion.fastTween(reducedMotion),
+                        label = "perkFilterFg"
+                    )
                     Surface(
                         shape = SculptShapes.PillRadius,
-                        color = if (selected) accentColor else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            1.dp,
-                            if (selected) accentColor else MaterialTheme.colorScheme.outline
-                        ),
+                        color = pillBg,
+                        border = BorderStroke(1.dp, pillBorder),
                         modifier = Modifier
+                            .sculptPressScale(pillInteraction, 0.94f)
                             .clip(SculptShapes.PillRadius)
-                            .clickable { onEvent(ProgressEvent.SelectPerkWalletFilter(filter)) }
+                            .clickable(interactionSource = pillInteraction, indication = null) {
+                                onEvent(ProgressEvent.SelectPerkWalletFilter(filter))
+                            }
                     ) {
                         Text(
                             text = filter.label,
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             ),
-                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                            color = pillFg,
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
