@@ -69,7 +69,7 @@ class ExerciseRepositoryImpl(
 
     // Built once (the FITTR catalog is ~780 KB of JSON). SculptFlowApp pre-warms these on a
     // background thread at launch so the first screen never parses JSON on the main thread.
-    private val catalogExercises: List<Exercise> by lazy {
+    private val cachedCatalogExercises: List<Exercise> by lazy {
         (allExercises + extraSwaps + allStretches + fittrExercises).distinctBy { it.id }
     }
     private val swapCandidates: List<Exercise> by lazy {
@@ -78,12 +78,12 @@ class ExerciseRepositoryImpl(
 
     /** Forces the lazy catalog caches to load; call from a background thread. */
     fun prewarm() {
-        catalogExercises.size
+        cachedCatalogExercises.size
         combinedMap.size
         swapCandidates.size
     }
 
-    override fun getCatalogExercises(): List<Exercise> = catalogExercises
+    override fun getCatalogExercises(): List<Exercise> = cachedCatalogExercises
 
     override fun getExercisesForDay(dayType: WorkoutDayType): List<Exercise> = when (dayType) {
         WorkoutDayType.STRETCH -> allStretches.sortedBy { it.orderIndex }
