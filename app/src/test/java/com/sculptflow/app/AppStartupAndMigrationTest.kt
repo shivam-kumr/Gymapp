@@ -48,6 +48,13 @@ class AppStartupAndMigrationTest {
         composeRule.mainClock.advanceTimeBy(1_000L)
         composeRule.waitForIdle()
 
+        // Dismiss the first-open WelcomeScreen overlay introduced in v0.7.0
+        if (composeRule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("Skip").performClick()
+            composeRule.mainClock.advanceTimeBy(300L)
+            composeRule.waitForIdle()
+        }
+
         // Verify Train screen initial launch elements
         composeRule.onNodeWithText("Train").assertExists()
         composeRule.onNodeWithText("Calendar").assertExists()
@@ -103,10 +110,13 @@ class AppStartupAndMigrationTest {
         composeRule.waitForIdle()
 
         composeRule.onAllNodesWithText("Stretch").onFirst().performClick()
-        composeRule.mainClock.advanceTimeBy(300L)
+        composeRule.mainClock.advanceTimeBy(400L)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Pre-Workout", substring = true).assertExists()
-        composeRule.onNodeWithText("Post-Workout", substring = true).performClick()
+        composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
+            .performScrollToNode(hasText("Pre-Workout", substring = true))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Pre-Workout", substring = true, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Post-Workout", substring = true, useUnmergedTree = true).performClick()
         composeRule.mainClock.advanceTimeBy(250L)
         composeRule.waitForIdle()
 
@@ -132,7 +142,7 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithText("Body").assertExists()
         composeRule.onNodeWithText("Perks").assertExists()
         composeRule.onNodeWithText("Weekly Volume").assertExists()
-        composeRule.onNodeWithText("Muscle Stimulus").assertExists()
+        composeRule.onNodeWithText("Muscles this week").assertExists()
         composeRule.onNodeWithText("Wrapped").performClick()
         composeRule.mainClock.advanceTimeBy(300L)
         composeRule.waitForIdle()
