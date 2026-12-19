@@ -1,0 +1,680 @@
+package com.sculptflow.app.presentation.train
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.sculptflow.app.di.AppContainer
+import com.sculptflow.app.platform.SculptWidgetUpdater
+import com.sculptflow.domain.model.BoyfriendPerk
+import com.sculptflow.domain.model.BoyfriendPerksCatalog
+import com.sculptflow.domain.model.CycleEnergyTag
+import com.sculptflow.domain.model.DailyWorkoutLog
+import com.sculptflow.domain.model.Exercise
+import com.sculptflow.domain.model.ExerciseLogEntry
+import com.sculptflow.domain.model.MilestoneEncouragements
+import com.sculptflow.domain.model.MuscleGroup
+import com.sculptflow.domain.model.PreviousPerformanceHint
+import com.sculptflow.domain.model.SessionStatus
+import com.sculptflow.domain.model.StretchPhase
+import com.sculptflow.domain.model.UnifiedSplitTab
+import com.sculptflow.domain.model.WeightUnit
+import com.sculptflow.domain.model.WorkoutCompletionRecap
+import com.sculptflow.domain.model.WorkoutDayType
+import com.sculptflow.domain.model.WorkoutSetEntry
+import com.sculptflow.domain.model.toUnifiedTab
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import kotlin.math.roundToInt
+
+data class TrainUiState(
+    val selectedDateIso: String = LocalDate.now().toString(),
+    val selectedDayType: WorkoutDayType = WorkoutDayType.PULL,
+    val selectedStretchPhase: StretchPhase = StretchPhase.PRE_WORKOUT,
+    val suggestedDayType: WorkoutDayType = WorkoutDayType.PULL,
+    val sessionStatus: SessionStatus = SessionStatus.WORKOUT,
+    val selectedMuscleFilter: MuscleGroup? = null,
+    val availableMuscles: List<MuscleGroup> = emptyList(),
+    val exercises: List<Exercise> = emptyList(),
+    val customAddedExerciseIds: Set<String> = emptySet(),
+    val swappedOriginalByDisplayedId: Map<String, Exercise> = emptyMap(),
+    val mandatoryStretches: List<Exercise> = emptyList(),
+    val logEntriesByExerciseId: Map<String, ExerciseLogEntry> = emptyMap(),
+    val previousHintsByGroup: Map<String, PreviousPerformanceHint> = emptyMap(),
+    val completedStretchIds: Set<String> = emptySet(),
+    val currentStreakDays: Int = 0,
+    val defaultRestSeconds: Int = 90,
+    val autoStartRestTimer: Boolean = false,
+    val keepScreenAwake: Boolean = false,
+    val activeGuideExercise: Exercise? = null,
+    val activeSwapAlternatives: List<Exercise> = emptyList(),
+    val showStretchSheet: Boolean = false,
+    val timerRemainingSec: Int = 0,
+    val timerTotalSec: Int = 0,
+    val timerLabel: String = "Rest Timer",
+    val timerNextExerciseName: String? = null,
+    val isTimerRunning: Boolean = false,
+    val hydrationMl: Int = 0,
+    val hydrationTargetMl: Int = 2200,
+    val weightUnit: WeightUnit = WeightUnit.KG,
+    val showHydrationSheet: Boolean = false,
+    val todayCycleTag: CycleEnergyTag? = null,
+    val activeRecap: WorkoutCompletionRecap? = null
+) {
+    val activeUnifiedTab: UnifiedSplitTab
+        get() = selectedDayType.toUnifiedTab()
+
+    val preStretches: List<Exercise>
+        get() = mandatoryStretches.filter { it.stretchPhase == StretchPhase.PRE_WORKOUT }
+
+    val postStretches: List<Exercise>
+        get() = mandatoryStretches.filter { it.stretchPhase == StretchPhase.POST_WORKOUT }
+
+    val completedExerciseCount: Int
+        get() = exercises.count { ex ->
+            if (selectedDayType == WorkoutDayType.STRETCH) {
+                ex.id in completedStretchIds
+            } else {
+                logEntriesByExerciseId[ex.id]?.isCompleted == true
+            }
+        }
+
+    val mustExercisesRemaining: Int
+        get() = exercises.count { it.isMustPerform && logEntriesByExerciseId[it.id]?.isCompleted != true }
+
+    val completedStretchCount: Int
+        get() = mandatoryStretches.count { it.id in completedStretchIds }
+
+    val isWorkoutComplete: Boolean
+        get() = exercises.isNotEmpty() && completedExerciseCount == exercises.size
+}
+
+sealed interface TrainEvent {
+    data class SelectDate(val dateIso: String) : TrainEvent
+    data class SelectUnifiedTab(val tab: UnifiedSplitTab) : TrainEvent
+    data class SelectDayType(val dayType: WorkoutDayType) : TrainEvent
+    data class SelectStretchPhase(val phase: StretchPhase) : TrainEvent
+    data class SelectMuscleFilter(val muscleGroup: MuscleGroup?) : TrainEvent
+    data class ToggleExercise(val exercise: Exercise) : TrainEvent
+    data class OpenGuide(val exercise: Exercise) : TrainEvent
+    data object CloseGuide : TrainEvent
+    data class SaveExerciseMetrics(
+        val exercise: Exercise,
+        val weightKg: Double?,
+        val sets: Int?,
+        val reps: String?,
+        val notes: String
+    ) : TrainEvent
+    data class SaveExerciseSets(
+        val exercise: Exercise,
+        val sets: List<WorkoutSetEntry>,
+        val startRestIfNewlyCompleted: Boolean = true
+    ) : TrainEvent
+    data class SwapExercise(
+        val originalExerciseId: String,
+        val replacementExercise: Exercise?
+    ) : TrainEvent
+    data class OpenStretchSheet(val open: Boolean) : TrainEvent
+    data class ToggleStretch(val stretchId: String) : TrainEvent
+    data class StartTimer(
+        val seconds: Int,
+        val label: String = "Rest Timer",
+        val nextExerciseName: String? = null
+    ) : TrainEvent
+    data class AdjustTimer(val deltaSeconds: Int) : TrainEvent
+    data object StopTimer : TrainEvent
+    data class AddHydration(val deltaMl: Int) : TrainEvent
+    data class OpenHydrationSheet(val open: Boolean) : TrainEvent
+    data object OpenRecap : TrainEvent
+    data object DismissRecap : TrainEvent
+    data class SetCyclePhase(val tag: CycleEnergyTag?) : TrainEvent
+    data class AddCustomExercise(val dayType: WorkoutDayType, val exerciseId: String) : TrainEvent
+    data class RemoveCustomExercise(val exerciseId: String) : TrainEvent
+}
+
+sealed interface TrainEffect {
+    data class ShowMessage(val message: String, val undoExercise: Exercise? = null) : TrainEffect
+    data class OpenScratchCard(val perk: BoyfriendPerk) : TrainEffect
+}
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class TrainViewModel(
+    private val container: AppContainer
+) : ViewModel() {
+
+    private val selectedDateFlow = MutableStateFlow(LocalDate.now().toString())
+    private val manualDayOverride = MutableStateFlow<WorkoutDayType?>(null)
+    private val stretchPhaseFlow = MutableStateFlow(StretchPhase.PRE_WORKOUT)
+    private val muscleFilterFlow = MutableStateFlow<MuscleGroup?>(null)
+    private val activeGuideFlow = MutableStateFlow<Exercise?>(null)
+    private val stretchSheetFlow = MutableStateFlow(false)
+    private val hydrationSheetFlow = MutableStateFlow(false)
+    private val activeRecapFlow = MutableStateFlow<WorkoutCompletionRecap?>(null)
+
+    private val _effects = MutableSharedFlow<TrainEffect>(extraBufferCapacity = 8)
+    val effects: SharedFlow<TrainEffect> = _effects.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            container.restTimerController.completedEvents.collect { msg ->
+                _effects.emit(TrainEffect.ShowMessage(msg))
+            }
+        }
+    }
+
+    private val dayLogFlow = selectedDateFlow.flatMapLatest { dateIso ->
+        container.observeDailySession(dateIso)
+    }
+
+    private val previousHintsFlow = selectedDateFlow.flatMapLatest { dateIso ->
+        container.observePreviousExerciseHints(dateIso)
+    }
+
+    private data class FilterSelection(
+        val dateIso: String,
+        val overrideDay: WorkoutDayType?,
+        val muscle: MuscleGroup?,
+        val stretchPhase: StretchPhase
+    )
+
+    private data class OverlayState(
+        val guide: Exercise?,
+        val showStretch: Boolean,
+        val showHydration: Boolean,
+        val hints: Map<String, PreviousPerformanceHint>,
+        val streakDays: Int,
+        val defaultRestSec: Int,
+        val autoRest: Boolean,
+        val keepAwake: Boolean,
+        val hydrationMl: Int,
+        val hydrationTargetMl: Int,
+        val weightUnit: WeightUnit
+    )
+
+    private val selectionFlow = combine(
+        selectedDateFlow,
+        manualDayOverride,
+        muscleFilterFlow,
+        stretchPhaseFlow
+    ) { dateIso, overrideDay, muscle, stretchPhase ->
+        FilterSelection(dateIso, overrideDay, muscle, stretchPhase)
+    }
+
+    private val prefOverlayFlow = combine(
+        container.observeAttendanceStats(),
+        container.preferencesStore.state,
+        container.observeBodyMetrics.observeRawEntries()
+    ) { stats, prefs, rawBody ->
+        val latestWeight = rawBody.firstOrNull { it.weightKg != null }?.weightKg
+        val targetMl = container.observeBodyMetrics.computeMetabolicTargets(
+            weightKg = latestWeight,
+            heightCm = prefs.userHeightCm,
+            ageYears = prefs.userAgeYears,
+            activityLevel = prefs.activityLevel,
+            goalFocus = prefs.goalFocus
+        )?.hydrationTargetMl ?: 2200
+        Triple(stats.currentStreakDays, prefs, targetMl)
+    }
+
+    private val baseOverlayFlow = combine(
+        activeGuideFlow,
+        stretchSheetFlow,
+        hydrationSheetFlow,
+        previousHintsFlow,
+        prefOverlayFlow
+    ) { guide, showStretch, showHydration, hints, prefTriple ->
+        val (_, prefs, hydrationTarget) = prefTriple
+        OverlayState(
+            guide = guide,
+            showStretch = showStretch,
+            showHydration = showHydration,
+            hints = hints,
+            streakDays = prefTriple.first,
+            defaultRestSec = prefs.defaultRestSeconds,
+            autoRest = prefs.autoStartRestTimer,
+            keepAwake = prefs.keepScreenAwake,
+            hydrationMl = prefs.hydrationMl,
+            hydrationTargetMl = hydrationTarget,
+            weightUnit = prefs.weightUnit
+        )
+    }
+
+    private val overlayWithAdditionsFlow = combine(
+        baseOverlayFlow,
+        container.observeRoutineAdditions(),
+        container.restTimerController.state,
+        activeRecapFlow
+    ) { overlay, additions, timer, activeRecap ->
+        @Suppress("UNCHECKED_CAST")
+        Quad4(overlay, additions, timer, activeRecap)
+    }
+
+    private data class Quad4<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+    val uiState: StateFlow<TrainUiState> = combine(
+        selectionFlow,
+        container.observeAllWorkoutLogs(),
+        dayLogFlow,
+        overlayWithAdditionsFlow
+    ) { selection, allLogs, currentDayLog, quad ->
+        val overlay = quad.first
+        val routineAdditions = quad.second
+        val timer = quad.third
+        val activeRecap = quad.fourth
+        val parsedDate = runCatching { LocalDate.parse(selection.dateIso) }.getOrDefault(LocalDate.now())
+        val suggested = container.suggestTodayWorkout(allLogs, parsedDate)
+        val rawDay = selection.overrideDay ?: currentDayLog?.dayType ?: suggested
+
+        val activeDay = when (rawDay) {
+            WorkoutDayType.PEACH_A, WorkoutDayType.PEACH_B -> WorkoutDayType.LEGS
+            else -> rawDay
+        }
+
+        val baseRoutineAll = container.exerciseRepository.getExercisesForDay(activeDay)
+        val defaultIds = baseRoutineAll.map { it.id }.toSet()
+        val addedForDay = routineAdditions
+            .filter { addition ->
+                val normDay = when (addition.dayType) {
+                    WorkoutDayType.PEACH_A, WorkoutDayType.PEACH_B -> WorkoutDayType.LEGS
+                    else -> addition.dayType
+                }
+                normDay == activeDay && addition.exerciseId !in defaultIds
+            }
+            .mapNotNull { addition -> container.exerciseRepository.getExerciseById(addition.exerciseId) }
+        val customAddedIds = addedForDay.map { it.id }.toSet()
+
+        val allExercisesForDay = (baseRoutineAll + addedForDay).distinctBy { it.id }
+
+        val availableMuscles: List<MuscleGroup> = if (activeDay == WorkoutDayType.STRETCH || activeDay == WorkoutDayType.REST_CARDIO) {
+            emptyList()
+        } else {
+            allExercisesForDay.map { it.muscleGroup }.distinct()
+        }
+
+        val effectiveMuscle = selection.muscle?.takeIf { it in availableMuscles }
+        val baseExercises = if (effectiveMuscle == null) {
+            allExercisesForDay
+        } else {
+            allExercisesForDay.filter { it.muscleGroup == effectiveMuscle }
+        }
+        val swapMap = currentDayLog?.swappedExerciseIds.orEmpty()
+        val swappedOriginals = mutableMapOf<String, Exercise>()
+        val displayedExercises = if (activeDay == WorkoutDayType.STRETCH) {
+            baseExercises
+        } else {
+            baseExercises.map { base ->
+                val replacementId = swapMap[base.id]
+                val replacement = replacementId?.let { container.exerciseRepository.getExerciseById(it) }
+                if (replacement != null) {
+                    swappedOriginals[replacement.id] = base
+                    replacement
+                } else {
+                    base
+                }
+            }
+        }
+
+        val mandatoryStretches = container.exerciseRepository.getMandatoryStretchesForDay(activeDay)
+        val entriesMap = currentDayLog?.entries?.associateBy { it.exerciseId }.orEmpty()
+
+        val activeGuide = overlay.guide
+        val swapAlternatives = if (activeGuide != null && !activeGuide.isPrePostStretch) {
+            val lookupId = swappedOriginals[activeGuide.id]?.id ?: activeGuide.id
+            container.exerciseRepository.getSwapAlternatives(lookupId)
+                .filter { it.id != activeGuide.id }
+        } else {
+            emptyList()
+        }
+
+        TrainUiState(
+            selectedDateIso = selection.dateIso,
+            selectedDayType = activeDay,
+            selectedStretchPhase = selection.stretchPhase,
+            suggestedDayType = suggested,
+            sessionStatus = currentDayLog?.status ?: SessionStatus.WORKOUT,
+            selectedMuscleFilter = effectiveMuscle,
+            availableMuscles = availableMuscles,
+            exercises = displayedExercises,
+            customAddedExerciseIds = customAddedIds,
+            swappedOriginalByDisplayedId = swappedOriginals,
+            mandatoryStretches = mandatoryStretches,
+            logEntriesByExerciseId = entriesMap,
+            previousHintsByGroup = overlay.hints,
+            completedStretchIds = currentDayLog?.completedStretchIds.orEmpty(),
+            currentStreakDays = overlay.streakDays,
+            defaultRestSeconds = overlay.defaultRestSec,
+            autoStartRestTimer = overlay.autoRest,
+            keepScreenAwake = overlay.keepAwake,
+            activeGuideExercise = activeGuide,
+            activeSwapAlternatives = swapAlternatives,
+            showStretchSheet = overlay.showStretch,
+            timerRemainingSec = timer.remainingSeconds,
+            timerTotalSec = timer.totalSeconds,
+            timerLabel = timer.label,
+            timerNextExerciseName = timer.nextExerciseName,
+            isTimerRunning = timer.isRunning,
+            hydrationMl = overlay.hydrationMl,
+            hydrationTargetMl = overlay.hydrationTargetMl,
+            weightUnit = overlay.weightUnit,
+            showHydrationSheet = overlay.showHydration,
+            todayCycleTag = currentDayLog?.cyclePhaseTag,
+            activeRecap = activeRecap
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = TrainUiState()
+    )
+
+    fun onEvent(event: TrainEvent) {
+        when (event) {
+            is TrainEvent.SelectDate -> {
+                selectedDateFlow.value = event.dateIso
+                manualDayOverride.value = null
+                muscleFilterFlow.value = null
+            }
+            is TrainEvent.SelectUnifiedTab -> {
+                val targetDay = when (event.tab) {
+                    UnifiedSplitTab.STRETCH -> WorkoutDayType.STRETCH
+                    UnifiedSplitTab.PULL -> WorkoutDayType.PULL
+                    UnifiedSplitTab.PUSH -> WorkoutDayType.PUSH
+                    UnifiedSplitTab.LEGS_PEACH -> WorkoutDayType.LEGS
+                    UnifiedSplitTab.REST_CARDIO -> WorkoutDayType.REST_CARDIO
+                }
+                selectDay(targetDay)
+            }
+            is TrainEvent.SelectDayType -> selectDay(event.dayType)
+            is TrainEvent.SelectStretchPhase -> {
+                stretchPhaseFlow.value = event.phase
+            }
+            is TrainEvent.SelectMuscleFilter -> {
+                muscleFilterFlow.value = event.muscleGroup
+            }
+            is TrainEvent.ToggleExercise -> {
+                val dateIso = selectedDateFlow.value
+                val current = uiState.value
+                if (current.selectedDayType == WorkoutDayType.STRETCH || event.exercise.isPrePostStretch) {
+                    viewModelScope.launch {
+                        container.toggleStretchCompletion(dateIso, event.exercise.id)
+                        checkAndEmitPerkUnlock()
+                    }
+                    return
+                }
+                val wasDone = current.logEntriesByExerciseId[event.exercise.id]?.isCompleted == true
+                viewModelScope.launch {
+                    container.setDayTypeForDate(dateIso, current.selectedDayType)
+                    container.toggleExerciseCompletion(dateIso, event.exercise)
+                    if (!wasDone) {
+                        if (current.autoStartRestTimer && event.exercise.muscleGroup != MuscleGroup.CARDIO) {
+                            val nextName = findNextExerciseName(current, event.exercise.id)
+                            val seconds = event.exercise.defaultRestSeconds.takeIf { it > 0 }
+                                ?: current.defaultRestSeconds
+                            container.restTimerController.start(seconds, "Rest Timer", nextName)
+                        }
+                        val justFinishedWorkout = current.exercises.count { ex ->
+                            ex.id == event.exercise.id || current.logEntriesByExerciseId[ex.id]?.isCompleted == true
+                        } == current.exercises.size && current.exercises.isNotEmpty()
+                        val unlocked = container.syncBoyfriendPerks()
+                        SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
+                        if (justFinishedWorkout) {
+                            activeRecapFlow.value = buildWorkoutRecap(current, dateIso, unlocked)
+                        } else {
+                            unlocked.firstOrNull()?.let { _effects.emit(TrainEffect.OpenScratchCard(it)) }
+                            _effects.emit(
+                                TrainEffect.ShowMessage(
+                                    message = "Logged ${event.exercise.name}",
+                                    undoExercise = event.exercise
+                                )
+                            )
+                        }
+                    } else {
+                        SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
+                    }
+                }
+            }
+            is TrainEvent.OpenGuide -> activeGuideFlow.value = event.exercise
+            is TrainEvent.CloseGuide -> activeGuideFlow.value = null
+            is TrainEvent.SaveExerciseMetrics -> {
+                val dateIso = selectedDateFlow.value
+                val current = uiState.value
+                viewModelScope.launch {
+                    container.setDayTypeForDate(dateIso, current.selectedDayType)
+                    container.updateExerciseMetrics(
+                        dateIso = dateIso,
+                        exercise = event.exercise,
+                        weightKg = event.weightKg,
+                        completedSets = event.sets,
+                        completedReps = event.reps,
+                        notes = event.notes
+                    )
+                    activeGuideFlow.value = null
+                    if (current.autoStartRestTimer && event.exercise.muscleGroup != MuscleGroup.CARDIO) {
+                        val nextName = findNextExerciseName(current, event.exercise.id)
+                        val seconds = event.exercise.defaultRestSeconds.takeIf { it > 0 }
+                            ?: current.defaultRestSeconds
+                        container.restTimerController.start(seconds, "Rest Timer", nextName)
+                    }
+                    val justFinishedWorkout = current.exercises.count { ex ->
+                        ex.id == event.exercise.id || current.logEntriesByExerciseId[ex.id]?.isCompleted == true
+                    } == current.exercises.size && current.exercises.isNotEmpty()
+                    val unlocked = container.syncBoyfriendPerks()
+                    SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
+                    if (justFinishedWorkout) {
+                        activeRecapFlow.value = buildWorkoutRecap(current, dateIso, unlocked)
+                    } else {
+                        unlocked.firstOrNull()?.let { _effects.emit(TrainEffect.OpenScratchCard(it)) }
+                        _effects.emit(TrainEffect.ShowMessage("Saved ${event.exercise.name}"))
+                    }
+                }
+            }
+            is TrainEvent.SaveExerciseSets -> {
+                val dateIso = selectedDateFlow.value
+                val current = uiState.value
+                viewModelScope.launch {
+                    container.setDayTypeForDate(dateIso, current.selectedDayType)
+                    container.updateExerciseSets(
+                        dateIso = dateIso,
+                        exercise = event.exercise,
+                        sets = event.sets
+                    )
+                    if (event.startRestIfNewlyCompleted &&
+                        current.autoStartRestTimer &&
+                        event.exercise.muscleGroup != MuscleGroup.CARDIO
+                    ) {
+                        val nextName = findNextExerciseName(current, event.exercise.id)
+                        val seconds = event.exercise.defaultRestSeconds.takeIf { it > 0 }
+                            ?: current.defaultRestSeconds
+                        container.restTimerController.start(seconds, "Rest Timer", nextName)
+                    }
+                    val unlocked = container.syncBoyfriendPerks()
+                    SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
+                    val completedNow = event.sets.any { it.isCompleted }
+                    val justFinishedWorkout = completedNow && current.exercises.count { ex ->
+                        ex.id == event.exercise.id || current.logEntriesByExerciseId[ex.id]?.isCompleted == true
+                    } == current.exercises.size && current.exercises.isNotEmpty()
+                    if (justFinishedWorkout) {
+                        activeRecapFlow.value = buildWorkoutRecap(current, dateIso, unlocked)
+                    } else {
+                        unlocked.firstOrNull()?.let { _effects.emit(TrainEffect.OpenScratchCard(it)) }
+                    }
+                }
+            }
+            is TrainEvent.SwapExercise -> {
+                val dateIso = selectedDateFlow.value
+                val current = uiState.value
+                viewModelScope.launch {
+                    container.setDayTypeForDate(dateIso, current.selectedDayType)
+                    container.swapExerciseForDate(
+                        dateIso = dateIso,
+                        dayType = current.selectedDayType,
+                        originalExerciseId = event.originalExerciseId,
+                        replacementExerciseId = event.replacementExercise?.id
+                    )
+                    val nextDisplayed = event.replacementExercise
+                        ?: container.exerciseRepository.getExerciseById(event.originalExerciseId)
+                    activeGuideFlow.value = nextDisplayed
+                    val message = if (event.replacementExercise != null) {
+                        "Swapped for today: ${event.replacementExercise.name}"
+                    } else {
+                        "Restored original exercise"
+                    }
+                    _effects.emit(TrainEffect.ShowMessage(message))
+                }
+            }
+            is TrainEvent.OpenStretchSheet -> stretchSheetFlow.value = event.open
+            is TrainEvent.ToggleStretch -> {
+                val dateIso = selectedDateFlow.value
+                viewModelScope.launch {
+                    if (uiState.value.selectedDayType != WorkoutDayType.STRETCH) {
+                        container.setDayTypeForDate(dateIso, uiState.value.selectedDayType)
+                    }
+                    container.toggleStretchCompletion(dateIso, event.stretchId)
+                    checkAndEmitPerkUnlock()
+                }
+            }
+            is TrainEvent.StartTimer -> {
+                val current = uiState.value
+                val nextName = event.nextExerciseName
+                    ?: findNextExerciseName(current, current.activeGuideExercise?.id)
+                container.restTimerController.start(event.seconds, event.label, nextName)
+            }
+            is TrainEvent.AdjustTimer -> container.restTimerController.adjust(event.deltaSeconds)
+            is TrainEvent.StopTimer -> container.restTimerController.stop()
+            is TrainEvent.AddHydration -> container.preferencesStore.addHydrationMl(event.deltaMl)
+            is TrainEvent.OpenHydrationSheet -> hydrationSheetFlow.value = event.open
+            is TrainEvent.OpenRecap -> {
+                viewModelScope.launch {
+                    val unlocked = container.syncBoyfriendPerks()
+                    activeRecapFlow.value = buildWorkoutRecap(uiState.value, selectedDateFlow.value, unlocked)
+                }
+            }
+            is TrainEvent.DismissRecap -> activeRecapFlow.value = null
+            is TrainEvent.SetCyclePhase -> {
+                val dateIso = selectedDateFlow.value
+                val currentDay = uiState.value.selectedDayType
+                viewModelScope.launch {
+                    container.setCyclePhase(dateIso, currentDay, event.tag)
+                }
+            }
+            is TrainEvent.AddCustomExercise -> {
+                viewModelScope.launch {
+                    container.addExerciseToRoutine(event.dayType, event.exerciseId)
+                    _effects.emit(TrainEffect.ShowMessage("Added exercise to ${event.dayType.label}"))
+                }
+            }
+            is TrainEvent.RemoveCustomExercise -> {
+                val currentDay = uiState.value.selectedDayType
+                viewModelScope.launch {
+                    container.removeExerciseFromRoutine(currentDay, event.exerciseId)
+                    activeGuideFlow.value = null
+                    _effects.emit(TrainEffect.ShowMessage("Removed exercise from ${currentDay.label}"))
+                }
+            }
+        }
+    }
+
+    private suspend fun buildWorkoutRecap(
+        state: TrainUiState,
+        dateIso: String,
+        unlockedPerks: List<BoyfriendPerk>
+    ): WorkoutCompletionRecap {
+        val logs = container.workoutLogRepository.getAllLogsOnce()
+        val stats = container.observeAttendanceStats.computeStats(logs, LocalDate.now())
+        val dayLog = logs.firstOrNull { it.dateIso == dateIso }
+        val completedEntries = dayLog?.completedExercises.orEmpty()
+        var sessionVol = 0.0
+        val newPrNames = mutableListOf<String>()
+        val catalogMap = (container.exerciseRepository.getCatalogExercises() +
+            container.exerciseRepository.getAllStretches()).associateBy { it.id }
+
+        completedEntries.forEach { entry ->
+            if (entry.muscleGroup != MuscleGroup.CARDIO) {
+                val sets = entry.completedSets ?: catalogMap[entry.exerciseId]?.defaultSets ?: 3
+                val reps = entry.completedReps?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() }
+                    ?: catalogMap[entry.exerciseId]?.defaultReps ?: 10
+                val w = entry.weightKg ?: 0.0
+                sessionVol += sets * reps * w
+                val groupId = catalogMap[entry.exerciseId]?.prGroupId ?: entry.exerciseId
+                val prevWeight = state.previousHintsByGroup[groupId]?.weightKg ?: 0.0
+                if (w > 0.0 && w > prevWeight) {
+                    newPrNames += entry.exerciseName
+                }
+            }
+        }
+
+        val nextTarget = BoyfriendPerksCatalog.definitions.firstOrNull {
+            it.streakTargetDays > stats.currentStreakDays
+        }
+        return WorkoutCompletionRecap(
+            dateIso = dateIso,
+            dayType = state.selectedDayType,
+            completedCount = state.completedExerciseCount.coerceAtLeast(completedEntries.size),
+            totalVolumeKg = (sessionVol * 10.0).roundToInt() / 10.0,
+            newPrCount = newPrNames.size,
+            newPrNames = newPrNames.distinct(),
+            currentStreakDays = stats.currentStreakDays,
+            nextPerkTitle = nextTarget?.defaultTitle,
+            nextPerkDaysRemaining = nextTarget?.let { (it.streakTargetDays - stats.currentStreakDays).coerceAtLeast(0) },
+            encouragementNote = MilestoneEncouragements.noteFor(
+                dayType = state.selectedDayType,
+                completedCount = state.completedExerciseCount,
+                streakDays = stats.currentStreakDays
+            ),
+            unlockedPerks = unlockedPerks
+        )
+    }
+
+    private suspend fun checkAndEmitPerkUnlock() {
+        val unlocked = container.syncBoyfriendPerks()
+        SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
+        val firstPending = unlocked.firstOrNull()
+        if (firstPending != null) {
+            _effects.emit(TrainEffect.OpenScratchCard(firstPending))
+        }
+    }
+
+    private fun findNextExerciseName(state: TrainUiState, currentExerciseId: String?): String? {
+        val list = state.exercises.filter { !it.isPrePostStretch }
+        if (list.isEmpty()) return null
+        val idx = if (currentExerciseId != null) {
+            list.indexOfFirst { it.id == currentExerciseId }
+        } else {
+            -1
+        }
+        val after = if (idx >= 0) list.drop(idx + 1) else list
+        return (after + list.take(idx.coerceAtLeast(0)))
+            .firstOrNull { ex ->
+                ex.id != currentExerciseId && state.logEntriesByExerciseId[ex.id]?.isCompleted != true
+            }
+            ?.name
+    }
+
+    private fun selectDay(dayType: WorkoutDayType) {
+        val normalized = if (dayType == WorkoutDayType.PEACH_A || dayType == WorkoutDayType.PEACH_B) {
+            WorkoutDayType.LEGS
+        } else {
+            dayType
+        }
+        manualDayOverride.value = normalized
+        muscleFilterFlow.value = null
+        val dateIso = selectedDateFlow.value
+        if (normalized != WorkoutDayType.STRETCH) {
+            viewModelScope.launch {
+                container.setDayTypeForDate(dateIso, normalized)
+            }
+        }
+    }
+
+    class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = TrainViewModel(container) as T
+    }
+}

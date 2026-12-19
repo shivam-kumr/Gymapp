@@ -1,0 +1,227 @@
+package com.sculptflow.app.data.backup
+
+import com.sculptflow.domain.model.BodyMetricEntry
+import com.sculptflow.domain.model.CycleEnergyTag
+import com.sculptflow.domain.model.DailyWorkoutLog
+import com.sculptflow.domain.model.ExerciseLogEntry
+import com.sculptflow.domain.model.MuscleGroup
+import com.sculptflow.domain.model.PerkRecord
+import com.sculptflow.domain.model.SessionStatus
+import com.sculptflow.domain.model.WorkoutDayType
+import com.sculptflow.domain.model.parseSetsCsv
+import com.sculptflow.domain.model.serializeSetsCsv
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class BackupPayload(
+    val schemaVersion: Int = 2,
+    val exportedAtEpochMs: Long,
+    val sessions: List<BackupSessionDto>,
+    val bodyMetrics: List<BackupBodyMetricDto> = emptyList(),
+    val perks: List<BackupPerkDto> = emptyList()
+)
+
+@Serializable
+data class BackupSessionDto(
+    val dateIso: String,
+    val dayType: String,
+    val completedStretchIds: List<String> = emptyList(),
+    val notes: String = "",
+    val entries: List<BackupEntryDto> = emptyList(),
+    val status: String = "WORKOUT",
+    val swappedExercises: Map<String, String> = emptyMap(),
+    val cyclePhaseTag: String = ""
+)
+
+@Serializable
+data class BackupEntryDto(
+    val id: String,
+    val dateIso: String,
+    val exerciseId: String,
+    val exerciseName: String,
+    val dayType: String,
+    val muscleGroup: String,
+    val isCompleted: Boolean,
+    val weightKg: Double? = null,
+    val completedSets: Int? = null,
+    val completedReps: String? = null,
+    val notes: String = "",
+    val loggedAtEpochMs: Long = 0L,
+    val setsCsv: String = ""
+)
+
+@Serializable
+data class BackupBodyMetricDto(
+    val id: String,
+    val dateIso: String,
+    val weightKg: Double? = null,
+    val waistCm: Double? = null,
+    val hipGlutesCm: Double? = null,
+    val thighCm: Double? = null,
+    val armCm: Double? = null,
+    val neckCm: Double? = null,
+    val notes: String = "",
+    val loggedAtEpochMs: Long = 0L,
+    val photoUri: String? = null
+)
+
+@Serializable
+data class BackupPerkDto(
+    val perkId: String,
+    val customTitle: String? = null,
+    val customSubtitle: String? = null,
+    val unlockedDateIso: String? = null,
+    val isScratched: Boolean = false,
+    val isClaimed: Boolean = false
+)
+
+data class FullBackupBundle(
+    val logs: List<DailyWorkoutLog>,
+    val bodyMetrics: List<BodyMetricEntry>,
+    val perkRecords: List<PerkRecord>
+)
+
+object WorkoutBackupCodec {
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    fun encode(logs: List<DailyWorkoutLog>): String =
+        encodeFull(logs = logs, bodyMetrics = emptyList(), perkRecords = emptyList())
+
+    fun encodeFull(
+        logs: List<DailyWorkoutLog>,
+        bodyMetrics: List<BodyMetricEntry>,
+        perkRecords: List<PerkRecord>
+    ): String {
+        val payload = BackupPayload(
+            schemaVersion = 2,
+            exportedAtEpochMs = System.currentTimeMillis(),
+            sessions = logs.map { log ->
+                BackupSessionDto(
+                    dateIso = log.dateIso,
+                    dayType = log.dayType.name,
+                    completedStretchIds = log.completedStretchIds.sorted(),
+                    notes = log.notes,
+                    status = log.status.name,
+                    swappedExercises = log.swappedExerciseIds,
+                    cyclePhaseTag = log.cyclePhaseTag?.name.orEmpty(),
+                    entries = log.entries.map { entry ->
+                        BackupEntryDto(
+                            id = entry.id,
+                            dateIso = entry.dateIso,
+                            exerciseId = entry.exerciseId,
+                            exerciseName = entry.exerciseName,
+                            dayType = entry.dayType.name,
+                            muscleGroup = entry.muscleGroup.name,
+                            isCompleted = entry.isCompleted,
+                            weightKg = entry.weightKg,
+                            completedSets = entry.completedSets,
+                            completedReps = entry.completedReps,
+                            notes = entry.notes,
+                            loggedAtEpochMs = entry.loggedAtEpochMs,
+                            setsCsv = serializeSetsCsv(entry.setsDetail)
+                        )
+                    }
+                )
+            },
+            bodyMetrics = bodyMetrics.map { m ->
+                BackupBodyMetricDto(
+                    id = m.id,
+                    dateIso = m.dateIso,
+                    weightKg = m.weightKg,
+                    waistCm = m.waistCm,
+                    hipGlutesCm = m.hipGlutesCm,
+                    thighCm = m.thighCm,
+                    armCm = m.armCm,
+                    neckCm = m.neckCm,
+                    notes = m.notes,
+                    loggedAtEpochMs = m.loggedAtEpochMs,
+                    photoUri = m.photoUri
+                )
+            },
+            perks = perkRecords.map { p ->
+                BackupPerkDto(
+                    perkId = p.perkId,
+                    customTitle = p.customTitle,
+                    customSubtitle = p.customSubtitle,
+                    unlockedDateIso = p.unlockedDateIso,
+                    isScratched = p.isScratched,
+                    isClaimed = p.isClaimed
+                )
+            }
+        )
+        return json.encodeToString(payload)
+    }
+
+    fun decode(rawJson: String): Result<List<DailyWorkoutLog>> =
+        decodeFull(rawJson).map { it.logs }
+
+    fun decodeFull(rawJson: String): Result<FullBackupBundle> = runCatching {
+        val payload = json.decodeFromString<BackupPayload>(rawJson)
+        val logs = payload.sessions.map { s ->
+            DailyWorkoutLog(
+                dateIso = s.dateIso,
+                dayType = runCatching { WorkoutDayType.valueOf(s.dayType) }
+                    .getOrDefault(WorkoutDayType.PULL),
+                completedStretchIds = s.completedStretchIds.toSet(),
+                notes = s.notes,
+                status = runCatching { SessionStatus.valueOf(s.status) }
+                    .getOrDefault(SessionStatus.WORKOUT),
+                swappedExerciseIds = s.swappedExercises,
+                cyclePhaseTag = s.cyclePhaseTag.takeIf { it.isNotBlank() }?.let { raw ->
+                    runCatching { CycleEnergyTag.valueOf(raw) }.getOrNull()
+                },
+                entries = s.entries.map { e ->
+                    ExerciseLogEntry(
+                        id = e.id,
+                        dateIso = e.dateIso,
+                        exerciseId = e.exerciseId,
+                        exerciseName = e.exerciseName,
+                        dayType = runCatching { WorkoutDayType.valueOf(e.dayType) }
+                            .getOrDefault(WorkoutDayType.PULL),
+                        muscleGroup = runCatching { MuscleGroup.valueOf(e.muscleGroup) }
+                            .getOrDefault(MuscleGroup.BACK),
+                        isCompleted = e.isCompleted,
+                        weightKg = e.weightKg,
+                        completedSets = e.completedSets,
+                        completedReps = e.completedReps,
+                        notes = e.notes,
+                        loggedAtEpochMs = e.loggedAtEpochMs,
+                        setsDetail = parseSetsCsv(e.setsCsv)
+                    )
+                }
+            )
+        }
+        val metrics = payload.bodyMetrics.map { m ->
+            BodyMetricEntry(
+                id = m.id,
+                dateIso = m.dateIso,
+                weightKg = m.weightKg,
+                waistCm = m.waistCm,
+                hipGlutesCm = m.hipGlutesCm,
+                thighCm = m.thighCm,
+                armCm = m.armCm,
+                neckCm = m.neckCm,
+                notes = m.notes,
+                loggedAtEpochMs = m.loggedAtEpochMs,
+                photoUri = m.photoUri
+            )
+        }
+        val perks = payload.perks.map { p ->
+            PerkRecord(
+                perkId = p.perkId,
+                customTitle = p.customTitle,
+                customSubtitle = p.customSubtitle,
+                unlockedDateIso = p.unlockedDateIso,
+                isScratched = p.isScratched,
+                isClaimed = p.isClaimed
+            )
+        }
+        FullBackupBundle(logs = logs, bodyMetrics = metrics, perkRecords = perks)
+    }
+}

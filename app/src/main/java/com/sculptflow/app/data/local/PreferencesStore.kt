@@ -1,0 +1,235 @@
+package com.sculptflow.app.data.local
+
+import android.content.Context
+import com.sculptflow.domain.model.ActivityLevel
+import com.sculptflow.domain.model.AppThemeMode
+import com.sculptflow.domain.model.BodyGoalFocus
+import com.sculptflow.domain.model.BodyMetricType
+import com.sculptflow.domain.model.LengthUnit
+import com.sculptflow.domain.model.WeightUnit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.time.LocalDate
+import java.util.Locale
+
+data class UserPreferences(
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val defaultRestSeconds: Int = 90,
+    val autoStartRestTimer: Boolean = false,
+    val keepScreenAwake: Boolean = false,
+    val metricGoals: Map<BodyMetricType, Double?> = emptyMap(),
+    val userHeightCm: Double? = null,
+    val userAgeYears: Int? = null,
+    val activityLevel: ActivityLevel = ActivityLevel.MODERATE,
+    val goalFocus: BodyGoalFocus = BodyGoalFocus.MAINTAIN,
+    val weightUnit: WeightUnit = WeightUnit.KG,
+    val lengthUnit: LengthUnit = LengthUnit.CM,
+    val hydrationDateIso: String = LocalDate.now().toString(),
+    val hydrationMl: Int = 0,
+    val gymReminderEnabled: Boolean = false,
+    val gymReminderHour: Int = 19,
+    val gymReminderMinute: Int = 0,
+    val streakSaverEnabled: Boolean = true
+)
+
+class PreferencesStore(context: Context) {
+    private val prefs = context.getSharedPreferences("sculpt_prefs", Context.MODE_PRIVATE)
+
+    private val _state = MutableStateFlow(readState())
+    val state: StateFlow<UserPreferences> = _state.asStateFlow()
+
+    private fun readState(): UserPreferences {
+        val goals = BodyMetricType.entries.associateWith { type ->
+            val raw = prefs.getString(goalKey(type), null)?.replace(',', '.')
+            raw?.toDoubleOrNull()
+        }
+        val heightRaw = prefs.getString(KEY_HEIGHT_CM, null)?.replace(',', '.')?.toDoubleOrNull()
+            ?.takeIf { it in 90.0..240.0 }
+        val todayIso = LocalDate.now().toString()
+        val savedHydrationDate = prefs.getString(KEY_HYDRATION_DATE, todayIso) ?: todayIso
+        val hydrationVal = if (savedHydrationDate == todayIso) {
+            prefs.getInt(KEY_HYDRATION_ML, 0).coerceIn(0, 6000)
+        } else 0
+        val ageVal = prefs.getInt(KEY_AGE_YEARS, -1).takeIf { it in 15..85 }
+        return UserPreferences(
+            themeMode = runCatching {
+                AppThemeMode.valueOf(
+                    prefs.getString(KEY_THEME, AppThemeMode.SYSTEM.name)
+                        ?: AppThemeMode.SYSTEM.name
+                )
+            }.getOrDefault(AppThemeMode.SYSTEM),
+            defaultRestSeconds = prefs.getInt(KEY_REST_SECONDS, 90).coerceIn(30, 240),
+            autoStartRestTimer = prefs.getBoolean(KEY_AUTO_REST, false),
+            keepScreenAwake = prefs.getBoolean(KEY_KEEP_AWAKE, false),
+            metricGoals = goals,
+            userHeightCm = heightRaw,
+            userAgeYears = ageVal,
+            activityLevel = runCatching {
+                ActivityLevel.valueOf(prefs.getString(KEY_ACTIVITY_LEVEL, ActivityLevel.MODERATE.name) ?: ActivityLevel.MODERATE.name)
+            }.getOrDefault(ActivityLevel.MODERATE),
+            goalFocus = runCatching {
+                BodyGoalFocus.valueOf(prefs.getString(KEY_GOAL_FOCUS, BodyGoalFocus.MAINTAIN.name) ?: BodyGoalFocus.MAINTAIN.name)
+            }.getOrDefault(BodyGoalFocus.MAINTAIN),
+            weightUnit = runCatching {
+                WeightUnit.valueOf(prefs.getString(KEY_WEIGHT_UNIT, WeightUnit.KG.name) ?: WeightUnit.KG.name)
+            }.getOrDefault(WeightUnit.KG),
+            lengthUnit = runCatching {
+                LengthUnit.valueOf(prefs.getString(KEY_LENGTH_UNIT, LengthUnit.CM.name) ?: LengthUnit.CM.name)
+            }.getOrDefault(LengthUnit.CM),
+            hydrationDateIso = todayIso,
+            hydrationMl = hydrationVal,
+            gymReminderEnabled = prefs.getBoolean(KEY_REMINDER_ENABLED, false),
+            gymReminderHour = prefs.getInt(KEY_REMINDER_HOUR, 19).coerceIn(5, 22),
+            gymReminderMinute = prefs.getInt(KEY_REMINDER_MINUTE, 0).coerceIn(0, 59),
+            streakSaverEnabled = prefs.getBoolean(KEY_STREAK_SAVER, true)
+        )
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        prefs.edit().putString(KEY_THEME, mode.name).apply()
+        _state.value = _state.value.copy(themeMode = mode)
+    }
+
+    fun setDefaultRestSeconds(seconds: Int) {
+        val clamped = seconds.coerceIn(30, 240)
+        prefs.edit().putInt(KEY_REST_SECONDS, clamped).apply()
+        _state.value = _state.value.copy(defaultRestSeconds = clamped)
+    }
+
+    fun setAutoStartRestTimer(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_REST, enabled).apply()
+        _state.value = _state.value.copy(autoStartRestTimer = enabled)
+    }
+
+    fun setKeepScreenAwake(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_KEEP_AWAKE, enabled).apply()
+        _state.value = _state.value.copy(keepScreenAwake = enabled)
+    }
+
+    fun setBodyMetricGoal(type: BodyMetricType, goalValue: Double?) {
+        val editor = prefs.edit()
+        if (goalValue == null || goalValue <= 0.0) {
+            editor.remove(goalKey(type))
+        } else {
+            editor.putString(goalKey(type), String.format(Locale.US, "%.1f", goalValue))
+        }
+        editor.apply()
+        val updatedGoals = _state.value.metricGoals.toMutableMap().apply {
+            this[type] = goalValue?.takeIf { it > 0.0 }
+        }
+        _state.value = _state.value.copy(metricGoals = updatedGoals)
+    }
+
+    fun setUserHeightCm(heightCm: Double?) {
+        val valid = heightCm?.takeIf { it in 90.0..240.0 }
+        val editor = prefs.edit()
+        if (valid == null) {
+            editor.remove(KEY_HEIGHT_CM)
+        } else {
+            editor.putString(KEY_HEIGHT_CM, String.format(Locale.US, "%.1f", valid))
+        }
+        editor.apply()
+        _state.value = _state.value.copy(userHeightCm = valid)
+    }
+
+    fun setWeightUnit(unit: WeightUnit) {
+        prefs.edit().putString(KEY_WEIGHT_UNIT, unit.name).apply()
+        _state.value = _state.value.copy(weightUnit = unit)
+    }
+
+    fun setLengthUnit(unit: LengthUnit) {
+        prefs.edit().putString(KEY_LENGTH_UNIT, unit.name).apply()
+        _state.value = _state.value.copy(lengthUnit = unit)
+    }
+
+    fun setUserProfile(
+        ageYears: Int?,
+        activityLevel: ActivityLevel,
+        goalFocus: BodyGoalFocus
+    ) {
+        val validAge = ageYears?.takeIf { it in 15..85 }
+        val editor = prefs.edit()
+        if (validAge == null) editor.remove(KEY_AGE_YEARS) else editor.putInt(KEY_AGE_YEARS, validAge)
+        editor.putString(KEY_ACTIVITY_LEVEL, activityLevel.name)
+        editor.putString(KEY_GOAL_FOCUS, goalFocus.name)
+        editor.apply()
+        _state.value = _state.value.copy(
+            userAgeYears = validAge,
+            activityLevel = activityLevel,
+            goalFocus = goalFocus
+        )
+    }
+
+    fun addHydrationMl(deltaMl: Int) {
+        val todayIso = LocalDate.now().toString()
+        val currentBase = if (_state.value.hydrationDateIso == todayIso) _state.value.hydrationMl else 0
+        val next = (currentBase + deltaMl).coerceIn(0, 6000)
+        prefs.edit()
+            .putString(KEY_HYDRATION_DATE, todayIso)
+            .putInt(KEY_HYDRATION_ML, next)
+            .apply()
+        _state.value = _state.value.copy(hydrationDateIso = todayIso, hydrationMl = next)
+    }
+
+    fun setReminderConfig(
+        gymReminderEnabled: Boolean,
+        hour: Int,
+        minute: Int,
+        streakSaverEnabled: Boolean
+    ) {
+        val clampedHour = hour.coerceIn(5, 22)
+        val clampedMin = minute.coerceIn(0, 59)
+        prefs.edit()
+            .putBoolean(KEY_REMINDER_ENABLED, gymReminderEnabled)
+            .putInt(KEY_REMINDER_HOUR, clampedHour)
+            .putInt(KEY_REMINDER_MINUTE, clampedMin)
+            .putBoolean(KEY_STREAK_SAVER, streakSaverEnabled)
+            .apply()
+        _state.value = _state.value.copy(
+            gymReminderEnabled = gymReminderEnabled,
+            gymReminderHour = clampedHour,
+            gymReminderMinute = clampedMin,
+            streakSaverEnabled = streakSaverEnabled
+        )
+    }
+
+    fun saveWidgetSnapshot(
+        splitLabel: String,
+        streakDays: Int,
+        freezesRemaining: Int,
+        nextPerkCaption: String
+    ) {
+        prefs.edit()
+            .putString(KEY_WIDGET_SPLIT, splitLabel)
+            .putInt(KEY_WIDGET_STREAK, streakDays)
+            .putInt(KEY_WIDGET_FREEZES, freezesRemaining)
+            .putString(KEY_WIDGET_PERK, nextPerkCaption)
+            .apply()
+    }
+
+    private fun goalKey(type: BodyMetricType): String = "metric_goal_${type.name.lowercase()}"
+
+    companion object {
+        private const val KEY_THEME = "theme_mode"
+        private const val KEY_REST_SECONDS = "default_rest_seconds"
+        private const val KEY_AUTO_REST = "auto_start_rest_timer"
+        private const val KEY_KEEP_AWAKE = "keep_screen_awake"
+        private const val KEY_HEIGHT_CM = "user_height_cm"
+        private const val KEY_AGE_YEARS = "user_age_years"
+        private const val KEY_ACTIVITY_LEVEL = "user_activity_level"
+        private const val KEY_GOAL_FOCUS = "user_goal_focus"
+        private const val KEY_WEIGHT_UNIT = "weight_unit"
+        private const val KEY_LENGTH_UNIT = "length_unit"
+        private const val KEY_HYDRATION_DATE = "hydration_date_iso"
+        private const val KEY_HYDRATION_ML = "hydration_ml"
+        private const val KEY_REMINDER_ENABLED = "gym_reminder_enabled"
+        private const val KEY_REMINDER_HOUR = "gym_reminder_hour"
+        private const val KEY_REMINDER_MINUTE = "gym_reminder_minute"
+        private const val KEY_STREAK_SAVER = "streak_saver_enabled"
+        const val KEY_WIDGET_SPLIT = "widget_split_label"
+        const val KEY_WIDGET_STREAK = "widget_streak_days"
+        const val KEY_WIDGET_FREEZES = "widget_freezes_left"
+        const val KEY_WIDGET_PERK = "widget_next_perk"
+    }
+}

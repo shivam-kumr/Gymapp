@@ -1,0 +1,205 @@
+package com.sculptflow.app.presentation.calendar
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.sculptflow.app.di.AppContainer
+import com.sculptflow.app.platform.SculptWidgetUpdater
+import com.sculptflow.domain.model.AttendanceStats
+import com.sculptflow.domain.model.BoyfriendPerk
+import com.sculptflow.domain.model.CycleEnergyTag
+import com.sculptflow.domain.model.DailyWorkoutLog
+import com.sculptflow.domain.model.MonthlyWrappedSummary
+import com.sculptflow.domain.model.SessionStatus
+import com.sculptflow.domain.model.UnifiedSplitTab
+import com.sculptflow.domain.model.toUnifiedTab
+import com.sculptflow.domain.usecase.SetDayStatusOutcome
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.temporal.TemporalAdjusters
+
+data class CalendarUiState(
+    val displayedMonth: YearMonth = YearMonth.now(),
+    val selectedDateIso: String = LocalDate.now().toString(),
+    val showDaySheet: Boolean = false,
+    val splitFilter: UnifiedSplitTab? = null,
+    val logsByDate: Map<String, DailyWorkoutLog> = emptyMap(),
+    val stats: AttendanceStats = AttendanceStats(),
+    val monthlyWrapped: MonthlyWrappedSummary? = null
+) {
+    val selectedDayLog: DailyWorkoutLog?
+        get() = logsByDate[selectedDateIso]
+
+    val currentWeekDates: List<LocalDate>
+        get() {
+            val today = LocalDate.now()
+            val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            return (0..6).map { monday.plusDays(it.toLong()) }
+        }
+
+    val thisWeekActiveCount: Int
+        get() = currentWeekDates.count { date ->
+            val log = logsByDate[date.toString()]
+            log?.hasWorkoutActivity == true || log?.isStreakFrozen == true
+        }
+
+    fun matchesSplitFilter(log: DailyWorkoutLog?): Boolean {
+        val filter = splitFilter ?: return true
+        return log != null && log.hasWorkoutActivity && log.dayType.toUnifiedTab() == filter
+    }
+}
+
+sealed interface CalendarEvent {
+    data object PreviousMonth : CalendarEvent
+    data object NextMonth : CalendarEvent
+    data class OpenDateSheet(val dateIso: String) : CalendarEvent
+    data object CloseDateSheet : CalendarEvent
+    data class SelectSplitFilter(val filter: UnifiedSplitTab?) : CalendarEvent
+    data class ClearDateLog(val dateIso: String) : CalendarEvent
+    data class MarkRestDay(val dateIso: String) : CalendarEvent
+    data class ApplyStreakFreeze(val dateIso: String) : CalendarEvent
+    data class SetCyclePhase(val dateIso: String, val tag: CycleEnergyTag?) : CalendarEvent
+}
+
+sealed interface CalendarEffect {
+    data class ShowMessage(val message: String) : CalendarEffect
+    data class OpenScratchCard(val perk: BoyfriendPerk) : CalendarEffect
+}
+
+class CalendarViewModel(
+    private val container: AppContainer
+) : ViewModel() {
+
+    private val displayedMonthFlow = MutableStateFlow(YearMonth.now())
+    private val selectedDateFlow = MutableStateFlow(LocalDate.now().toString())
+    private val showDaySheetFlow = MutableStateFlow(false)
+    private val splitFilterFlow = MutableStateFlow<UnifiedSplitTab?>(null)
+
+    private val _effects = MutableSharedFlow<CalendarEffect>(extraBufferCapacity = 6)
+    val effects: SharedFlow<CalendarEffect> = _effects.asSharedFlow()
+
+    val uiState: StateFlow<CalendarUiState> = combine(
+        displayedMonthFlow,
+        selectedDateFlow,
+        showDaySheetFlow,
+        splitFilterFlow,
+        container.observeAllWorkoutLogs(),
+        container.observeAttendanceStats(),
+        container.observeBoyfriendPerks()
+    ) { values ->
+        val month = values[0] as YearMonth
+        val selectedDate = values[1] as String
+        val showSheet = values[2] as Boolean
+        val splitFilter = values[3] as UnifiedSplitTab?
+        @Suppress("UNCHECKED_CAST")
+        val logs = values[4] as List<DailyWorkoutLog>
+        val stats = values[5] as AttendanceStats
+        @Suppress("UNCHECKED_CAST")
+        val perks = values[6] as List<BoyfriendPerk>
+        val wrapped = container.observeProgressAndAchievements.computeMonthlyWrapped(
+            logs = logs,
+            month = month,
+            unlockedPerksCount = perks.count { it.isUnlocked }
+        )
+
+        CalendarUiState(
+            displayedMonth = month,
+            selectedDateIso = selectedDate,
+            showDaySheet = showSheet,
+            splitFilter = splitFilter,
+            logsByDate = logs.associateBy { it.dateIso },
+            stats = stats,
+            monthlyWrapped = wrapped
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = CalendarUiState()
+    )
+
+    fun onEvent(event: CalendarEvent) {
+        when (event) {
+            is CalendarEvent.PreviousMonth -> {
+                displayedMonthFlow.value = displayedMonthFlow.value.minusMonths(1)
+            }
+            is CalendarEvent.NextMonth -> {
+                displayedMonthFlow.value = displayedMonthFlow.value.plusMonths(1)
+            }
+            is CalendarEvent.OpenDateSheet -> {
+                selectedDateFlow.value = event.dateIso
+                showDaySheetFlow.value = true
+            }
+            is CalendarEvent.CloseDateSheet -> {
+                showDaySheetFlow.value = false
+            }
+            is CalendarEvent.SelectSplitFilter -> {
+                splitFilterFlow.value = if (splitFilterFlow.value == event.filter) null else event.filter
+            }
+            is CalendarEvent.ClearDateLog -> {
+                viewModelScope.launch {
+                    container.deleteWorkoutLogForDate(event.dateIso)
+                    SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
+                    showDaySheetFlow.value = false
+                }
+            }
+            is CalendarEvent.MarkRestDay -> {
+                viewModelScope.launch {
+                    container.setDayStatus(event.dateIso, SessionStatus.REST_DAY, "Recovery / Rest Day")
+                    SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
+                    showDaySheetFlow.value = false
+                    _effects.emit(CalendarEffect.ShowMessage("Marked ${event.dateIso} as Rest Day"))
+                }
+            }
+            is CalendarEvent.ApplyStreakFreeze -> {
+                viewModelScope.launch {
+                    when (container.setDayStatus(event.dateIso, SessionStatus.STREAK_FREEZE, "Streak Freeze used")) {
+                        SetDayStatusOutcome.Updated -> {
+                            showDaySheetFlow.value = false
+                            val unlocked = container.syncBoyfriendPerks()
+                            SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
+                            if (unlocked.isNotEmpty()) {
+                                _effects.emit(CalendarEffect.OpenScratchCard(unlocked.first()))
+                            } else {
+                                _effects.emit(
+                                    CalendarEffect.ShowMessage("Streak Freeze applied for ${event.dateIso}")
+                                )
+                            }
+                        }
+                        SetDayStatusOutcome.MonthlyFreezeLimitReached -> {
+                            _effects.emit(
+                                CalendarEffect.ShowMessage("All 3 monthly Streak Freezes are used — resets next month!")
+                            )
+                        }
+                        SetDayStatusOutcome.FreezeOnlyAllowedInCurrentMonth -> {
+                            _effects.emit(
+                                CalendarEffect.ShowMessage("Streak Freezes apply to today or past days in this month.")
+                            )
+                        }
+                    }
+                }
+            }
+            is CalendarEvent.SetCyclePhase -> {
+                val fallback = uiState.value.logsByDate[event.dateIso]?.dayType
+                    ?: com.sculptflow.domain.model.WorkoutDayType.PULL
+                viewModelScope.launch {
+                    container.setCyclePhase(event.dateIso, fallback, event.tag)
+                }
+            }
+        }
+    }
+
+    class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = CalendarViewModel(container) as T
+    }
+}

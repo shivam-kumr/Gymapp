@@ -1,0 +1,411 @@
+package com.sculptflow.domain.model
+
+enum class WorkoutDayType(
+    val label: String,
+    val shortLabel: String,
+    val isGymLiftDay: Boolean = true
+) {
+    STRETCH("Stretch & Mobility", "Stretch", isGymLiftDay = false),
+    PULL("Pull Day", "Pull"),
+    PUSH("Push Day", "Push"),
+    LEGS("Legs & Peach", "Legs & Peach"),
+    PEACH_A("Legs & Peach", "Legs & Peach"),
+    PEACH_B("Legs & Peach", "Legs & Peach"),
+    REST_CARDIO("Cardio", "Cardio", isGymLiftDay = false)
+}
+
+enum class SessionStatus {
+    WORKOUT,
+    REST_DAY,
+    STREAK_FREEZE
+}
+
+enum class StretchPhase(val label: String) {
+    PRE_WORKOUT("Pre-Workout Warm-Up"),
+    POST_WORKOUT("Post-Workout Cooldown")
+}
+
+enum class AppThemeMode(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark")
+}
+
+enum class MuscleGroup(val label: String) {
+    BACK("Back"),
+    BICEPS("Biceps"),
+    SHOULDERS("Shoulders"),
+    CHEST("Chest"),
+    TRICEPS("Triceps"),
+    ABS_CORE("Abs & Core"),
+    FOREARMS("Forearms"),
+    QUADS("Quads"),
+    HAMSTRINGS("Hamstrings"),
+    GLUTES("Glutes"),
+    CALVES("Calves"),
+    FULL_BODY("Full Body"),
+    CARDIO("Cardio & HIIT"),
+    REHAB_MOBILITY("Rehab & Mobility"),
+    YOGA("Yoga"),
+    STRETCH_SCAPULA("Scapula Warm-Up"),
+    STRETCH_BACK("Back Cooldown"),
+    STRETCH_HIP("Hip Mobility")
+}
+
+enum class SetMethodology(val label: String, val shortTag: String) {
+    STRAIGHT("Straight Sets", "Straight"),
+    PYRAMID("Pyramid Sets", "Pyramid"),
+    SUPER_SET("Super Set (S/S)", "Super Set"),
+    DROP_SET("Drop Set", "Drop Set"),
+    DOUBLE_DROP_SET("Double Drop Set", "2× Drop"),
+    REP_OUT("Rep Out Set", "Rep Out"),
+    REST_PAUSE("Rest-Pause Set", "Rest-Pause"),
+    TEMPO("Tempo Controlled", "Tempo"),
+    TIMED_HOLD("Timed Hold / Cardio", "Timed")
+}
+
+data class Exercise(
+    val id: String,
+    val name: String,
+    val dayType: WorkoutDayType,
+    val muscleGroup: MuscleGroup,
+    val setsAndReps: String,
+    val isMustPerform: Boolean,
+    val methodology: SetMethodology,
+    val restPeriodLabel: String,
+    val defaultRestSeconds: Int,
+    val guidance: String,
+    val formCues: List<String>,
+    val assetFolder: String,
+    val youtubeUrl: String,
+    val youtubeAuthor: String,
+    val supersetPartnerName: String? = null,
+    val isPrePostStretch: Boolean = false,
+    val stretchPhase: StretchPhase? = null,
+    val defaultSets: Int = 3,
+    val defaultReps: Int = 12,
+    val defaultDurationMinutes: Int = 0,
+    val orderIndex: Int = 0,
+    val prGroupId: String = id,
+    val thumbnailUrl: String = "",
+    val categoryLabel: String? = null,
+    val isCatalogExtra: Boolean = false
+)
+
+data class RoutineExerciseAddition(
+    val id: String,
+    val dayType: WorkoutDayType,
+    val exerciseId: String,
+    val orderIndex: Int = 0,
+    val addedAtEpochMs: Long = 0L
+)
+
+enum class UnifiedSplitTab(val label: String) {
+    STRETCH("Stretch"),
+    PULL("Pull"),
+    PUSH("Push"),
+    LEGS_PEACH("Legs & Peach"),
+    REST_CARDIO("Cardio")
+}
+
+fun WorkoutDayType.toUnifiedTab(): UnifiedSplitTab = when (this) {
+    WorkoutDayType.STRETCH -> UnifiedSplitTab.STRETCH
+    WorkoutDayType.PULL -> UnifiedSplitTab.PULL
+    WorkoutDayType.PUSH -> UnifiedSplitTab.PUSH
+    WorkoutDayType.LEGS,
+    WorkoutDayType.PEACH_A,
+    WorkoutDayType.PEACH_B -> UnifiedSplitTab.LEGS_PEACH
+    WorkoutDayType.REST_CARDIO -> UnifiedSplitTab.REST_CARDIO
+}
+
+data class WorkoutSetEntry(
+    val setNumber: Int,
+    val weightKg: Double? = null,
+    val reps: Int? = null,
+    val isCompleted: Boolean = false
+)
+
+fun parseSetsCsv(raw: String): List<WorkoutSetEntry> {
+    if (raw.isBlank()) return emptyList()
+    return raw.split("|").mapIndexedNotNull { idx, token ->
+        val parts = token.split(":")
+        if (parts.size < 4) return@mapIndexedNotNull null
+        val setNo = parts[0].toIntOrNull() ?: (idx + 1)
+        val weight = parts[1].takeIf { it.isNotBlank() }?.toDoubleOrNull()
+        val reps = parts[2].takeIf { it.isNotBlank() }?.toIntOrNull()
+        val done = parts[3] == "1"
+        WorkoutSetEntry(setNumber = setNo, weightKg = weight, reps = reps, isCompleted = done)
+    }
+}
+
+fun serializeSetsCsv(sets: List<WorkoutSetEntry>): String =
+    sets.sortedBy { it.setNumber }.joinToString("|") { set ->
+        val w = set.weightKg?.let { if (it % 1.0 == 0.0) it.toInt().toString() else "%.1f".format(java.util.Locale.US, it) }.orEmpty()
+        val r = set.reps?.toString().orEmpty()
+        val d = if (set.isCompleted) "1" else "0"
+        "${set.setNumber}:$w:$r:$d"
+    }
+
+data class ExerciseLogEntry(
+    val id: String,
+    val dateIso: String,
+    val exerciseId: String,
+    val exerciseName: String,
+    val dayType: WorkoutDayType,
+    val muscleGroup: MuscleGroup,
+    val isCompleted: Boolean,
+    val weightKg: Double? = null,
+    val completedSets: Int? = null,
+    val completedReps: String? = null,
+    val notes: String = "",
+    val loggedAtEpochMs: Long = 0L,
+    val setsDetail: List<WorkoutSetEntry> = emptyList()
+)
+
+enum class CycleEnergyTag(val label: String, val guidance: String) {
+    PERIOD("Period", "Honor lower energy & expect normal +0.5-1.5 kg scale water shifts."),
+    FOLLICULAR("Follicular", "Rising energy window - great week for progressive overload."),
+    OVULATION("Peak Phase", "Strength peak window - prioritize Key Lifts & crisp form."),
+    LUTEAL("Luteal", "Warmth & slightly faster fatigue are normal - pace rests generously."),
+    LOW_ENERGY("Low Energy", "Machine swaps or an active Rest Day protect consistency cleanly.")
+}
+
+data class DailyWorkoutLog(
+    val dateIso: String,
+    val dayType: WorkoutDayType,
+    val entries: List<ExerciseLogEntry>,
+    val completedStretchIds: Set<String> = emptySet(),
+    val notes: String = "",
+    val status: SessionStatus = SessionStatus.WORKOUT,
+    val swappedExerciseIds: Map<String, String> = emptyMap(),
+    val cyclePhaseTag: CycleEnergyTag? = null
+) {
+    val completedExercises: List<ExerciseLogEntry>
+        get() = entries.filter { it.isCompleted }
+
+    val completedCount: Int
+        get() = completedExercises.size
+
+    val isRestDay: Boolean
+        get() = status == SessionStatus.REST_DAY
+
+    val isStreakFrozen: Boolean
+        get() = status == SessionStatus.STREAK_FREEZE
+
+    val hasWorkoutActivity: Boolean
+        get() = status == SessionStatus.WORKOUT && (completedCount > 0 || completedStretchIds.isNotEmpty())
+
+    val hasAnyActivity: Boolean
+        get() = hasWorkoutActivity
+}
+
+data class StreakFreezeSummary(
+    val yearMonth: String = "",
+    val monthlyAllowance: Int = 3,
+    val usedThisMonth: Int = 0,
+    val freezesRemaining: Int = 3,
+    val frozenDates: Set<String> = emptySet(),
+    val restDates: Set<String> = emptySet(),
+    val missedYesterdayDateIso: String? = null
+)
+
+data class AttendanceStats(
+    val totalGymDays: Int = 0,
+    val thisMonthGymDays: Int = 0,
+    val currentStreakDays: Int = 0,
+    val longestStreakDays: Int = 0,
+    val pushCount: Int = 0,
+    val pullCount: Int = 0,
+    val legsAndPeachCount: Int = 0,
+    val cardioCount: Int = 0,
+    val restDayCount: Int = 0,
+    val freezeCount: Int = 0,
+    val freezeSummary: StreakFreezeSummary = StreakFreezeSummary(),
+    val lastWorkoutDateIso: String? = null,
+    val lastWorkoutDayType: WorkoutDayType? = null
+)
+
+data class TrainingTerm(
+    val title: String,
+    val badge: String,
+    val description: String
+)
+
+data class PersonalBest(
+    val exerciseId: String,
+    val exerciseName: String,
+    val maxWeightKg: Double,
+    val repsLabel: String,
+    val dateIso: String
+)
+
+data class PreviousPerformanceHint(
+    val prGroupId: String,
+    val weightKg: Double?,
+    val repsLabel: String?,
+    val dateIso: String
+) {
+    fun formatLabel(): String = buildString {
+        append("Last: ")
+        weightKg?.let { kg ->
+            append(if (kg % 1.0 == 0.0) "${kg.toInt()} kg" else "$kg kg")
+        }
+        if (!repsLabel.isNullOrBlank()) {
+            if (weightKg != null) append(" × ")
+            append(repsLabel)
+        }
+    }
+
+    fun shouldSuggestWeightBump(targetDefaultReps: Int): Boolean {
+        val loggedReps = repsLabel?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() } ?: return false
+        return weightKg != null && weightKg > 0.0 && loggedReps >= targetDefaultReps
+    }
+}
+
+data class WeeklyVolumePoint(
+    val weekLabel: String,
+    val volumeKg: Double,
+    val sessionsCount: Int
+)
+
+data class ExerciseProgression(
+    val prGroupId: String,
+    val exerciseName: String,
+    val previousWeightKg: Double,
+    val latestWeightKg: Double,
+    val weightDeltaKg: Double,
+    val latestReps: String,
+    val latestDateIso: String
+)
+
+data class Achievement(
+    val id: String,
+    val title: String,
+    val description: String,
+    val progressLabel: String,
+    val progressFraction: Float,
+    val isUnlocked: Boolean
+)
+
+data class WeekDayActivitySquare(
+    val dateIso: String,
+    val dayLetter: String,
+    val dayOfMonth: Int,
+    val isToday: Boolean,
+    val hasWorkout: Boolean,
+    val isRestDay: Boolean,
+    val isStreakFrozen: Boolean
+)
+
+data class MuscleBalanceAxis(
+    val label: String,
+    val currentScore: Float,
+    val previousScore: Float
+)
+
+data class WeeklyMuscleMapSummary(
+    val weekDays: List<WeekDayActivitySquare>,
+    val stimulusByMuscle: Map<MuscleGroup, Float>,
+    val radarAxes: List<MuscleBalanceAxis>,
+    val weekWorkoutsCount: Int,
+    val weekVolumeKg: Double,
+    val weekSetsCount: Int
+)
+
+data class ProgressSummary(
+    val totalVolumeKg: Double = 0.0,
+    val totalSetsLogged: Int = 0,
+    val totalCardioMinutes: Int = 0,
+    val weeklyVolumeBars: List<WeeklyVolumePoint> = emptyList(),
+    val progressions: List<ExerciseProgression> = emptyList(),
+    val muscleCounts: List<Pair<MuscleGroup, Int>> = emptyList(),
+    val achievements: List<Achievement> = emptyList(),
+    val weeklyMuscleSummary: WeeklyMuscleMapSummary? = null
+)
+
+enum class BodyMetricType(
+    val label: String,
+    val unit: String,
+    val stepSmall: Double,
+    val stepLarge: Double,
+    val defaultSeedValue: Double,
+    val minValue: Double,
+    val maxValue: Double
+) {
+    WEIGHT("Weight", "kg", 0.1, 0.5, 58.0, 30.0, 200.0),
+    WAIST("Waist", "cm", 0.5, 1.0, 68.0, 40.0, 160.0),
+    HIP_GLUTES("Glutes / Hips", "cm", 0.5, 1.0, 96.0, 55.0, 180.0),
+    THIGH("Thigh", "cm", 0.5, 1.0, 54.0, 30.0, 110.0),
+    ARM("Arm", "cm", 0.2, 0.5, 27.0, 15.0, 65.0),
+    NECK("Neck", "cm", 0.5, 1.0, 32.0, 22.0, 50.0)
+}
+
+data class BodyMetricEntry(
+    val id: String,
+    val dateIso: String,
+    val weightKg: Double? = null,
+    val waistCm: Double? = null,
+    val hipGlutesCm: Double? = null,
+    val thighCm: Double? = null,
+    val armCm: Double? = null,
+    val neckCm: Double? = null,
+    val notes: String = "",
+    val loggedAtEpochMs: Long = 0L,
+    val photoUri: String? = null
+) {
+    fun valueFor(type: BodyMetricType): Double? = when (type) {
+        BodyMetricType.WEIGHT -> weightKg
+        BodyMetricType.WAIST -> waistCm
+        BodyMetricType.HIP_GLUTES -> hipGlutesCm
+        BodyMetricType.THIGH -> thighCm
+        BodyMetricType.ARM -> armCm
+        BodyMetricType.NECK -> neckCm
+    }
+}
+
+data class BodyMetricPoint(
+    val dateIso: String,
+    val value: Double
+)
+
+data class BodyMetricTrend(
+    val type: BodyMetricType,
+    val points: List<BodyMetricPoint>,
+    val latestValue: Double?,
+    val overallDelta: Double?,
+    val goalValue: Double? = null
+)
+
+data class PerkDefinition(
+    val id: String,
+    val streakTargetDays: Int,
+    val defaultTitle: String,
+    val defaultSubtitle: String
+)
+
+data class PerkRecord(
+    val perkId: String,
+    val customTitle: String? = null,
+    val customSubtitle: String? = null,
+    val unlockedDateIso: String? = null,
+    val isScratched: Boolean = false,
+    val isClaimed: Boolean = false
+)
+
+data class BoyfriendPerk(
+    val id: String,
+    val streakTargetDays: Int,
+    val title: String,
+    val subtitle: String,
+    val isUnlocked: Boolean,
+    val isScratched: Boolean,
+    val isClaimed: Boolean,
+    val unlockedDateIso: String? = null,
+    val currentStreakDays: Int = 0
+) {
+    val daysRemaining: Int
+        get() = (streakTargetDays - currentStreakDays).coerceAtLeast(0)
+
+    val progressFraction: Float
+        get() = if (streakTargetDays <= 0) 1f else (currentStreakDays.toFloat() / streakTargetDays.toFloat()).coerceIn(0f, 1f)
+}

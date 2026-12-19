@@ -1,0 +1,713 @@
+package com.sculptflow.app.presentation.train
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sculptflow.app.designsystem.components.ExerciseAssetImage
+import com.sculptflow.app.designsystem.theme.LocalDarkTheme
+import com.sculptflow.app.designsystem.theme.LocalReducedMotion
+import com.sculptflow.app.designsystem.theme.LocalSplitAccent
+import com.sculptflow.app.designsystem.theme.SculptMotion
+import com.sculptflow.app.designsystem.theme.SculptPalette
+import com.sculptflow.app.designsystem.theme.SculptShapes
+import com.sculptflow.app.designsystem.theme.sculptPressScale
+import com.sculptflow.domain.model.Exercise
+import com.sculptflow.domain.model.ExerciseLogEntry
+import com.sculptflow.domain.model.MuscleGroup
+import com.sculptflow.domain.model.PreviousPerformanceHint
+import com.sculptflow.domain.model.WeightUnit
+import com.sculptflow.domain.model.WorkoutSetEntry
+import com.sculptflow.domain.model.isLikelyBarbellOrRack
+import java.util.Locale
+
+/**
+ * Clean Fittr / NTC exercise list row paired with Hevy's expandable inline
+ * `SET | PREVIOUS | KG | REPS | ✓` table and Barbell Plate Calculator shortcut.
+ */
+@Composable
+fun ExerciseWorkoutCard(
+    exercise: Exercise,
+    logEntry: ExerciseLogEntry?,
+    previousHint: PreviousPerformanceHint?,
+    weightUnit: WeightUnit,
+    isExpanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onToggleComplete: () -> Unit,
+    onSaveSets: (List<WorkoutSetEntry>, Boolean) -> Unit,
+    onStartTimer: (Int, String) -> Unit,
+    onOpenGuide: () -> Unit,
+    modifier: Modifier = Modifier,
+    swappedFromName: String? = null
+) {
+    val isCompleted = logEntry?.isCompleted == true
+    val accent = LocalSplitAccent.current
+    val darkTheme = LocalDarkTheme.current
+    val reducedMotion = LocalReducedMotion.current
+    val haptic = LocalHapticFeedback.current
+    val isResistance = !exercise.isPrePostStretch && exercise.muscleGroup != MuscleGroup.CARDIO
+
+    var showPlateCalc by remember(exercise.id) { mutableStateOf(false) }
+
+    val seedSets = remember(exercise.id, logEntry, previousHint) {
+        val existingDetail = logEntry?.setsDetail.orEmpty()
+        if (existingDetail.isNotEmpty()) {
+            existingDetail
+        } else {
+            val count = (logEntry?.completedSets ?: exercise.defaultSets).coerceIn(1, 8)
+            val baseWeight = logEntry?.weightKg ?: previousHint?.weightKg
+            val baseReps = logEntry?.completedReps
+                ?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() }
+                ?: exercise.defaultReps.coerceAtLeast(1)
+            (1..count).map { num ->
+                WorkoutSetEntry(
+                    setNumber = num,
+                    weightKg = baseWeight,
+                    reps = baseReps,
+                    isCompleted = isCompleted
+                )
+            }
+        }
+    }
+
+    val cardBg by animateColorAsState(
+        targetValue = if (isCompleted) {
+            accent.softContainer.copy(alpha = if (darkTheme) 0.24f else 0.42f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        animationSpec = SculptMotion.dayColorSpec(reducedMotion),
+        label = "exCardBg"
+    )
+    val borderColor = if (isCompleted) {
+        accent.primary.copy(alpha = 0.48f)
+    } else {
+        MaterialTheme.colorScheme.outline
+    }
+
+    val cardInteraction = remember { MutableInteractionSource() }
+    val checkInteraction = remember { MutableInteractionSource() }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = cardBg,
+        border = BorderStroke(0.9.dp, borderColor),
+        shadowElevation = 0.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .sculptPressScale(cardInteraction, SculptMotion.CARD_PRESS_SCALE)
+                    .clickable(interactionSource = cardInteraction, indication = null) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenGuide()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ExerciseAssetImage(
+                    assetFolder = exercise.assetFolder,
+                    frameIndex = 0,
+                    contentDescription = exercise.name,
+                    modifier = Modifier.size(54.dp),
+                    cornerRadius = 12.dp,
+                    thumbnailUrl = exercise.thumbnailUrl
+                )
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = exercise.name,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    val metaParts = buildList {
+                        if (exercise.isMustPerform) add("Key Lift")
+                        if (exercise.isCatalogExtra) add(exercise.categoryLabel ?: exercise.muscleGroup.label)
+                        add(exercise.methodology.shortTag)
+                        add(exercise.setsAndReps)
+                    }.joinToString(" · ")
+
+                    Text(
+                        text = metaParts,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
+                    )
+
+                    val loggedSummary = buildString {
+                        logEntry?.weightKg?.takeIf { it > 0.0 }?.let { kg ->
+                            append("${weightUnit.formatValue(kg)} ${weightUnit.suffix}")
+                        }
+                        if (!logEntry?.completedReps.isNullOrBlank()) {
+                            if (isNotEmpty()) append(" · ")
+                            val setsTxt = logEntry?.completedSets?.let { "${it}×" }.orEmpty()
+                            append("$setsTxt${logEntry?.completedReps}")
+                        }
+                    }
+
+                    if (loggedSummary.isNotBlank()) {
+                        Text(
+                            text = loggedSummary,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = accent.primary
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else if (isResistance && previousHint != null) {
+                        Text(
+                            text = previousHint.formatLabel(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    if (swappedFromName != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SwapHoriz,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "Swap for $swappedFromName",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                if (isResistance) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onToggleExpand() }
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Sets",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (isExpanded) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Icon(
+                                imageVector = if (isExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = "Toggle inline sets",
+                                tint = if (isExpanded) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .sculptPressScale(checkInteraction, 0.88f)
+                        .clip(CircleShape)
+                        .clickable(interactionSource = checkInteraction, indication = null) {
+                            haptic.performHapticFeedback(
+                                if (isCompleted) HapticFeedbackType.TextHandleMove else HapticFeedbackType.LongPress
+                            )
+                            onToggleComplete()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(if (isCompleted) accent.primary else Color.Transparent)
+                            .border(
+                                width = 1.6.dp,
+                                color = if (isCompleted) accent.primary else MaterialTheme.colorScheme.outline,
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isCompleted) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = "Completed",
+                                tint = Color.White,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = isExpanded && isResistance,
+                enter = expandVertically(),
+                exit = shrinkVertically()
+            ) {
+                InlineHevySetTable(
+                    exercise = exercise,
+                    sets = seedSets,
+                    previousHint = previousHint,
+                    weightUnit = weightUnit,
+                    accentColor = accent.primary,
+                    darkTheme = darkTheme,
+                    onSetsChanged = onSaveSets,
+                    onStartRest = {
+                        val secs = exercise.defaultRestSeconds.takeIf { it > 0 } ?: 90
+                        onStartTimer(secs, "Rest · ${exercise.name}")
+                    },
+                    onOpenPlateCalculator = { showPlateCalc = true },
+                    onOpenGuide = onOpenGuide
+                )
+            }
+        }
+    }
+
+    if (showPlateCalc) {
+        val currentWeightKg = seedSets.mapNotNull { it.weightKg }.maxOrNull()
+            ?: previousHint?.weightKg
+            ?: 20.0
+        BarbellPlateCalculatorSheet(
+            targetWeightKg = currentWeightKg,
+            onApplyWarmupWeight = { warmupKg ->
+                val updated = seedSets.mapIndexed { idx, s ->
+                    if (idx == 0) s.copy(weightKg = warmupKg) else s
+                }
+                onSaveSets(updated, false)
+            },
+            onDismiss = { showPlateCalc = false }
+        )
+    }
+}
+
+@Composable
+private fun InlineHevySetTable(
+    exercise: Exercise,
+    sets: List<WorkoutSetEntry>,
+    previousHint: PreviousPerformanceHint?,
+    weightUnit: WeightUnit,
+    accentColor: Color,
+    darkTheme: Boolean,
+    onSetsChanged: (List<WorkoutSetEntry>, Boolean) -> Unit,
+    onStartRest: () -> Unit,
+    onOpenPlateCalculator: () -> Unit,
+    onOpenGuide: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val prevShort = remember(previousHint, weightUnit) {
+        if (previousHint?.weightKg != null && previousHint.weightKg!! > 0.0) {
+            val w = weightUnit.formatValue(previousHint.weightKg!!)
+            val r = previousHint.repsLabel ?: ""
+            if (r.isNotBlank()) "${w}×$r" else w
+        } else {
+            "—"
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+    ) {
+        HorizontalDivider(
+            thickness = 0.7.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
+        )
+
+        // Rest & Plate Calculator quick bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val restSecs = exercise.defaultRestSeconds.takeIf { it > 0 } ?: 90
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onStartRest)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Timer,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "Rest: ${restSecs}s",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            if (exercise.isLikelyBarbellOrRack) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onOpenPlateCalculator)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FitnessCenter,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "Plates",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            Text(
+                text = "Form Guide >",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = accentColor,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onOpenGuide)
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+            )
+        }
+
+        // Table Header: SET | PREVIOUS | KG/LBS | REPS | ✓
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "SET",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(34.dp)
+            )
+            Text(
+                text = "PREVIOUS",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = weightUnit.label.uppercase(Locale.US),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(68.dp)
+            )
+            Text(
+                text = "REPS",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(56.dp)
+            )
+            Box(
+                modifier = Modifier.width(38.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+
+        sets.forEachIndexed { index, setRow ->
+            val rowTint = if (setRow.isCompleted) {
+                SculptPalette.SuccessGreen.copy(alpha = if (darkTheme) 0.16f else 0.11f)
+            } else {
+                Color.Transparent
+            }
+            val displayWeightText = remember(setRow.weightKg, weightUnit) {
+                setRow.weightKg?.takeIf { it > 0.0 }?.let { weightUnit.formatValue(it) } ?: "0"
+            }
+            var weightInput by remember(index, setRow.weightKg, weightUnit) {
+                mutableStateOf(displayWeightText)
+            }
+            var repsInput by remember(index, setRow.reps) {
+                mutableStateOf((setRow.reps ?: exercise.defaultReps).toString())
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(rowTint)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${index + 1}",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.width(34.dp)
+                )
+
+                Text(
+                    text = prevShort,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                SetNumberBox(
+                    value = weightInput,
+                    onValueChange = { raw ->
+                        weightInput = raw
+                        val parsed = raw.toDoubleOrNull()
+                        val kgVal = parsed?.let { weightUnit.toKg(it) }
+                        val next = sets.mapIndexed { i, item ->
+                            if (i == index) item.copy(weightKg = kgVal) else item
+                        }
+                        onSetsChanged(next, false)
+                    },
+                    isDecimal = true,
+                    modifier = Modifier.width(62.dp)
+                )
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                SetNumberBox(
+                    value = repsInput,
+                    onValueChange = { raw ->
+                        repsInput = raw.filter { it.isDigit() }.take(3)
+                        val r = repsInput.toIntOrNull()
+                        val next = sets.mapIndexed { i, item ->
+                            if (i == index) item.copy(reps = r) else item
+                        }
+                        onSetsChanged(next, false)
+                    },
+                    isDecimal = false,
+                    modifier = Modifier.width(50.dp)
+                )
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                val checkBg = if (setRow.isCompleted) {
+                    SculptPalette.SuccessGreen
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                }
+                Box(
+                    modifier = Modifier
+                        .size(width = 34.dp, height = 28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(checkBg)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val parsedKg = weightInput.toDoubleOrNull()?.let { weightUnit.toKg(it) }
+                            val parsedReps = repsInput.toIntOrNull() ?: exercise.defaultReps
+                            val nextDone = !setRow.isCompleted
+                            val next = sets.mapIndexed { i, item ->
+                                if (i == index) {
+                                    item.copy(
+                                        weightKg = parsedKg ?: item.weightKg,
+                                        reps = parsedReps,
+                                        isCompleted = nextDone
+                                    )
+                                } else {
+                                    item
+                                }
+                            }
+                            onSetsChanged(next, nextDone)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "Complete set ${index + 1}",
+                        tint = if (setRow.isCompleted) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+
+        // Hevy-style full-width `+ Add Set` pill
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable {
+                    val last = sets.lastOrNull()
+                    val nextSet = WorkoutSetEntry(
+                        setNumber = sets.size + 1,
+                        weightKg = last?.weightKg,
+                        reps = last?.reps ?: exercise.defaultReps,
+                        isCompleted = false
+                    )
+                    onSetsChanged(sets + nextSet, false)
+                }
+        ) {
+            Row(
+                modifier = Modifier.padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Add Set",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetNumberBox(
+    value: String,
+    onValueChange: (String) -> Unit,
+    isDecimal: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(7.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier.height(30.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (isDecimal) KeyboardType.Decimal else KeyboardType.Number
+                ),
+                textStyle = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum",
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                cursorBrush = SolidColor(LocalSplitAccent.current.primary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp)
+            )
+        }
+    }
+}
