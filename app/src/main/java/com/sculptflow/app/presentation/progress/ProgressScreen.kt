@@ -213,7 +213,7 @@ fun ProgressScreen(
             ) {
                 ProgressStatTile(
                     title = "Volume",
-                    value = formatVolumeKg(animatedVolume.toDouble()),
+                    value = formatVolume(animatedVolume.toDouble(), state.weightUnit),
                     accentColor = accent.primary,
                     modifier = Modifier.weight(1f)
                 )
@@ -521,7 +521,7 @@ private fun StatsTabContent(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${formatMetricNum(item.previousWeightKg)} kg -> ${formatMetricNum(item.latestWeightKg)} kg",
+                                    text = "${state.weightUnit.formatValue(item.previousWeightKg)} ${state.weightUnit.suffix} -> ${state.weightUnit.formatValue(item.latestWeightKg)} ${state.weightUnit.suffix}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -533,7 +533,7 @@ private fun StatsTabContent(
                                 color = SculptPalette.SuccessGreen.copy(alpha = 0.14f)
                             ) {
                                 Text(
-                                    text = "$deltaSign${formatMetricNum(item.weightDeltaKg)} kg",
+                                    text = "$deltaSign${formatMetricNum(state.weightUnit.fromKg(item.weightDeltaKg))} ${state.weightUnit.suffix}",
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = SculptPalette.SuccessGreen,
                                     maxLines = 1,
@@ -596,7 +596,7 @@ private fun StatsTabContent(
                                 color = softAccentColor
                             ) {
                                 Text(
-                                    text = "${formatMetricNum(pb.maxWeightKg)} kg",
+                                    text = "${state.weightUnit.formatValue(pb.maxWeightKg)} ${state.weightUnit.suffix}",
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontWeight = FontWeight.Bold,
                                         fontFeatureSettings = "tnum"
@@ -1177,9 +1177,12 @@ private fun AchievementRow(
     }
 }
 
-private fun formatVolumeKg(kg: Double): String = when {
-    kg >= 1000.0 -> "%.1fk kg".format(kg / 1000.0)
-    else -> "${kg.roundToInt()} kg"
+private fun formatVolume(kg: Double, unit: WeightUnit): String {
+    val value = unit.fromKg(kg)
+    return when {
+        value >= 1000.0 -> "%.1fk %s".format(java.util.Locale.US, value / 1000.0, unit.suffix)
+        else -> "${value.roundToInt()} ${unit.suffix}"
+    }
 }
 
 private fun formatMetricNum(value: Double): String =

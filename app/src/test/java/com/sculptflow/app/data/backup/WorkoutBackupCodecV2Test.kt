@@ -4,9 +4,11 @@ import com.sculptflow.domain.model.BodyMetricEntry
 import com.sculptflow.domain.model.CycleEnergyTag
 import com.sculptflow.domain.model.DailyWorkoutLog
 import com.sculptflow.domain.model.PerkRecord
+import com.sculptflow.domain.model.RoutineExerciseAddition
 import com.sculptflow.domain.model.SessionStatus
 import com.sculptflow.domain.model.WorkoutDayType
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -52,7 +54,17 @@ class WorkoutBackupCodecV2Test {
             )
         )
 
-        val encoded = WorkoutBackupCodec.encodeFull(logs, metrics, perks)
+        val additions = listOf(
+            RoutineExerciseAddition(
+                id = "PULL__fittr_1234",
+                dayType = WorkoutDayType.PULL,
+                exerciseId = "fittr_1234",
+                orderIndex = 1,
+                addedAtEpochMs = 1_765_000_000_000L
+            )
+        )
+
+        val encoded = WorkoutBackupCodec.encodeFull(logs, metrics, perks, additions)
         val decoded = WorkoutBackupCodec.decodeFull(encoded)
 
         assertTrue(decoded.isSuccess)
@@ -60,6 +72,8 @@ class WorkoutBackupCodecV2Test {
         assertEquals(logs, bundle.logs)
         assertEquals(metrics, bundle.bodyMetrics)
         assertEquals(perks, bundle.perkRecords)
+        assertTrue(bundle.includesRoutineAdditions)
+        assertEquals(additions, bundle.routineAdditions)
     }
 
     @Test
@@ -87,5 +101,8 @@ class WorkoutBackupCodecV2Test {
         assertEquals(SessionStatus.WORKOUT, bundle.logs.first().status)
         assertTrue(bundle.bodyMetrics.isEmpty())
         assertTrue(bundle.perkRecords.isEmpty())
+        assertFalse(bundle.includesBodyAndPerks)
+        assertFalse(bundle.includesRoutineAdditions)
+        assertTrue(bundle.routineAdditions.isEmpty())
     }
 }

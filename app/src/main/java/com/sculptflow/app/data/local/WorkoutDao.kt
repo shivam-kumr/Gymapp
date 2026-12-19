@@ -48,7 +48,8 @@ interface WorkoutDao {
         sessions: List<WorkoutSessionEntity>,
         logs: List<ExerciseLogEntity>,
         bodyMetrics: List<BodyMetricEntity>?,
-        perks: List<BoyfriendPerkEntity>?
+        perks: List<BoyfriendPerkEntity>?,
+        routineAdditions: List<RoutineAdditionEntity>? = null
     ) {
         clearAllSessions()
         sessions.forEach { upsertSession(it) }
@@ -60,6 +61,10 @@ interface WorkoutDao {
         if (perks != null) {
             clearAllPerks()
             if (perks.isNotEmpty()) upsertAllPerks(perks)
+        }
+        if (routineAdditions != null) {
+            clearAllRoutineAdditions()
+            if (routineAdditions.isNotEmpty()) upsertAllRoutineAdditions(routineAdditions)
         }
     }
 
@@ -130,11 +135,17 @@ interface WorkoutDao {
     @Query("SELECT * FROM routine_additions ORDER BY orderIndex ASC, addedAtEpochMs ASC")
     fun observeAllRoutineAdditions(): Flow<List<RoutineAdditionEntity>>
 
+    @Query("SELECT * FROM routine_additions ORDER BY orderIndex ASC, addedAtEpochMs ASC")
+    suspend fun getAllRoutineAdditionsOnce(): List<RoutineAdditionEntity>
+
     @Query("SELECT COALESCE(MAX(orderIndex), 0) FROM routine_additions WHERE dayType = :dayType")
     suspend fun getMaxAdditionOrder(dayType: String): Int
 
     @Upsert
     suspend fun upsertRoutineAddition(entry: RoutineAdditionEntity)
+
+    @Upsert
+    suspend fun upsertAllRoutineAdditions(entries: List<RoutineAdditionEntity>)
 
     @Query("DELETE FROM routine_additions WHERE dayType = :dayType AND exerciseId = :exerciseId")
     suspend fun deleteRoutineAddition(dayType: String, exerciseId: String)

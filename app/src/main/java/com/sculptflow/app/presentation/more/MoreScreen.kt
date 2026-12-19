@@ -204,7 +204,9 @@ fun MoreScreen(
             "${ft}'${inch}\""
         }
     }
-    val isMetric = state.weightUnit == WeightUnit.KG && state.lengthUnit == LengthUnit.CM
+    // Match the active weight unit so Train/Live/Progress and Settings never disagree if length
+    // was toggled independently in older prefs.
+    val isMetric = state.weightUnit == WeightUnit.KG
 
     LazyColumn(
         modifier = modifier

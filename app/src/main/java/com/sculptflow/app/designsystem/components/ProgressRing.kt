@@ -42,7 +42,7 @@ fun AnimatedWorkoutProgressRing(
     completed: Int,
     total: Int,
     modifier: Modifier = Modifier,
-    size: Dp = 86.dp,
+    size: Dp = 92.dp,
     strokeWidth: Dp = 8.dp
 ) {
     val accent = LocalSplitAccent.current
@@ -103,7 +103,7 @@ fun AnimatedWorkoutProgressRing(
             // Inner Fittr hairline tick marks
             val cx = this.size.width / 2f
             val cy = this.size.height / 2f
-            val tickOuterR = (this.size.width / 2f) - strokePx * 1.45f
+            val tickOuterR = (this.size.width / 2f) - strokePx * 1.35f
             val tickInnerR = tickOuterR - 3.dp.toPx()
             val tickCount = 36
             for (i in 0..tickCount) {
@@ -165,8 +165,14 @@ fun AnimatedWorkoutProgressRing(
             }
             Text(
                 text = if (isDone) "DONE" else "EXERCISES",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                color = accent.primary
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 8.sp,
+                    letterSpacing = 0.1.sp,
+                    lineHeight = 10.sp
+                ),
+                color = accent.primary,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

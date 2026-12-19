@@ -318,7 +318,7 @@ fun BodyCheckInScreen(
                     .clickable(interactionSource = unitPillInteraction, indication = null) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         val nextWeight = if (state.weightUnit == WeightUnit.KG) WeightUnit.LBS else WeightUnit.KG
-                        val nextLength = if (state.lengthUnit == LengthUnit.CM) LengthUnit.IN else LengthUnit.CM
+                        val nextLength = if (nextWeight == WeightUnit.KG) LengthUnit.CM else LengthUnit.IN
                         heightInFeetInches = (nextLength == LengthUnit.IN)
                         onEvent(MoreEvent.SetWeightUnit(nextWeight))
                         onEvent(MoreEvent.SetLengthUnit(nextLength))

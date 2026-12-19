@@ -49,7 +49,9 @@ object RoutineCatalogSeed {
             assetFolder = "One-Arm_Dumbbell_Row",
             youtubeUrl = "https://www.youtube.com/watch?v=qN54-QNO1eQ",
             youtubeAuthor = "TylerPath",
-            orderIndex = 2
+            orderIndex = 2,
+            defaultSets = 3,
+            defaultReps = 10
         ),
         Exercise(
             id = "pull_v_grip_pulldown",
@@ -112,7 +114,9 @@ object RoutineCatalogSeed {
             assetFolder = "Reverse_Machine_Flyes",
             youtubeUrl = "https://www.youtube.com/watch?v=-TKqxK7-ehc",
             youtubeAuthor = "Jeremy Sry",
-            orderIndex = 5
+            orderIndex = 5,
+            defaultSets = 3,
+            defaultReps = 10
         ),
         Exercise(
             id = "pull_bicep_hammer_alt",
@@ -133,7 +137,9 @@ object RoutineCatalogSeed {
             assetFolder = "Hammer_Curls",
             youtubeUrl = "https://www.youtube.com/watch?v=8H5oWMNWWeQ",
             youtubeAuthor = "Hazzytrainer",
-            orderIndex = 6
+            orderIndex = 6,
+            defaultSets = 4,
+            defaultReps = 8
         ),
         Exercise(
             id = "pull_back_extensions",
@@ -178,7 +184,9 @@ object RoutineCatalogSeed {
             assetFolder = "Dumbbell_Shoulder_Press",
             youtubeUrl = "https://www.youtube.com/watch?v=k6tzKisR3NY",
             youtubeAuthor = "Andrew Kwong (DeltaBolic)",
-            orderIndex = 1
+            orderIndex = 1,
+            defaultSets = 4,
+            defaultReps = 10
         ),
         Exercise(
             id = "push_incline_flat_press",
@@ -199,7 +207,9 @@ object RoutineCatalogSeed {
             assetFolder = "Incline_Dumbbell_Press",
             youtubeUrl = "https://www.youtube.com/watch?v=8fXfwG4ftaQ",
             youtubeAuthor = "Andrew Kwong (DeltaBolic)",
-            orderIndex = 2
+            orderIndex = 2,
+            defaultSets = 3,
+            defaultReps = 8
         ),
         Exercise(
             id = "push_db_side_raises",
@@ -220,7 +230,9 @@ object RoutineCatalogSeed {
             assetFolder = "Side_Lateral_Raise",
             youtubeUrl = "https://www.youtube.com/watch?v=Kl3LEzQ5Zqs",
             youtubeAuthor = "Andrew Kwong (DeltaBolic)",
-            orderIndex = 3
+            orderIndex = 3,
+            defaultSets = 4,
+            defaultReps = 12
         ),
         Exercise(
             id = "push_pec_dec_butterfly",
@@ -262,7 +274,9 @@ object RoutineCatalogSeed {
             assetFolder = "Triceps_Pushdown",
             youtubeUrl = "https://www.youtube.com/watch?v=XTkr3yXrAHc",
             youtubeAuthor = "TylerPath",
-            orderIndex = 5
+            orderIndex = 5,
+            defaultSets = 4,
+            defaultReps = 10
         ),
         Exercise(
             id = "push_single_arm_overhead_ext",
@@ -283,7 +297,9 @@ object RoutineCatalogSeed {
             assetFolder = "Dumbbell_One-Arm_Triceps_Extension",
             youtubeUrl = "https://www.youtube.com/watch?v=d1pIdeEySS0",
             youtubeAuthor = "TylerPath",
-            orderIndex = 6
+            orderIndex = 6,
+            defaultSets = 3,
+            defaultReps = 10
         ),
 
         // ==================== DAY 3: LEGS DAY ====================
@@ -306,7 +322,9 @@ object RoutineCatalogSeed {
             assetFolder = "Bodyweight_Squat",
             youtubeUrl = "https://www.youtube.com/watch?v=eFEVKmp3M4g",
             youtubeAuthor = "Oliver Sjostrom",
-            orderIndex = 1
+            orderIndex = 1,
+            defaultSets = 3,
+            defaultReps = 15
         ),
         Exercise(
             id = "legs_hamstring_curls",
@@ -328,7 +346,9 @@ object RoutineCatalogSeed {
             youtubeUrl = "https://www.youtube.com/watch?v=xdbEG3xGLI8",
             youtubeAuthor = "Andrew Kwong (DeltaBolic)",
             orderIndex = 2,
-            prGroupId = "group_seated_leg_curl"
+            prGroupId = "group_seated_leg_curl",
+            defaultSets = 4,
+            defaultReps = 12
         ),
         Exercise(
             id = "legs_leg_press",
@@ -349,7 +369,9 @@ object RoutineCatalogSeed {
             assetFolder = "Leg_Press",
             youtubeUrl = "https://www.youtube.com/watch?v=EotSw18oR9w",
             youtubeAuthor = "Andrew Kwong (DeltaBolic)",
-            orderIndex = 3
+            orderIndex = 3,
+            defaultSets = 4,
+            defaultReps = 15
         ),
         Exercise(
             id = "legs_leg_extensions",
@@ -370,7 +392,9 @@ object RoutineCatalogSeed {
             assetFolder = "Leg_Extensions",
             youtubeUrl = "https://www.youtube.com/watch?v=uM86QE59Tgc",
             youtubeAuthor = "Andrew Kwong (DeltaBolic)",
-            orderIndex = 4
+            orderIndex = 4,
+            defaultSets = 4,
+            defaultReps = 15
         ),
         Exercise(
             id = "legs_glute_bridges",
@@ -435,7 +459,9 @@ object RoutineCatalogSeed {
             assetFolder = "Standing_Calf_Raises",
             youtubeUrl = "https://www.youtube.com/watch?v=baEXLy09Ncc",
             youtubeAuthor = "Jeff Nippard",
-            orderIndex = 7
+            orderIndex = 7,
+            defaultSets = 3,
+            defaultReps = 15
         ),
 
         // ==================== PEACH PROGRAM: WORKOUT A (WEEK 1) ====================

@@ -6,6 +6,7 @@ import com.sculptflow.domain.model.DailyWorkoutLog
 import com.sculptflow.domain.model.ExerciseLogEntry
 import com.sculptflow.domain.model.MuscleGroup
 import com.sculptflow.domain.model.PerkRecord
+import com.sculptflow.domain.model.RoutineExerciseAddition
 import com.sculptflow.domain.model.SessionStatus
 import com.sculptflow.domain.model.WorkoutDayType
 import com.sculptflow.domain.model.parseSetsCsv
@@ -17,11 +18,21 @@ import kotlinx.serialization.json.jsonObject
 
 @Serializable
 data class BackupPayload(
-    val schemaVersion: Int = 2,
+    val schemaVersion: Int = 3,
     val exportedAtEpochMs: Long,
     val sessions: List<BackupSessionDto>,
     val bodyMetrics: List<BackupBodyMetricDto> = emptyList(),
-    val perks: List<BackupPerkDto> = emptyList()
+    val perks: List<BackupPerkDto> = emptyList(),
+    val routineAdditions: List<BackupRoutineAdditionDto> = emptyList()
+)
+
+@Serializable
+data class BackupRoutineAdditionDto(
+    val id: String = "",
+    val dayType: String,
+    val exerciseId: String,
+    val orderIndex: Int = 0,
+    val addedAtEpochMs: Long = 0L
 )
 
 @Serializable
@@ -83,7 +94,10 @@ data class FullBackupBundle(
     val bodyMetrics: List<BodyMetricEntry>,
     val perkRecords: List<PerkRecord>,
     /** False for older workouts-only backups that never carried check-ins or perks. */
-    val includesBodyAndPerks: Boolean = true
+    val includesBodyAndPerks: Boolean = true,
+    val routineAdditions: List<RoutineExerciseAddition> = emptyList(),
+    /** False for older v1/v2 backups created before routine_additions existed. */
+    val includesRoutineAdditions: Boolean = false
 )
 
 object WorkoutBackupCodec {
@@ -99,10 +113,11 @@ object WorkoutBackupCodec {
     fun encodeFull(
         logs: List<DailyWorkoutLog>,
         bodyMetrics: List<BodyMetricEntry>,
-        perkRecords: List<PerkRecord>
+        perkRecords: List<PerkRecord>,
+        routineAdditions: List<RoutineExerciseAddition> = emptyList()
     ): String {
         val payload = BackupPayload(
-            schemaVersion = 2,
+            schemaVersion = 3,
             exportedAtEpochMs = System.currentTimeMillis(),
             sessions = logs.map { log ->
                 BackupSessionDto(
@@ -156,6 +171,15 @@ object WorkoutBackupCodec {
                     isScratched = p.isScratched,
                     isClaimed = p.isClaimed
                 )
+            },
+            routineAdditions = routineAdditions.map { a ->
+                BackupRoutineAdditionDto(
+                    id = a.id.ifBlank { "${a.dayType.name}__${a.exerciseId}" },
+                    dayType = a.dayType.name,
+                    exerciseId = a.exerciseId,
+                    orderIndex = a.orderIndex,
+                    addedAtEpochMs = a.addedAtEpochMs
+                )
             }
         )
         return json.encodeToString(payload)
@@ -168,6 +192,7 @@ object WorkoutBackupCodec {
         val payload = json.decodeFromString<BackupPayload>(rawJson)
         val topLevelKeys = json.parseToJsonElement(rawJson).jsonObject.keys
         val includesBodyAndPerks = "bodyMetrics" in topLevelKeys || "perks" in topLevelKeys
+        val includesRoutineAdditions = "routineAdditions" in topLevelKeys
         val logs = payload.sessions.map { s ->
             DailyWorkoutLog(
                 dateIso = s.dateIso,
@@ -227,11 +252,23 @@ object WorkoutBackupCodec {
                 isClaimed = p.isClaimed
             )
         }
+        val additions = payload.routineAdditions.mapNotNull { a ->
+            val day = runCatching { WorkoutDayType.valueOf(a.dayType) }.getOrNull() ?: return@mapNotNull null
+            RoutineExerciseAddition(
+                id = a.id.ifBlank { "${day.name}__${a.exerciseId}" },
+                dayType = day,
+                exerciseId = a.exerciseId,
+                orderIndex = a.orderIndex,
+                addedAtEpochMs = a.addedAtEpochMs
+            )
+        }
         FullBackupBundle(
             logs = logs,
             bodyMetrics = metrics,
             perkRecords = perks,
-            includesBodyAndPerks = includesBodyAndPerks
+            includesBodyAndPerks = includesBodyAndPerks,
+            routineAdditions = additions,
+            includesRoutineAdditions = includesRoutineAdditions
         )
     }
 }

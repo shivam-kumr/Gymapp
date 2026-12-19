@@ -87,16 +87,43 @@ class WorkoutLogRepositoryImpl(
         logs: List<DailyWorkoutLog>,
         bodyMetrics: List<BodyMetricEntry>,
         perkRecords: List<PerkRecord>,
-        replaceBodyAndPerks: Boolean
+        replaceBodyAndPerks: Boolean,
+        routineAdditions: List<RoutineExerciseAddition>,
+        replaceRoutineAdditions: Boolean
     ) {
         val (sessions, entries) = backupEntities(logs)
         dao.replaceAllBackupDataAtomically(
             sessions = sessions,
             logs = entries,
             bodyMetrics = if (replaceBodyAndPerks) bodyMetrics.map { it.toEntity() } else null,
-            perks = if (replaceBodyAndPerks) perkRecords.map { it.toEntity() } else null
+            perks = if (replaceBodyAndPerks) perkRecords.map { it.toEntity() } else null,
+            routineAdditions = if (replaceRoutineAdditions) {
+                routineAdditions.map { add ->
+                    RoutineAdditionEntity(
+                        id = add.id.ifBlank { "${add.dayType.name}__${add.exerciseId}" },
+                        dayType = add.dayType.name,
+                        exerciseId = add.exerciseId,
+                        orderIndex = add.orderIndex,
+                        addedAtEpochMs = add.addedAtEpochMs
+                    )
+                }
+            } else {
+                null
+            }
         )
     }
+
+    override suspend fun getRoutineAdditionsOnce(): List<RoutineExerciseAddition> =
+        dao.getAllRoutineAdditionsOnce().mapNotNull { row ->
+            val day = runCatching { WorkoutDayType.valueOf(row.dayType) }.getOrNull() ?: return@mapNotNull null
+            RoutineExerciseAddition(
+                id = row.id,
+                dayType = day,
+                exerciseId = row.exerciseId,
+                orderIndex = row.orderIndex,
+                addedAtEpochMs = row.addedAtEpochMs
+            )
+        }
 
     override fun observeLogForDate(dateIso: String): Flow<DailyWorkoutLog?> =
         dao.observeSessionForDate(dateIso).map { it?.toDomain() }

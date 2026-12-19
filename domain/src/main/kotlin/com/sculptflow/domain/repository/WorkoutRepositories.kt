@@ -34,8 +34,11 @@ interface WorkoutLogRepository {
         logs: List<DailyWorkoutLog>,
         bodyMetrics: List<BodyMetricEntry>,
         perkRecords: List<PerkRecord>,
-        replaceBodyAndPerks: Boolean = true
+        replaceBodyAndPerks: Boolean = true,
+        routineAdditions: List<RoutineExerciseAddition> = emptyList(),
+        replaceRoutineAdditions: Boolean = false
     )
+    suspend fun getRoutineAdditionsOnce(): List<RoutineExerciseAddition> = emptyList()
     suspend fun setDayTypeForDate(dateIso: String, dayType: WorkoutDayType)
     suspend fun setDayStatus(dateIso: String, status: SessionStatus, notes: String = "")
     suspend fun setCyclePhaseForDate(dateIso: String, dayTypeFallback: WorkoutDayType, cyclePhaseTag: CycleEnergyTag?)
