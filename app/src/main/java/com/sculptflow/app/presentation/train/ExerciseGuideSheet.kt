@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.train
 
+import androidx.compose.material.icons.rounded.ViewAgenda
+import com.sculptflow.app.designsystem.components.ExerciseDemoLoop
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
@@ -147,19 +149,8 @@ fun ExerciseGuideSheet(
     var showPlateCalc by remember(exercise.id) { mutableStateOf(false) }
 
     // 2-Frame Offline Form Loop Preview (alternates 0.jpg Start <-> 1.jpg End cleanly via Crossfade)
-    var isPlayingLoop by remember(exercise.id) { mutableStateOf(false) }
-    var loopFrame by remember(exercise.id) { mutableIntStateOf(0) }
-
-    LaunchedEffect(isPlayingLoop, exercise.id) {
-        if (!isPlayingLoop) {
-            loopFrame = 0
-            return@LaunchedEffect
-        }
-        while (isActive) {
-            delay(1_100L)
-            loopFrame = if (loopFrame == 0) 1 else 0
-        }
-    }
+    // Demo mode (looping clip) is the default; the toggle switches to side-by-side stills.
+    var isPlayingLoop by remember(exercise.id) { mutableStateOf(true) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -225,7 +216,7 @@ fun ExerciseGuideSheet(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = if (isPlayingLoop) "FORM PREVIEW LOOP" else "FORM POSES",
+                        text = if (isPlayingLoop) "FORM DEMO" else "START AND FINISH",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -246,13 +237,13 @@ fun ExerciseGuideSheet(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = if (isPlayingLoop) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                imageVector = if (isPlayingLoop) Icons.Rounded.ViewAgenda else Icons.Rounded.PlayArrow,
                                 contentDescription = null,
                                 tint = if (isPlayingLoop) Color.White else accent.primary,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
-                                text = if (isPlayingLoop) "Pause Loop" else "Play Form",
+                                text = if (isPlayingLoop) "Side by side" else "Play demo",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = if (isPlayingLoop) Color.White else accent.onSoftContainer,
                                 maxLines = 1,
@@ -271,13 +262,13 @@ fun ExerciseGuideSheet(
                     label = "poseModeSwitch"
                 ) { looping ->
                     if (looping) {
-                        PosePreviewCard(
+                        ExerciseDemoLoop(
                             assetFolder = exercise.assetFolder,
                             thumbnailUrl = exercise.thumbnailUrl,
-                            frameIndex = loopFrame,
-                            caption = if (loopFrame == 0) "Start Position  •  Control down" else "End Position  •  Squeeze at peak",
-                            imageHeight = 168,
-                            modifier = Modifier.fillMaxWidth()
+                            contentDescription = "${exercise.name} demonstration",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(200.dp)
                         )
                     } else {
                         Row(

@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.components
 
+import com.sculptflow.app.designsystem.theme.SculptHaptics
+import com.sculptflow.app.designsystem.components.CelebrationBurst
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -205,25 +207,6 @@ fun ScratchCardModal(
     val badgePopScale = remember(perk.id) { Animatable(if (reducedMotion) 1f else 0.72f) }
     val cardEnterScale = remember(perk.id) { Animatable(if (reducedMotion) 1f else 0.90f) }
     val cardEnterAlpha = remember(perk.id) { Animatable(if (reducedMotion) 1f else 0f) }
-    val confettiProgress = remember(perk.id) { Animatable(0f) }
-
-    val confettiPieces = remember(perk.id) {
-        val colors = listOf(
-            Color(0xFFF472B6),
-            Color(0xFFFBBF24),
-            Color(0xFF34D399),
-            Color(0xFFA78BFA),
-            Color(0xFFFB7185)
-        )
-        List(44) { idx ->
-            ConfettiPiece(
-                angleRad = Random(idx * 19 + 3).nextFloat() * (Math.PI.toFloat() * 2f),
-                speedFactor = 0.35f + Random(idx * 31).nextFloat() * 0.65f,
-                radiusDp = 4f + Random(idx * 17).nextFloat() * 5f,
-                color = colors[idx % colors.size]
-            )
-        }
-    }
 
     LaunchedEffect(perk.id, reducedMotion) {
         if (!reducedMotion) {
@@ -237,14 +220,12 @@ fun ScratchCardModal(
     LaunchedEffect(isRevealed) {
         if (isRevealed) {
             onMarkScratched(perk.id)
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            SculptHaptics.confirm(haptic)
             showActionButtons = true
             if (!reducedMotion) {
-                confettiProgress.snapTo(0f)
-                confettiProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 1_150, easing = FastOutSlowInEasing)
-                )
+                // A small "pop" of the pass as the foil gives way.
+                cardEnterScale.animateTo(1.05f, tween(130, easing = FastOutSlowInEasing))
+                cardEnterScale.animateTo(1f, SculptMotion.bouncySpring())
             }
         }
     }
@@ -324,26 +305,9 @@ fun ScratchCardModal(
                     )
                 )
         ) {
-            if (isRevealed && !reducedMotion && confettiProgress.value < 0.99f) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    if (size.width <= 1f || size.height <= 1f) return@Canvas
-                    val center = Offset(size.width * 0.5f, size.height * 0.42f)
-                    val maxRadius = size.minDimension * 0.62f
-                    val t = confettiProgress.value
-                    val alpha = (1f - t).coerceIn(0f, 1f)
-                    confettiPieces.forEach { p ->
-                        val dist = maxRadius * p.speedFactor * t
-                        val gravity = 220f * t * t
-                        val x = center.x + cos(p.angleRad) * dist
-                        val y = center.y + sin(p.angleRad) * dist + gravity
-                        drawCircle(
-                            color = p.color.copy(alpha = alpha),
-                            radius = p.radiusDp.dp.toPx(),
-                            center = Offset(x, y)
-                        )
-                    }
-                }
-            }
+            // Shared celebration effect (same burst as personal records).
+            CelebrationBurst(trigger = if (isRevealed) perk.id else null)
+
 
             Column(
                 modifier = Modifier

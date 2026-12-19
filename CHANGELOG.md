@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.7.0 — "One app, one flow"
+
+Built as one loop (Plan → Do → Celebrate → Reflect → Learn); see `docs/EXPERIENCE_FLOW.md`.
+
+### New
+- **Live workout screen.** "Start workout" on Train opens a full-screen session: one exercise per page, looping form demo, last session's numbers as ghost values, big set rows you can **swipe right to complete**, a segmented progress bar, session clock and the shared rest-timer dock. Minimise any time; it's the same data as Train. Screen stays awake while it's open.
+- **Muscle map.** Progress shows an original front and back anatomical figure (drawn for this app). Muscles shade by working sets this week; tap one for its set count, the 10–20 sets/week guide and the exercises that trained it.
+- **Personal records.** Beating your heaviest weight or best estimated 1RM (Epley, reps capped at 12) for a lift triggers confetti, a soft chime (ringer on only) and a PR card. First-ever sessions never count as PRs.
+- **Strength charts.** Smooth curves you can scrub with a finger, estimated 1RM line, gold PR markers, shown in kg or lbs.
+- **Form demo loop.** Exercise start and finish photos cross-fade as a short loop (tap to pause) in the guide sheet and the live workout.
+- **Welcome flow** for first open (three pages and a kg/lbs choice). People with existing history skip it.
+- **Friendly empty states** in Progress, Library and the live workout.
+
+### Improved
+- Scratch-card reveal uses the new confetti, a pop-in and a confirm haptic.
+- Exercise photos are cached in memory so the demo loop and pager don't re-decode them.
+- Rest timer dock is now one shared component for Train and Live.
+
+### Under the hood
+- Domain: `StrengthMath`, `DetectPersonalRecordUseCase` (+5 tests, 29 total passing); per-muscle weekly sets and per-session PR flags in progress data (fields have defaults, no schema change).
+- versionCode 7, versionName 0.7.0.
+
 ## v0.6.0 — "World-class feel" pass
 
 ### Fixed (correctness and data safety)

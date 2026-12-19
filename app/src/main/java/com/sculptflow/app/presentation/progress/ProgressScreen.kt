@@ -1,5 +1,9 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.domain.model.WeightUnit
+import com.sculptflow.app.designsystem.components.SculptEmptyState
+import com.sculptflow.app.designsystem.components.TrendPoint
+import com.sculptflow.app.designsystem.components.SmoothTrendChart
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -50,6 +54,8 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -310,6 +316,7 @@ fun ProgressScreen(
             accentColor = accent.primary,
             softAccentColor = accent.softContainer,
             onSoftAccentColor = accent.onSoftContainer,
+            weightUnit = state.weightUnit,
             onDismiss = { onEvent(ProgressEvent.DismissExerciseStrength) }
         )
     }
@@ -360,10 +367,11 @@ private fun StatsTabContent(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 if (state.summary.weeklyVolumeBars.all { it.volumeKg <= 0.0 }) {
-                    Text(
-                        text = "Log weighted sets in Train",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    SculptEmptyState(
+                        icon = Icons.Rounded.FitnessCenter,
+                        title = "Your volume chart starts here",
+                        message = "Tick off a weighted set in Train and each week's total lifted shows up as a bar.",
+                        compact = true
                     )
                 } else {
                     val maxVol = state.summary.weeklyVolumeBars.maxOf { it.volumeKg }.coerceAtLeast(1.0)
@@ -623,10 +631,11 @@ private fun StatsTabContent(
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Text(
-                        text = "Complete weighted lifts in Train",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    SculptEmptyState(
+                        icon = Icons.Rounded.EmojiEvents,
+                        title = "No records yet",
+                        message = "Lift the same exercise on two different days and your progress curve and PRs appear here.",
+                        compact = true
                     )
                 }
             }
@@ -770,15 +779,20 @@ private fun PerksTabContent(
 
             if (state.filteredPerks.isEmpty()) {
                 LiquidGlassSurface(shape = SculptShapes.RowRadius, elevation = 3.dp) {
-                    Text(
-                        text = when (state.perkWalletFilter) {
-                            PerkWalletFilter.READY -> "No unclaimed rewards waiting right now. Keep showing up!"
-                            PerkWalletFilter.REDEEMED -> "No redeemed treats yet. Scratch an unlocked reward card to claim."
-                            PerkWalletFilter.ALL -> "No rewards configured yet."
+                    SculptEmptyState(
+                        icon = Icons.Rounded.CardGiftcard,
+                        title = when (state.perkWalletFilter) {
+                            PerkWalletFilter.READY -> "Nothing waiting right now"
+                            PerkWalletFilter.REDEEMED -> "No treats claimed yet"
+                            PerkWalletFilter.ALL -> "No rewards set up yet"
                         },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(14.dp)
+                        message = when (state.perkWalletFilter) {
+                            PerkWalletFilter.READY -> "Keep showing up. The next reward unlocks as your gym days add up."
+                            PerkWalletFilter.REDEEMED -> "Scratch an unlocked reward card to claim it."
+                            PerkWalletFilter.ALL -> "Rewards appear here once they're added."
+                        },
+                        compact = true,
+                        modifier = Modifier.padding(vertical = 6.dp)
                     )
                 }
             } else {
@@ -1169,7 +1183,7 @@ private fun formatVolumeKg(kg: Double): String = when {
 }
 
 private fun formatMetricNum(value: Double): String =
-    if (value % 1.0 == 0.0) value.toInt().toString() else "%.1f".format(value)
+    if (value % 1.0 == 0.0) value.toInt().toString() else "%.1f".format(java.util.Locale.US, value)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1178,9 +1192,12 @@ private fun ExerciseStrengthHistorySheet(
     accentColor: Color,
     softAccentColor: Color,
     onSoftAccentColor: Color,
+    weightUnit: WeightUnit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    fun fmt(kg: Double) = "${weightUnit.formatValue(kg)} ${weightUnit.suffix}"
+    val prCount = series.points.count { it.isPersonalRecord }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -1193,7 +1210,7 @@ private fun ExerciseStrengthHistorySheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1203,13 +1220,17 @@ private fun ExerciseStrengthHistorySheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = series.exerciseName,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Weight & Epley Est. 1RM Progression",
+                        text = if (prCount > 0) {
+                            "Estimated one-rep max · $prCount personal record" + if (prCount == 1) "" else "s"
+                        } else {
+                            "Estimated one-rep max over time"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1234,13 +1255,13 @@ private fun ExerciseStrengthHistorySheet(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "Best Load",
+                            text = "Heaviest set",
                             style = MaterialTheme.typography.labelSmall,
                             color = onSoftAccentColor.copy(alpha = 0.85f)
                         )
                         Text(
-                            text = "${formatMetricNum(series.bestWeightKg)} kg",
-                            style = TabularDisplayStyle.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold),
+                            text = fmt(series.bestWeightKg),
+                            style = TabularDisplayStyle.copy(fontSize = 20.sp),
                             color = accentColor
                         )
                     }
@@ -1252,13 +1273,13 @@ private fun ExerciseStrengthHistorySheet(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "Best Est. 1RM",
+                            text = "Best est. 1RM",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "${formatMetricNum(series.bestEstimated1RmKg)} kg",
-                            style = TabularDisplayStyle.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold),
+                            text = fmt(series.bestEstimated1RmKg),
+                            style = TabularDisplayStyle.copy(fontSize = 20.sp),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -1266,79 +1287,33 @@ private fun ExerciseStrengthHistorySheet(
             }
 
             if (series.points.size >= 2) {
-                val values = series.points.map { it.estimated1RmKg }
-                val rawMin = (values + series.points.map { it.weightKg }).minOrNull() ?: 0.0
-                val rawMax = (values + series.points.map { it.weightKg }).maxOrNull() ?: 1.0
-                val pad = ((rawMax - rawMin).coerceAtLeast(5.0)) * 0.16
-                val minV = (rawMin - pad).coerceAtLeast(0.0)
-                val maxV = rawMax + pad
-                val spanV = (maxV - minV).coerceAtLeast(1.0)
-                val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                ) {
-                    val left = 18.dp.toPx()
-                    val right = 18.dp.toPx()
-                    val top = 16.dp.toPx()
-                    val bottom = 16.dp.toPx()
-                    val w = (size.width - left - right).coerceAtLeast(1f)
-                    val h = (size.height - top - bottom).coerceAtLeast(1f)
-
-                    listOf(0.25f, 0.75f).forEach { f ->
-                        val y = top + h - f * h
-                        drawLine(gridColor, Offset(left, y), Offset(size.width - right, y), strokeWidth = 1.dp.toPx())
-                    }
-
-                    fun ptOffset(idx: Int, v: Double): Offset {
-                        val x = left + (idx.toFloat() / series.points.lastIndex) * w
-                        val y = top + h - (((v - minV) / spanV).toFloat().coerceIn(0f, 1f) * h)
-                        return Offset(x, y)
-                    }
-
-                    val e1rmCoords = series.points.mapIndexed { i, p -> ptOffset(i, p.estimated1RmKg) }
-                    val weightCoords = series.points.mapIndexed { i, p -> ptOffset(i, p.weightKg) }
-
-                    val e1rmPath = Path().apply {
-                        moveTo(e1rmCoords.first().x, e1rmCoords.first().y)
-                        e1rmCoords.drop(1).forEach { lineTo(it.x, it.y) }
-                    }
-                    val loadPath = Path().apply {
-                        moveTo(weightCoords.first().x, weightCoords.first().y)
-                        weightCoords.drop(1).forEach { lineTo(it.x, it.y) }
-                    }
-
-                    drawPath(
-                        path = e1rmPath,
-                        color = Color(0xFF0EA5E9),
-                        style = Stroke(
-                            width = 2.dp.toPx(),
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))
+                val trend = remember(series, weightUnit) {
+                    series.points.map { pt ->
+                        TrendPoint(
+                            label = formatShortChartDate(pt.dateIso),
+                            value = weightUnit.fromKg(pt.estimated1RmKg),
+                            secondary = weightUnit.fromKg(pt.weightKg),
+                            isHighlight = pt.isPersonalRecord,
+                            detail = "${fmt(pt.weightKg)} × ${pt.repsLabel}"
                         )
-                    )
-                    drawPath(
-                        path = loadPath,
-                        color = accentColor,
-                        style = Stroke(
-                            width = 3.dp.toPx(),
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round
-                        )
-                    )
-                    weightCoords.forEach { pt ->
-                        drawCircle(accentColor, radius = 4.dp.toPx(), center = pt)
                     }
                 }
+                SmoothTrendChart(
+                    points = trend,
+                    formatValue = { v -> "${formatMetricNum(v)} ${weightUnit.suffix}" },
+                    lineColor = accentColor
+                )
                 Text(
-                    text = "Solid: working weight  •  Dashed: Epley Est. 1RM",
+                    text = "Solid line: estimated 1RM. Dashed: working weight. Gold dots: personal records. Drag across the chart to read any session.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                SculptEmptyState(
+                    icon = Icons.AutoMirrored.Rounded.ShowChart,
+                    title = "One session so far",
+                    message = "Log this exercise again and your strength trend will appear here.",
+                    compact = true
                 )
             }
 
@@ -1351,22 +1326,21 @@ private fun ExerciseStrengthHistorySheet(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = pt.dateIso,
+                        text = formatShortChartDate(pt.dateIso),
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
                     )
                     Text(
-                        text = "${formatMetricNum(pt.weightKg)} kg × ${pt.repsLabel}",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = "${fmt(pt.weightKg)} × ${pt.repsLabel}",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1.4f)
                     )
                     Text(
-                        text = "~${formatMetricNum(pt.estimated1RmKg)} kg 1RM",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = accentColor
+                        text = (if (pt.isPersonalRecord) "PR · " else "") + "~${fmt(pt.estimated1RmKg)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (pt.isPersonalRecord) SculptPalette.CardioPrimary else accentColor
                     )
                 }
             }
@@ -1375,3 +1349,7 @@ private fun ExerciseStrengthHistorySheet(
         }
     }
 }
+
+private fun formatShortChartDate(iso: String): String = runCatching {
+    java.time.LocalDate.parse(iso).format(java.time.format.DateTimeFormatter.ofPattern("d MMM"))
+}.getOrDefault(iso)

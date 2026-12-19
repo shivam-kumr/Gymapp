@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.library
 
+import androidx.compose.material.icons.rounded.SearchOff
+import com.sculptflow.app.designsystem.components.SculptEmptyState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -230,6 +232,22 @@ fun LibraryScreen(
                         onClick = { onEvent(LibraryEvent.SelectFilter(filter)) }
                     )
                 }
+            }
+        }
+
+        if (state.exercises.isEmpty()) {
+            item(key = "library_empty") {
+                SculptEmptyState(
+                    icon = Icons.Rounded.SearchOff,
+                    title = if (state.searchQuery.isNotBlank()) "No match for \"${state.searchQuery}\"" else "Nothing in this filter",
+                    message = "Try a muscle like glutes, or a machine like cable or smith.",
+                    actionLabel = if (state.searchQuery.isNotBlank()) "Clear search" else null,
+                    onAction = if (state.searchQuery.isNotBlank()) {
+                        { onEvent(LibraryEvent.SearchQueryChanged("")) }
+                    } else {
+                        null
+                    }
+                )
             }
         }
 

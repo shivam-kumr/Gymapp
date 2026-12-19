@@ -1,5 +1,8 @@
 package com.sculptflow.app.presentation.train
 
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -110,6 +113,7 @@ fun TrainScreen(
     onEvent: (TrainEvent) -> Unit,
     onOpenUnlockedPerk: (BoyfriendPerk) -> Unit = {},
     onOpenAddExercises: (WorkoutDayType) -> Unit = {},
+    onStartLiveWorkout: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val accent = LocalSplitAccent.current
@@ -504,6 +508,36 @@ fun TrainScreen(
                             )
                         }
 
+                        // The one primary action on Train: go into the focused live workout.
+                        val canGoLive = state.selectedDayType != WorkoutDayType.STRETCH &&
+                            state.exercises.isNotEmpty()
+                        if (canGoLive) {
+                            val liveLabel = when {
+                                state.isWorkoutComplete -> "Review workout"
+                                state.completedExerciseCount > 0 ->
+                                    "Resume workout  ·  ${state.completedExerciseCount}/${state.exercises.size}"
+                                else -> "Start workout"
+                            }
+                            Button(
+                                onClick = onStartLiveWorkout,
+                                shape = SculptShapes.PillRadius,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = accent.primary,
+                                    contentColor = Color.White
+                                ),
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = liveLabel, style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+
                         HorizontalDivider(
                             thickness = 0.7.dp,
                             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
@@ -885,123 +919,14 @@ fun TrainScreen(
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 72.dp)
         ) {
-            val isUrgent = state.timerRemainingSec in 1..5
-            val timerBg = if (darkTheme) Color(0xFF231E24) else Color(0xFF191518)
-            val borderColor by animateColorAsState(
-                targetValue = if (isUrgent) Color(0xFFFBBF24) else accent.primary,
-                animationSpec = SculptMotion.fastTween(reducedMotion),
-                label = "timerBorder"
+            RestTimerDock(
+                remainingSec = state.timerRemainingSec,
+                totalSec = state.timerTotalSec,
+                label = state.timerLabel,
+                nextExerciseName = state.timerNextExerciseName,
+                onAdjust = { delta -> onEvent(TrainEvent.AdjustTimer(delta)) },
+                onStop = { onEvent(TrainEvent.StopTimer) }
             )
-            val total = state.timerTotalSec.coerceAtLeast(1)
-            val targetProgress = (state.timerRemainingSec.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-            val animatedProgress by animateFloatAsState(
-                targetValue = targetProgress,
-                animationSpec = if (reducedMotion) tween(0) else tween(durationMillis = 320, easing = FastOutSlowInEasing),
-                label = "timerDrainProgress"
-            )
-
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = timerBg,
-                border = BorderStroke(if (isUrgent) 2.dp else 1.5.dp, borderColor),
-                shadowElevation = 12.dp
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Timer,
-                            contentDescription = null,
-                            tint = borderColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(1.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                RollingNumericContent(
-                                    targetState = state.timerRemainingSec,
-                                    label = "timerClockDigits",
-                                    ascendingByComparison = { o, n -> n >= o }
-                                ) { sec ->
-                                    val m = sec / 60
-                                    val s = sec % 60
-                                    Text(
-                                        text = "%02d:%02d".format(m, s),
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = if (isUrgent) Color(0xFFFDE68A) else Color.White,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                                Text(
-                                    text = "• ${state.timerLabel}",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            state.timerNextExerciseName?.let { nextName ->
-                                Text(
-                                    text = "Next: $nextName",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFD9CDD7),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        TimerAdjustChip(
-                            label = "-15s",
-                            onClick = { onEvent(TrainEvent.AdjustTimer(-15)) }
-                        )
-                        TimerAdjustChip(
-                            label = "+30s",
-                            onClick = { onEvent(TrainEvent.AdjustTimer(30)) }
-                        )
-                        IconButton(
-                            onClick = { onEvent(TrainEvent.StopTimer) },
-                            modifier = Modifier.size(34.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Stop Timer",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    // Slim embedded countdown progress hairline along bottom edge of timer dock
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .background(Color.White.copy(alpha = 0.08f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(animatedProgress)
-                                .background(borderColor)
-                        )
-                    }
-                }
-            }
         }
     }
 
@@ -1069,27 +994,3 @@ fun TrainScreen(
     }
 }
 
-@Composable
-private fun TimerAdjustChip(
-    label: String,
-    onClick: () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    Surface(
-        modifier = Modifier
-            .sculptPressScale(interaction, 0.92f)
-            .clip(RoundedCornerShape(999.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        shape = RoundedCornerShape(999.dp),
-        color = Color.White.copy(alpha = 0.14f)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = Color.White,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-        )
-    }
-}

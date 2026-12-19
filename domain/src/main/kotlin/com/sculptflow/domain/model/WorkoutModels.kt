@@ -319,7 +319,11 @@ data class WeeklyMuscleMapSummary(
     val radarAxes: List<MuscleBalanceAxis>,
     val weekWorkoutsCount: Int,
     val weekVolumeKg: Double,
-    val weekSetsCount: Int
+    val weekSetsCount: Int,
+    /** Completed working sets per muscle group over the last 7 days. */
+    val setsByMuscle: Map<MuscleGroup, Int> = emptyMap(),
+    /** Exercise names trained per muscle group over the last 7 days. */
+    val exercisesByMuscle: Map<MuscleGroup, List<String>> = emptyMap()
 )
 
 data class ProgressSummary(

@@ -25,6 +25,7 @@ import com.sculptflow.domain.repository.WorkoutLogRepository
 import com.sculptflow.domain.usecase.AddExerciseToRoutineUseCase
 import com.sculptflow.domain.usecase.DeleteBodyMetricUseCase
 import com.sculptflow.domain.usecase.DeleteWorkoutLogForDateUseCase
+import com.sculptflow.domain.usecase.DetectPersonalRecordUseCase
 import com.sculptflow.domain.usecase.GetExercisesByDayAndMuscleUseCase
 import com.sculptflow.domain.usecase.MarkPerkScratchedUseCase
 import com.sculptflow.domain.usecase.ObserveAllWorkoutLogsUseCase
@@ -103,6 +104,7 @@ class AppContainer(context: Context) {
     val observeRoutineAdditions = ObserveRoutineAdditionsUseCase(workoutLogRepository)
     val addExerciseToRoutine = AddExerciseToRoutineUseCase(workoutLogRepository)
     val removeExerciseFromRoutine = RemoveExerciseFromRoutineUseCase(workoutLogRepository)
+    val detectPersonalRecord = DetectPersonalRecordUseCase()
 
     // ---- Live calendar day -------------------------------------------------------------
     // Streaks, freezes and "today" must roll over at midnight even when the app stays open
