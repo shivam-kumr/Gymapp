@@ -1118,7 +1118,8 @@ fun BodyCheckInScreen(
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.error,
                                         modifier = Modifier.clickable {
-                                            ProgressPhotoStorage.deletePhotoIfManaged(photoUriDraft)
+                                            // Only clear the draft. The saved file is deleted after the
+                                            // check-in is saved, so leaving without saving keeps the photo.
                                             photoUriDraft = null
                                         }
                                     )
@@ -1288,6 +1289,12 @@ fun BodyCheckInScreen(
                                         goals = goalValuesCanonical.toMap()
                                     )
                                 )
+                                // The photo was removed or replaced and the new entry is saved:
+                                // now it is safe to delete the old file.
+                                val previousPhoto = stickyEditingExisting?.photoUri ?: currentDatePhotoUri
+                                if (previousPhoto != null && previousPhoto != photoUriDraft) {
+                                    ProgressPhotoStorage.deletePhotoIfManaged(previousPhoto)
+                                }
                             } else if (hasModifiedHeightProfile) {
                                 onEvent(
                                     MoreEvent.SaveBodyMetricAndGoals(

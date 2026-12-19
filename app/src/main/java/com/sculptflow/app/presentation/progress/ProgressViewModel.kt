@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 
@@ -135,9 +137,9 @@ class ProgressViewModel(
     }
 
     private val workoutMetricsFlow = combine(
-        container.observeProgressAndAchievements(),
+        container.observeProgressLive(),
         container.observePersonalBests(),
-        container.observeAttendanceStats(),
+        container.observeAttendanceStatsLive(),
         container.observeAllWorkoutLogs()
     ) { summary, pbs, stats, logs ->
         WorkoutPack(summary, pbs, stats, logs)
@@ -147,7 +149,7 @@ class ProgressViewModel(
         container.observeBodyMetrics(goalsFlow),
         container.observeBodyMetrics.observeRawEntries(),
         container.preferencesStore.state,
-        container.observeBoyfriendPerks()
+        container.observeBoyfriendPerksLive()
     ) { trends, rawEntries, prefs, perks ->
         BodyPrefsAndPerks(trends, rawEntries, prefs, perks)
     }
@@ -290,7 +292,7 @@ class ProgressViewModel(
             perks = bodyData.perks,
             activeScratchPerk = liveActivePerk
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ProgressUiState()

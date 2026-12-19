@@ -140,7 +140,17 @@ fun parseSetsCsv(raw: String): List<WorkoutSetEntry> {
 
 fun serializeSetsCsv(sets: List<WorkoutSetEntry>): String =
     sets.sortedBy { it.setNumber }.joinToString("|") { set ->
-        val w = set.weightKg?.let { if (it % 1.0 == 0.0) it.toInt().toString() else "%.1f".format(java.util.Locale.US, it) }.orEmpty()
+        // Keep 3 decimals so lbs entries (stored as kg) round-trip exactly to what was typed.
+        val w = set.weightKg?.let { kg ->
+            if (kg % 1.0 == 0.0) {
+                kg.toLong().toString()
+            } else {
+                java.math.BigDecimal.valueOf(kg)
+                    .setScale(3, java.math.RoundingMode.HALF_UP)
+                    .stripTrailingZeros()
+                    .toPlainString()
+            }
+        }.orEmpty()
         val r = set.reps?.toString().orEmpty()
         val d = if (set.isCompleted) "1" else "0"
         "${set.setNumber}:$w:$r:$d"

@@ -39,7 +39,8 @@ class ObserveProgressAndAchievementsUseCase(
 
     fun compute(logs: List<DailyWorkoutLog>, today: LocalDate = LocalDate.now()): ProgressSummary {
         val activeLogs = logs.filter { it.hasAnyActivity }
-        val stats = attendanceStatsUseCase.computeStats(activeLogs, today)
+        // Streak badges must count freeze and rest days exactly like Train and Calendar do.
+        val stats = attendanceStatsUseCase.computeStats(logs, today)
         val catalogExercises = runCatching { exerciseRepository.getCatalogExercises() }
             .getOrElse { exerciseRepository.getAllExercises() }
         val catalogMap = (catalogExercises + exerciseRepository.getAllStretches())

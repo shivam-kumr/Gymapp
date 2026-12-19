@@ -33,7 +33,8 @@ interface WorkoutLogRepository {
     suspend fun restoreFullBackup(
         logs: List<DailyWorkoutLog>,
         bodyMetrics: List<BodyMetricEntry>,
-        perkRecords: List<PerkRecord>
+        perkRecords: List<PerkRecord>,
+        replaceBodyAndPerks: Boolean = true
     )
     suspend fun setDayTypeForDate(dateIso: String, dayType: WorkoutDayType)
     suspend fun setDayStatus(dateIso: String, status: SessionStatus, notes: String = "")

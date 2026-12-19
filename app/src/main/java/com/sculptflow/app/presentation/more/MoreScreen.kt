@@ -115,6 +115,7 @@ fun MoreScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showAboutDialog by remember { mutableStateOf(false) }
+    var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
     var showRestEditor by remember { mutableStateOf(false) }
     var showProfileSheet by remember { mutableStateOf(false) }
     val bottomClearance = rememberBottomNavClearance(28.dp)
@@ -178,7 +179,8 @@ fun MoreScreen(
                     }.getOrNull()
                 }
                 if (raw != null) {
-                    onImportBackup(raw)
+                    // Restoring replaces everything in the app, so confirm first.
+                    pendingRestoreJson = raw
                 } else {
                     onNotify("Could not read selected file.")
                 }
@@ -186,6 +188,11 @@ fun MoreScreen(
         }
     }
 
+    val appVersionLabel = remember(context) {
+        runCatching {
+            "v" + (context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "")
+        }.getOrDefault("")
+    }
     val latestWeightText = state.latestBodyEntry?.weightKg?.let { kg ->
         "${state.weightUnit.formatValue(kg)} ${state.weightUnit.suffix}"
     }
@@ -289,10 +296,10 @@ fun MoreScreen(
                         OutlinedButton(
                             onClick = { showProfileSheet = true },
                             shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.45f)),
+                            border = BorderStroke(1.dp, SculptPalette.PeachPrimary.copy(alpha = 0.45f)),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color(0xFF8B5CF6).copy(alpha = 0.08f),
-                                contentColor = Color(0xFF8B5CF6)
+                                containerColor = SculptPalette.PeachPrimary.copy(alpha = 0.08f),
+                                contentColor = SculptPalette.PeachPrimary
                             ),
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(vertical = 8.dp)
@@ -324,7 +331,7 @@ fun MoreScreen(
                     ) {
                         SettingsIconBadge(
                             icon = Icons.Rounded.Brightness6,
-                            color = Color(0xFF6366F1)
+                            color = SculptPalette.CardioPrimary
                         )
                         Text(
                             text = "App Theme",
@@ -816,7 +823,7 @@ fun MoreScreen(
                 SettingsRowItem(
                     icon = Icons.Rounded.Info,
                     title = "About Sculpt & Peach",
-                    subtitle = "v0.6.0",
+                    subtitle = appVersionLabel,
                     accentColor = accent.primary,
                     onClick = { showAboutDialog = true }
                 )
@@ -833,6 +840,32 @@ fun MoreScreen(
                 onEvent(MoreEvent.SetUserHeightCm(heightCm))
                 onEvent(MoreEvent.SetUserProfile(age, actLevel, focus))
                 showProfileSheet = false
+            }
+        )
+    }
+
+    pendingRestoreJson?.let { raw ->
+        AlertDialog(
+            onDismissRequest = { pendingRestoreJson = null },
+            title = { Text("Replace your data with this backup?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Workouts, check-ins and perks in the app will be replaced by what's in the file. " +
+                        "If you want a copy of what's here now, export a backup first."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingRestoreJson = null
+                        onImportBackup(raw)
+                    }
+                ) {
+                    Text("Replace", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestoreJson = null }) { Text("Cancel") }
             }
         )
     }
@@ -1054,7 +1087,7 @@ private fun SettingsRowItem(
     val interaction = remember { MutableInteractionSource() }
     val badgeColor = when {
         title.contains("Body Check-In", ignoreCase = true) -> SculptPalette.GluteRose
-        title.contains("Goals", ignoreCase = true) -> Color(0xFF8B5CF6)
+        title.contains("Goals", ignoreCase = true) -> SculptPalette.PeachPrimary
         title.contains("Library", ignoreCase = true) -> accentColor
         title.contains("Export", ignoreCase = true) -> Color(0xFF0EA5E9)
         title.contains("Restore", ignoreCase = true) -> Color(0xFFF59E0B)

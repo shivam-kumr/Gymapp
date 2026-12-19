@@ -69,7 +69,31 @@ fun SculptTheme(
             onSurfaceVariant = SculptPalette.InkSecondaryDark,
             surfaceContainerHighest = Color(0xFF262B35),
             surfaceContainerHigh = Color(0xFF1C2028),
-            outline = SculptPalette.BorderDark
+            surfaceContainer = Color(0xFF181B21),
+            surfaceContainerLow = Color(0xFF13161B),
+            surfaceContainerLowest = Color(0xFF0A0C0F),
+            surfaceBright = Color(0xFF2A2F3A),
+            surfaceDim = SculptPalette.CanvasDark,
+            // No tonal tint: Material's default tint would wash every elevated surface purple.
+            surfaceTint = Color.Transparent,
+            secondary = animatedAccent.primary,
+            onSecondary = Color.White,
+            secondaryContainer = animatedAccent.softContainer,
+            onSecondaryContainer = animatedAccent.onSoftContainer,
+            tertiary = SculptPalette.GluteRose,
+            onTertiary = Color.White,
+            tertiaryContainer = Color(0xFF3A1626),
+            onTertiaryContainer = Color(0xFFFFB3CD),
+            error = Color(0xFFFF8A80),
+            onError = Color(0xFF3B0A06),
+            errorContainer = Color(0xFF5C1712),
+            onErrorContainer = Color(0xFFFFDAD5),
+            outline = SculptPalette.BorderDark,
+            outlineVariant = Color(0xFF1F232B),
+            inverseSurface = SculptPalette.InkPrimaryDark,
+            inverseOnSurface = SculptPalette.CanvasDark,
+            inversePrimary = animatedAccent.onSoftContainer,
+            scrim = Color.Black
         )
     } else {
         lightColorScheme(
@@ -85,7 +109,31 @@ fun SculptTheme(
             onSurfaceVariant = SculptPalette.InkSecondaryLight,
             surfaceContainerHighest = Color(0xFFE3E7EE),
             surfaceContainerHigh = Color(0xFFEDF0F5),
-            outline = SculptPalette.BorderLight
+            surfaceContainer = Color(0xFFF2F4F7),
+            surfaceContainerLow = Color(0xFFFAFBFC),
+            surfaceContainerLowest = Color.White,
+            surfaceBright = Color.White,
+            surfaceDim = Color(0xFFE6E9EF),
+            // No tonal tint: Material's default tint would wash every elevated surface purple.
+            surfaceTint = Color.Transparent,
+            secondary = animatedAccent.primary,
+            onSecondary = Color.White,
+            secondaryContainer = animatedAccent.softContainer,
+            onSecondaryContainer = animatedAccent.onSoftContainer,
+            tertiary = SculptPalette.GluteRose,
+            onTertiary = Color.White,
+            tertiaryContainer = Color(0xFFFCE4EE),
+            onTertiaryContainer = Color(0xFF8A1F4A),
+            error = Color(0xFFC62828),
+            onError = Color.White,
+            errorContainer = Color(0xFFFDE7E6),
+            onErrorContainer = Color(0xFF7A1410),
+            outline = SculptPalette.BorderLight,
+            outlineVariant = Color(0xFFEEF0F4),
+            inverseSurface = SculptPalette.InkPrimaryLight,
+            inverseOnSurface = SculptPalette.CanvasLight,
+            inversePrimary = animatedAccent.onSoftContainer,
+            scrim = Color.Black
         )
     }
 

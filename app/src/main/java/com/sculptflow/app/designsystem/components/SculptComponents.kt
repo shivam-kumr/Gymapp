@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
+import com.sculptflow.app.designsystem.theme.SculptHaptics
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
 import com.sculptflow.app.designsystem.theme.SculptMotion
@@ -696,10 +697,7 @@ fun ExerciseRowCard(
                     .sculptPressScale(checkInteraction, 0.88f)
                     .clip(CircleShape)
                     .clickable(interactionSource = checkInteraction, indication = null) {
-                        haptic.performHapticFeedback(
-                            if (isCompleted) HapticFeedbackType.TextHandleMove
-                            else HapticFeedbackType.LongPress
-                        )
+                        SculptHaptics.completion(haptic, nowDone = !isCompleted)
                         onToggleComplete()
                     },
                 contentAlignment = Alignment.Center

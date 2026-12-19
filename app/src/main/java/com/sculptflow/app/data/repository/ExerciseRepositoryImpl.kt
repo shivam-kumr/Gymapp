@@ -67,8 +67,23 @@ class ExerciseRepositoryImpl(
 
     override fun getAllExercises(): List<Exercise> = allExercises
 
-    override fun getCatalogExercises(): List<Exercise> =
+    // Built once (the FITTR catalog is ~780 KB of JSON). SculptFlowApp pre-warms these on a
+    // background thread at launch so the first screen never parses JSON on the main thread.
+    private val catalogExercises: List<Exercise> by lazy {
         (allExercises + extraSwaps + allStretches + fittrExercises).distinctBy { it.id }
+    }
+    private val swapCandidates: List<Exercise> by lazy {
+        (allExercises + extraSwaps + fittrExercises).filter { !it.isPrePostStretch }
+    }
+
+    /** Forces the lazy catalog caches to load; call from a background thread. */
+    fun prewarm() {
+        catalogExercises.size
+        combinedMap.size
+        swapCandidates.size
+    }
+
+    override fun getCatalogExercises(): List<Exercise> = catalogExercises
 
     override fun getExercisesForDay(dayType: WorkoutDayType): List<Exercise> = when (dayType) {
         WorkoutDayType.STRETCH -> allStretches.sortedBy { it.orderIndex }
@@ -113,12 +128,8 @@ class ExerciseRepositoryImpl(
         val base = combinedMap[exerciseId] ?: return emptyList()
         val curatedIds = ExerciseSwapCatalog.swapIdsByExerciseId[exerciseId].orEmpty()
         val curated = curatedIds.mapNotNull { combinedMap[it] }.filter { it.id != exerciseId }
-        val sameMuscle = (allExercises + extraSwaps + fittrExercises)
-            .filter {
-                it.id != exerciseId &&
-                    !it.isPrePostStretch &&
-                    it.muscleGroup == base.muscleGroup
-            }
+        val sameMuscle = swapCandidates
+            .filter { it.id != exerciseId && it.muscleGroup == base.muscleGroup }
         return (curated + sameMuscle).distinctBy { it.id }.take(5)
     }
 

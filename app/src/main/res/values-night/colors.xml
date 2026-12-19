@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches SculptPalette.CanvasDark: no white flash when opening the app in dark mode. -->
+    <color name="sculpt_canvas">#FF0D0F12</color>
+</resources>

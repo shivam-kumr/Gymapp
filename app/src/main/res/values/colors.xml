@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches SculptPalette.CanvasLight so the window never flashes a different colour at launch. -->
+    <color name="sculpt_canvas">#FFF6F7F9</color>
+    <color name="sculpt_brand_peach">#FFE86F48</color>
+</resources>

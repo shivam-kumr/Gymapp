@@ -18,7 +18,7 @@ enum class WeightUnit(val suffix: String, val label: String) {
 
     fun formatValue(kg: Double): String {
         val converted = (fromKg(kg) * 10.0).roundToInt() / 10.0
-        return if (converted % 1.0 == 0.0) converted.toInt().toString() else "%.1f".format(converted)
+        return if (converted % 1.0 == 0.0) converted.toInt().toString() else "%.1f".format(java.util.Locale.US, converted)
     }
 
     companion object {
@@ -42,7 +42,7 @@ enum class LengthUnit(val suffix: String, val label: String) {
 
     fun formatValue(cm: Double): String {
         val converted = (fromCm(cm) * 10.0).roundToInt() / 10.0
-        return if (converted % 1.0 == 0.0) converted.toInt().toString() else "%.1f".format(converted)
+        return if (converted % 1.0 == 0.0) converted.toInt().toString() else "%.1f".format(java.util.Locale.US, converted)
     }
 
     companion object {

@@ -38,6 +38,31 @@ interface WorkoutDao {
         logs.forEach { upsertExerciseLog(it) }
     }
 
+    /**
+     * Restores a full backup in ONE transaction: either every table is replaced or nothing is.
+     * Body metrics and perks are only touched when the backup file actually carries them, so
+     * restoring an older workouts-only backup never wipes check-ins or unlocked perks.
+     */
+    @Transaction
+    suspend fun replaceAllBackupDataAtomically(
+        sessions: List<WorkoutSessionEntity>,
+        logs: List<ExerciseLogEntity>,
+        bodyMetrics: List<BodyMetricEntity>?,
+        perks: List<BoyfriendPerkEntity>?
+    ) {
+        clearAllSessions()
+        sessions.forEach { upsertSession(it) }
+        logs.forEach { upsertExerciseLog(it) }
+        if (bodyMetrics != null) {
+            clearAllBodyMetrics()
+            if (bodyMetrics.isNotEmpty()) upsertAllBodyMetrics(bodyMetrics)
+        }
+        if (perks != null) {
+            clearAllPerks()
+            if (perks.isNotEmpty()) upsertAllPerks(perks)
+        }
+    }
+
     @Query("DELETE FROM workout_sessions")
     suspend fun clearAllSessions()
 
