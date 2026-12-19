@@ -132,20 +132,8 @@ fun CalendarScreen(
     val todayIso = today.toString()
     val freezeSummary = state.stats.freezeSummary
 
-    val todayRingPulseAlpha = if (!reducedMotion) {
-        val t = rememberInfiniteTransition(label = "todayRingPulse")
-        t.animateFloat(
-            initialValue = 0.55f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1_500, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "todayBorderAlpha"
-        ).value
-    } else {
-        1f
-    }
+    // Static ring: a forever-pulsing border made the whole calendar redraw every frame.
+    val todayRingPulseAlpha = 1f
 
     val bottomClearance = rememberBottomNavClearance(28.dp)
 

@@ -86,8 +86,8 @@ class MoreViewModel(
     val uiState: StateFlow<MoreUiState> = combine(
         container.preferencesStore.state,
         container.observeBodyMetrics.observeRawEntries(),
-        container.observeBoyfriendPerks(),
-        container.observeAttendanceStats()
+        container.observeBoyfriendPerksLive(),
+        container.observeAttendanceStatsLive()
     ) { prefs, bodyEntries, perks, stats ->
         MoreUiState(
             themeMode = prefs.themeMode,
@@ -192,17 +192,27 @@ class MoreViewModel(
         viewModelScope.launch {
             WorkoutBackupCodec.decodeFull(rawJson).fold(
                 onSuccess = { bundle ->
-                    container.workoutLogRepository.restoreFullBackup(
-                        logs = bundle.logs,
-                        bodyMetrics = bundle.bodyMetrics,
-                        perkRecords = bundle.perkRecords
-                    )
-                    container.syncBoyfriendPerks()
-                    _effects.emit(
-                        MoreEffect.StatusMessage(
-                            "Restored ${bundle.logs.size} workouts & ${bundle.bodyMetrics.size} check-ins"
+                    val restored = runCatching {
+                        container.workoutLogRepository.restoreFullBackup(
+                            logs = bundle.logs,
+                            bodyMetrics = bundle.bodyMetrics,
+                            perkRecords = bundle.perkRecords,
+                            replaceBodyAndPerks = bundle.includesBodyAndPerks
                         )
-                    )
+                    }
+                    if (restored.isFailure) {
+                        _effects.emit(
+                            MoreEffect.StatusMessage("Restore failed, so nothing was changed. Your data is safe.")
+                        )
+                        return@fold
+                    }
+                    runCatching { container.syncBoyfriendPerks() }
+                    val message = if (bundle.includesBodyAndPerks) {
+                        "Restored ${bundle.logs.size} workouts & ${bundle.bodyMetrics.size} check-ins"
+                    } else {
+                        "Restored ${bundle.logs.size} workouts (check-ins and perks kept as they were)"
+                    }
+                    _effects.emit(MoreEffect.StatusMessage(message))
                 },
                 onFailure = {
                     _effects.emit(

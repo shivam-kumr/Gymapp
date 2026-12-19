@@ -57,6 +57,7 @@ import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -124,6 +125,13 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.serialization.Serializable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import java.time.Duration
+import java.time.LocalDateTime
 
 @Serializable data object TrainRoute
 @Serializable data object CalendarRoute
@@ -151,7 +159,19 @@ private fun SculptFlowRoot(container: AppContainer) {
     val moreViewModel: MoreViewModel = viewModel(factory = MoreViewModel.Factory(container))
     val libraryViewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory(container))
 
-    val trainState by trainViewModel.uiState.collectAsStateWithLifecycle()
+    // The Train state changes every second while the rest timer runs. Only the pieces the root
+    // needs are observed here (deduplicated), so the whole app no longer recomposes each tick.
+    val trainDayType by remember(trainViewModel) {
+        trainViewModel.uiState.map { it.selectedDayType }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = trainViewModel.uiState.value.selectedDayType)
+    val isTimerRunning by remember(trainViewModel) {
+        trainViewModel.uiState.map { it.isTimerRunning }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
+    val timerSecondsState = remember(trainViewModel) {
+        trainViewModel.uiState
+            .map { if (it.isTimerRunning) it.timerRemainingSec else 0 }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = 0)
     val calendarState by calendarViewModel.uiState.collectAsStateWithLifecycle()
     val progressState by progressViewModel.uiState.collectAsStateWithLifecycle()
     val moreState by moreViewModel.uiState.collectAsStateWithLifecycle()
@@ -171,6 +191,20 @@ private fun SculptFlowRoot(container: AppContainer) {
         SculptWidgetUpdater.refreshSnapshot(context, container)
     }
 
+    // Roll "today" forward when the app comes back to the foreground and at each midnight,
+    // so streaks, freezes, hydration and the Train date never stay stuck on yesterday.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        container.refreshToday()
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = LocalDateTime.now()
+            val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay()
+            delay(Duration.between(now, nextMidnight).toMillis().coerceAtLeast(1_000L) + 1_000L)
+            container.refreshToday()
+        }
+    }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { /* If denied, in-app timer still runs seamlessly */ }
@@ -187,8 +221,8 @@ private fun SculptFlowRoot(container: AppContainer) {
         }
     }
 
-    LaunchedEffect(trainState.isTimerRunning) {
-        if (trainState.isTimerRunning &&
+    LaunchedEffect(isTimerRunning) {
+        if (isTimerRunning &&
             !askedNotificationPermission &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         ) {
@@ -270,7 +304,7 @@ private fun SculptFlowRoot(container: AppContainer) {
     }
 
     SculptTheme(
-        activeDayType = trainState.selectedDayType,
+        activeDayType = trainDayType,
         darkTheme = isDark
     ) {
         val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -279,9 +313,9 @@ private fun SculptFlowRoot(container: AppContainer) {
         val activeRoutePrimary: Color? = when {
             currentDestination?.hasRoute<CalendarRoute>() == true -> null
             currentDestination?.hasRoute<ProgressRoute>() == true -> null
-            currentDestination?.hasRoute<MoreRoute>() == true -> Color(0xFF4F46E5)
+            currentDestination?.hasRoute<MoreRoute>() == true -> null
             currentDestination?.hasRoute<BodyCheckInRoute>() == true -> SculptPalette.GluteRose
-            currentDestination?.hasRoute<LibraryRoute>() == true -> Color(0xFF8B5CF6)
+            currentDestination?.hasRoute<LibraryRoute>() == true -> null
             else -> null
         }
         val activeRouteSecondary: Color? = when {
@@ -295,7 +329,7 @@ private fun SculptFlowRoot(container: AppContainer) {
 
         CompositionLocalProvider(LocalHazeState provides hazeState) {
             AmbientAuraBackground(
-                activeDayType = trainState.selectedDayType,
+                activeDayType = trainDayType,
                 overridePrimaryAccent = activeRoutePrimary,
                 overrideSecondaryAccent = activeRouteSecondary
             ) {
@@ -346,6 +380,7 @@ private fun SculptFlowRoot(container: AppContainer) {
                             .statusBarsPadding()
                     ) {
                         composable<TrainRoute> {
+                            val trainState by trainViewModel.uiState.collectAsStateWithLifecycle()
                             TrainScreen(
                                 state = trainState,
                                 onEvent = trainViewModel::onEvent,
@@ -471,7 +506,7 @@ private fun SculptFlowRoot(container: AppContainer) {
                             isMoreSelected = currentDestination?.hasRoute<MoreRoute>() == true ||
                                 currentDestination?.hasRoute<LibraryRoute>() == true ||
                                 currentDestination?.hasRoute<BodyCheckInRoute>() == true,
-                            liveTimerRemainingSec = if (trainState.isTimerRunning) trainState.timerRemainingSec else 0,
+                            liveTimerRemainingSec = { timerSecondsState.value },
                             readyPerksCount = progressState.readyToScratchCount,
                             onSelectTrain = {
                                 navController.navigate(TrainRoute) {
@@ -526,7 +561,7 @@ private fun CompactFixedLiquidGlassBar(
     isCalendarSelected: Boolean,
     isProgressSelected: Boolean,
     isMoreSelected: Boolean,
-    liveTimerRemainingSec: Int,
+    liveTimerRemainingSec: () -> Int,
     readyPerksCount: Int,
     onSelectTrain: () -> Unit,
     onSelectCalendar: () -> Unit,
@@ -551,9 +586,10 @@ private fun CompactFixedLiquidGlassBar(
         noiseFactor = 0.0f
     )
 
-    val timerBadge = if (liveTimerRemainingSec > 0) {
-        val m = liveTimerRemainingSec / 60
-        val s = liveTimerRemainingSec % 60
+    val remainingSec = liveTimerRemainingSec()
+    val timerBadge = if (remainingSec > 0) {
+        val m = remainingSec / 60
+        val s = remainingSec % 60
         if (m > 0) "$m:${"%02d".format(s)}" else "${s}s"
     } else {
         null
@@ -655,7 +691,7 @@ private fun CompactGlassTabItem(
         label = "tabIconPop"
     )
 
-    val pulseScale = if (showPulseDot && !reducedMotion) {
+    val pulseScaleState: State<Float>? = if (showPulseDot && !reducedMotion) {
         rememberInfiniteTransition(label = "perkDotPulse").animateFloat(
             initialValue = 0.85f,
             targetValue = 1.25f,
@@ -664,9 +700,9 @@ private fun CompactGlassTabItem(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "perkDotScale"
-        ).value
+        )
     } else {
-        1f
+        null
     }
 
     Column(
@@ -726,6 +762,7 @@ private fun CompactGlassTabItem(
                         .offset(x = (-6).dp, y = 2.dp)
                         .size(7.dp)
                         .graphicsLayer {
+                            val pulseScale = pulseScaleState?.value ?: 1f
                             scaleX = pulseScale
                             scaleY = pulseScale
                         }

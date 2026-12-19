@@ -23,10 +23,16 @@ import com.sculptflow.domain.model.serializeSetsCsv
 import com.sculptflow.domain.repository.WorkoutLogRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class WorkoutLogRepositoryImpl(
     private val dao: WorkoutDao
 ) : WorkoutLogRepository {
+
+    // Serialises read-modify-write updates of a day's log so a quick double tap on "done"
+    // can't flip the same exercise twice or create it twice.
+    private val writeLock = Mutex()
 
     override fun observeAllLogs(): Flow<List<DailyWorkoutLog>> =
         dao.observeAllSessions().map { list -> list.map { it.toDomain() } }
@@ -35,6 +41,13 @@ class WorkoutLogRepositoryImpl(
         dao.getAllSessionsOnce().map { it.toDomain() }
 
     override suspend fun restoreBackupLogs(logs: List<DailyWorkoutLog>) {
+        val (sessions, entries) = backupEntities(logs)
+        dao.replaceAllBackupData(sessions, entries)
+    }
+
+    private fun backupEntities(
+        logs: List<DailyWorkoutLog>
+    ): Pair<List<WorkoutSessionEntity>, List<ExerciseLogEntity>> {
         val sessions = logs.map { day ->
             WorkoutSessionEntity(
                 dateIso = day.dateIso,
@@ -67,23 +80,22 @@ class WorkoutLogRepositoryImpl(
                 )
             }
         }
-        dao.replaceAllBackupData(sessions, entries)
+        return sessions to entries
     }
 
     override suspend fun restoreFullBackup(
         logs: List<DailyWorkoutLog>,
         bodyMetrics: List<BodyMetricEntry>,
-        perkRecords: List<PerkRecord>
+        perkRecords: List<PerkRecord>,
+        replaceBodyAndPerks: Boolean
     ) {
-        restoreBackupLogs(logs)
-        dao.clearAllBodyMetrics()
-        if (bodyMetrics.isNotEmpty()) {
-            dao.upsertAllBodyMetrics(bodyMetrics.map { it.toEntity() })
-        }
-        dao.clearAllPerks()
-        if (perkRecords.isNotEmpty()) {
-            dao.upsertAllPerks(perkRecords.map { it.toEntity() })
-        }
+        val (sessions, entries) = backupEntities(logs)
+        dao.replaceAllBackupDataAtomically(
+            sessions = sessions,
+            logs = entries,
+            bodyMetrics = if (replaceBodyAndPerks) bodyMetrics.map { it.toEntity() } else null,
+            perks = if (replaceBodyAndPerks) perkRecords.map { it.toEntity() } else null
+        )
     }
 
     override fun observeLogForDate(dateIso: String): Flow<DailyWorkoutLog?> =
@@ -111,45 +123,49 @@ class WorkoutLogRepositoryImpl(
         }
 
     override suspend fun setDayTypeForDate(dateIso: String, dayType: WorkoutDayType) {
-        val existing = dao.getSessionForDate(dateIso)
-        if (existing == null) {
-            dao.upsertSession(
-                WorkoutSessionEntity(
-                    dateIso = dateIso,
-                    dayType = dayType.name,
-                    updatedAtEpochMs = System.currentTimeMillis()
+        writeLock.withLock {
+            val existing = dao.getSessionForDate(dateIso)
+            if (existing == null) {
+                dao.upsertSession(
+                    WorkoutSessionEntity(
+                        dateIso = dateIso,
+                        dayType = dayType.name,
+                        updatedAtEpochMs = System.currentTimeMillis()
+                    )
                 )
-            )
-        } else if (existing.dayType != dayType.name) {
-            dao.upsertSession(
-                existing.copy(
-                    dayType = dayType.name,
-                    updatedAtEpochMs = System.currentTimeMillis()
+            } else if (existing.dayType != dayType.name) {
+                dao.upsertSession(
+                    existing.copy(
+                        dayType = dayType.name,
+                        updatedAtEpochMs = System.currentTimeMillis()
+                    )
                 )
-            )
+            }
         }
     }
 
     override suspend fun setDayStatus(dateIso: String, status: SessionStatus, notes: String) {
-        val existing = dao.getSessionForDate(dateIso)
-        if (existing == null) {
-            dao.upsertSession(
-                WorkoutSessionEntity(
-                    dateIso = dateIso,
-                    dayType = WorkoutDayType.PULL.name,
-                    notes = notes,
-                    status = status.name,
-                    updatedAtEpochMs = System.currentTimeMillis()
+        writeLock.withLock {
+            val existing = dao.getSessionForDate(dateIso)
+            if (existing == null) {
+                dao.upsertSession(
+                    WorkoutSessionEntity(
+                        dateIso = dateIso,
+                        dayType = WorkoutDayType.PULL.name,
+                        notes = notes,
+                        status = status.name,
+                        updatedAtEpochMs = System.currentTimeMillis()
+                    )
                 )
-            )
-        } else {
-            dao.upsertSession(
-                existing.copy(
-                    status = status.name,
-                    notes = notes.ifBlank { existing.notes },
-                    updatedAtEpochMs = System.currentTimeMillis()
+            } else {
+                dao.upsertSession(
+                    existing.copy(
+                        status = status.name,
+                        notes = notes.ifBlank { existing.notes },
+                        updatedAtEpochMs = System.currentTimeMillis()
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -159,48 +175,52 @@ class WorkoutLogRepositoryImpl(
         originalExerciseId: String,
         replacementExerciseId: String?
     ) {
-        val existing = dao.getSessionForDate(dateIso) ?: WorkoutSessionEntity(
-            dateIso = dateIso,
-            dayType = dayType.name
-        )
-        val swaps = parseSwapsCsv(existing.swappedExercisesCsv).toMutableMap()
-        if (replacementExerciseId.isNullOrBlank() || replacementExerciseId == originalExerciseId) {
-            swaps.remove(originalExerciseId)
-        } else {
-            swaps[originalExerciseId] = replacementExerciseId
-        }
-        dao.upsertSession(
-            existing.copy(
-                swappedExercisesCsv = serializeSwapsCsv(swaps),
-                updatedAtEpochMs = System.currentTimeMillis()
+        writeLock.withLock {
+            val existing = dao.getSessionForDate(dateIso) ?: WorkoutSessionEntity(
+                dateIso = dateIso,
+                dayType = dayType.name
             )
-        )
+            val swaps = parseSwapsCsv(existing.swappedExercisesCsv).toMutableMap()
+            if (replacementExerciseId.isNullOrBlank() || replacementExerciseId == originalExerciseId) {
+                swaps.remove(originalExerciseId)
+            } else {
+                swaps[originalExerciseId] = replacementExerciseId
+            }
+            dao.upsertSession(
+                existing.copy(
+                    swappedExercisesCsv = serializeSwapsCsv(swaps),
+                    updatedAtEpochMs = System.currentTimeMillis()
+                )
+            )
+        }
     }
 
     override suspend fun toggleExerciseCompleted(dateIso: String, exercise: Exercise) {
-        ensureWorkoutSessionActive(dateIso, exercise.dayType)
-        val logId = entryId(dateIso, exercise.id)
-        val existing = dao.getExerciseLogById(logId)
-        val updated = if (existing == null) {
-            ExerciseLogEntity(
-                id = logId,
-                dateIso = dateIso,
-                exerciseId = exercise.id,
-                exerciseName = exercise.name,
-                dayType = exercise.dayType.name,
-                muscleGroup = exercise.muscleGroup.name,
-                isCompleted = true,
-                completedSets = exercise.defaultSets,
-                completedReps = exercise.defaultReps.toString(),
-                loggedAtEpochMs = System.currentTimeMillis()
-            )
-        } else {
-            existing.copy(
-                isCompleted = !existing.isCompleted,
-                loggedAtEpochMs = System.currentTimeMillis()
-            )
+        writeLock.withLock {
+            ensureWorkoutSessionActive(dateIso, exercise.dayType)
+            val logId = entryId(dateIso, exercise.id)
+            val existing = dao.getExerciseLogById(logId)
+            val updated = if (existing == null) {
+                ExerciseLogEntity(
+                    id = logId,
+                    dateIso = dateIso,
+                    exerciseId = exercise.id,
+                    exerciseName = exercise.name,
+                    dayType = exercise.dayType.name,
+                    muscleGroup = exercise.muscleGroup.name,
+                    isCompleted = true,
+                    completedSets = exercise.defaultSets,
+                    completedReps = exercise.defaultReps.toString(),
+                    loggedAtEpochMs = System.currentTimeMillis()
+                )
+            } else {
+                existing.copy(
+                    isCompleted = !existing.isCompleted,
+                    loggedAtEpochMs = System.currentTimeMillis()
+                )
+            }
+            dao.upsertExerciseLog(updated)
         }
-        dao.upsertExerciseLog(updated)
     }
 
     override suspend fun updateExerciseMetrics(
@@ -211,25 +231,27 @@ class WorkoutLogRepositoryImpl(
         completedReps: String?,
         notes: String
     ) {
-        ensureWorkoutSessionActive(dateIso, exercise.dayType)
-        val logId = entryId(dateIso, exercise.id)
-        val existing = dao.getExerciseLogById(logId)
-        val updated = ExerciseLogEntity(
-            id = logId,
-            dateIso = dateIso,
-            exerciseId = exercise.id,
-            exerciseName = exercise.name,
-            dayType = exercise.dayType.name,
-            muscleGroup = exercise.muscleGroup.name,
-            isCompleted = true,
-            weightKg = weightKg,
-            completedSets = completedSets ?: existing?.completedSets ?: exercise.defaultSets,
-            completedReps = completedReps ?: existing?.completedReps ?: exercise.defaultReps.toString(),
-            notes = notes,
-            loggedAtEpochMs = System.currentTimeMillis(),
-            setsCsv = existing?.setsCsv.orEmpty()
-        )
-        dao.upsertExerciseLog(updated)
+        writeLock.withLock {
+            ensureWorkoutSessionActive(dateIso, exercise.dayType)
+            val logId = entryId(dateIso, exercise.id)
+            val existing = dao.getExerciseLogById(logId)
+            val updated = ExerciseLogEntity(
+                id = logId,
+                dateIso = dateIso,
+                exerciseId = exercise.id,
+                exerciseName = exercise.name,
+                dayType = exercise.dayType.name,
+                muscleGroup = exercise.muscleGroup.name,
+                isCompleted = true,
+                weightKg = weightKg,
+                completedSets = completedSets ?: existing?.completedSets ?: exercise.defaultSets,
+                completedReps = completedReps ?: existing?.completedReps ?: exercise.defaultReps.toString(),
+                notes = notes,
+                loggedAtEpochMs = System.currentTimeMillis(),
+                setsCsv = existing?.setsCsv.orEmpty()
+            )
+            dao.upsertExerciseLog(updated)
+        }
     }
 
     override suspend fun updateExerciseSets(
@@ -238,55 +260,59 @@ class WorkoutLogRepositoryImpl(
         sets: List<WorkoutSetEntry>,
         notes: String
     ) {
-        ensureWorkoutSessionActive(dateIso, exercise.dayType)
-        val logId = entryId(dateIso, exercise.id)
-        val existing = dao.getExerciseLogById(logId)
-        val completed = sets.filter { it.isCompleted }
-        val activeRef = completed.ifEmpty { sets }
-        val summaryWeight = activeRef.mapNotNull { it.weightKg }.filter { it > 0.0 }.maxOrNull()
-        val summaryReps = activeRef.mapNotNull { it.reps }.takeIf { it.isNotEmpty() }?.joinToString(",")
-        val resolvedNotes = notes.ifBlank { existing?.notes.orEmpty() }
-        val updated = ExerciseLogEntity(
-            id = logId,
-            dateIso = dateIso,
-            exerciseId = exercise.id,
-            exerciseName = exercise.name,
-            dayType = exercise.dayType.name,
-            muscleGroup = exercise.muscleGroup.name,
-            isCompleted = completed.isNotEmpty(),
-            weightKg = summaryWeight,
-            completedSets = if (completed.isNotEmpty()) completed.size else sets.size,
-            completedReps = summaryReps,
-            notes = resolvedNotes,
-            loggedAtEpochMs = System.currentTimeMillis(),
-            setsCsv = serializeSetsCsv(sets)
-        )
-        dao.upsertExerciseLog(updated)
+        writeLock.withLock {
+            ensureWorkoutSessionActive(dateIso, exercise.dayType)
+            val logId = entryId(dateIso, exercise.id)
+            val existing = dao.getExerciseLogById(logId)
+            val completed = sets.filter { it.isCompleted }
+            val activeRef = completed.ifEmpty { sets }
+            val summaryWeight = activeRef.mapNotNull { it.weightKg }.filter { it > 0.0 }.maxOrNull()
+            val summaryReps = activeRef.mapNotNull { it.reps }.takeIf { it.isNotEmpty() }?.joinToString(",")
+            val resolvedNotes = notes.ifBlank { existing?.notes.orEmpty() }
+            val updated = ExerciseLogEntity(
+                id = logId,
+                dateIso = dateIso,
+                exerciseId = exercise.id,
+                exerciseName = exercise.name,
+                dayType = exercise.dayType.name,
+                muscleGroup = exercise.muscleGroup.name,
+                isCompleted = completed.isNotEmpty(),
+                weightKg = summaryWeight,
+                completedSets = if (completed.isNotEmpty()) completed.size else sets.size,
+                completedReps = summaryReps,
+                notes = resolvedNotes,
+                loggedAtEpochMs = System.currentTimeMillis(),
+                setsCsv = serializeSetsCsv(sets)
+            )
+            dao.upsertExerciseLog(updated)
+        }
     }
 
     override suspend fun toggleStretchCompleted(dateIso: String, stretchId: String) {
-        val existing = dao.getSessionForDate(dateIso)
-            ?: WorkoutSessionEntity(
-                dateIso = dateIso,
-                dayType = WorkoutDayType.PULL.name
+        writeLock.withLock {
+            val existing = dao.getSessionForDate(dateIso)
+                ?: WorkoutSessionEntity(
+                    dateIso = dateIso,
+                    dayType = WorkoutDayType.PULL.name
+                )
+            val currentIds = existing.completedStretchIdsCsv
+                .split(",")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toMutableSet()
+    
+            if (!currentIds.add(stretchId)) {
+                currentIds.remove(stretchId)
+            }
+    
+            dao.upsertSession(
+                existing.copy(
+                    completedStretchIdsCsv = currentIds.joinToString(","),
+                    status = SessionStatus.WORKOUT.name,
+                    updatedAtEpochMs = System.currentTimeMillis()
+                )
             )
-        val currentIds = existing.completedStretchIdsCsv
-            .split(",")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .toMutableSet()
-
-        if (!currentIds.add(stretchId)) {
-            currentIds.remove(stretchId)
         }
-
-        dao.upsertSession(
-            existing.copy(
-                completedStretchIdsCsv = currentIds.joinToString(","),
-                status = SessionStatus.WORKOUT.name,
-                updatedAtEpochMs = System.currentTimeMillis()
-            )
-        )
     }
 
     override suspend fun deleteLogForDate(dateIso: String) {
@@ -337,26 +363,28 @@ class WorkoutLogRepositoryImpl(
         dayTypeFallback: WorkoutDayType,
         cyclePhaseTag: CycleEnergyTag?
     ) {
-        val existing = dao.getSessionForDate(dateIso)
-        if (existing == null) {
-            if (cyclePhaseTag != null) {
+        writeLock.withLock {
+            val existing = dao.getSessionForDate(dateIso)
+            if (existing == null) {
+                if (cyclePhaseTag != null) {
+                    dao.upsertSession(
+                        WorkoutSessionEntity(
+                            dateIso = dateIso,
+                            dayType = dayTypeFallback.name,
+                            status = SessionStatus.WORKOUT.name,
+                            cyclePhaseTag = cyclePhaseTag.name,
+                            updatedAtEpochMs = System.currentTimeMillis()
+                        )
+                    )
+                }
+            } else {
                 dao.upsertSession(
-                    WorkoutSessionEntity(
-                        dateIso = dateIso,
-                        dayType = dayTypeFallback.name,
-                        status = SessionStatus.WORKOUT.name,
-                        cyclePhaseTag = cyclePhaseTag.name,
+                    existing.copy(
+                        cyclePhaseTag = cyclePhaseTag?.name.orEmpty(),
                         updatedAtEpochMs = System.currentTimeMillis()
                     )
                 )
             }
-        } else {
-            dao.upsertSession(
-                existing.copy(
-                    cyclePhaseTag = cyclePhaseTag?.name.orEmpty(),
-                    updatedAtEpochMs = System.currentTimeMillis()
-                )
-            )
         }
     }
 

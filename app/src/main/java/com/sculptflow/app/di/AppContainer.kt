@@ -1,6 +1,16 @@
 package com.sculptflow.app.di
 
 import android.content.Context
+import com.sculptflow.domain.model.AttendanceStats
+import com.sculptflow.domain.model.BoyfriendPerk
+import com.sculptflow.domain.model.ProgressSummary
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import java.time.LocalDate
 import com.sculptflow.app.data.local.GymDatabase
 import com.sculptflow.app.data.local.PreferencesStore
 import com.sculptflow.app.data.repository.BodyMetricsRepositoryImpl
@@ -93,4 +103,30 @@ class AppContainer(context: Context) {
     val observeRoutineAdditions = ObserveRoutineAdditionsUseCase(workoutLogRepository)
     val addExerciseToRoutine = AddExerciseToRoutineUseCase(workoutLogRepository)
     val removeExerciseFromRoutine = RemoveExerciseFromRoutineUseCase(workoutLogRepository)
+
+    // ---- Live calendar day -------------------------------------------------------------
+    // Streaks, freezes and "today" must roll over at midnight even when the app stays open
+    // overnight. MainActivity calls refreshToday() on every resume and at each midnight.
+    private val _today = MutableStateFlow(LocalDate.now())
+    val today: StateFlow<LocalDate> = _today.asStateFlow()
+
+    fun refreshToday() {
+        val now = LocalDate.now()
+        if (now != _today.value) {
+            _today.value = now
+        }
+        preferencesStore.rolloverHydrationIfNewDay()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeAttendanceStatsLive(): Flow<AttendanceStats> =
+        today.flatMapLatest { day -> observeAttendanceStats(day) }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeBoyfriendPerksLive(): Flow<List<BoyfriendPerk>> =
+        today.flatMapLatest { day -> observeBoyfriendPerks(day) }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeProgressLive(): Flow<ProgressSummary> =
+        today.flatMapLatest { day -> observeProgressAndAchievements(day) }
 }

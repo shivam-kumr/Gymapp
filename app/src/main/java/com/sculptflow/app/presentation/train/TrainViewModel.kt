@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -168,6 +170,21 @@ class TrainViewModel(
                 _effects.emit(TrainEffect.ShowMessage(msg))
             }
         }
+        // If the app was left open overnight and the user was looking at "Today", follow the
+        // calendar to the new day so the next workout is not logged under yesterday's date.
+        viewModelScope.launch {
+            var previousToday = container.today.value
+            container.today.collect { newToday ->
+                if (newToday != previousToday) {
+                    if (selectedDateFlow.value == previousToday.toString()) {
+                        selectedDateFlow.value = newToday.toString()
+                        manualDayOverride.value = null
+                        muscleFilterFlow.value = null
+                    }
+                    previousToday = newToday
+                }
+            }
+        }
     }
 
     private val dayLogFlow = selectedDateFlow.flatMapLatest { dateIso ->
@@ -209,7 +226,7 @@ class TrainViewModel(
     }
 
     private val prefOverlayFlow = combine(
-        container.observeAttendanceStats(),
+        container.observeAttendanceStatsLive(),
         container.preferencesStore.state,
         container.observeBodyMetrics.observeRawEntries()
     ) { stats, prefs, rawBody ->
@@ -307,13 +324,19 @@ class TrainViewModel(
         }
         val swapMap = currentDayLog?.swappedExerciseIds.orEmpty()
         val swappedOriginals = mutableMapOf<String, Exercise>()
+        // Guard against swaps that point at an exercise already on today's list (or already used
+        // by another swap): duplicate ids would crash the LazyColumn keys on every launch.
+        val occupiedIds = allExercisesForDay.mapTo(HashSet()) { it.id }
         val displayedExercises = if (activeDay == WorkoutDayType.STRETCH) {
             baseExercises
         } else {
             baseExercises.map { base ->
                 val replacementId = swapMap[base.id]
-                val replacement = replacementId?.let { container.exerciseRepository.getExerciseById(it) }
+                val replacement = replacementId
+                    ?.takeIf { it != base.id && it !in occupiedIds }
+                    ?.let { container.exerciseRepository.getExerciseById(it) }
                 if (replacement != null) {
+                    occupiedIds += replacement.id
                     swappedOriginals[replacement.id] = base
                     replacement
                 } else {
@@ -328,8 +351,9 @@ class TrainViewModel(
         val activeGuide = overlay.guide
         val swapAlternatives = if (activeGuide != null && !activeGuide.isPrePostStretch) {
             val lookupId = swappedOriginals[activeGuide.id]?.id ?: activeGuide.id
+            val onScreenIds = displayedExercises.mapTo(HashSet()) { it.id }
             container.exerciseRepository.getSwapAlternatives(lookupId)
-                .filter { it.id != activeGuide.id }
+                .filter { it.id != activeGuide.id && it.id !in onScreenIds }
         } else {
             emptyList()
         }
@@ -342,7 +366,7 @@ class TrainViewModel(
             sessionStatus = currentDayLog?.status ?: SessionStatus.WORKOUT,
             selectedMuscleFilter = effectiveMuscle,
             availableMuscles = availableMuscles,
-            exercises = displayedExercises,
+            exercises = displayedExercises.distinctBy { it.id },
             customAddedExerciseIds = customAddedIds,
             swappedOriginalByDisplayedId = swappedOriginals,
             mandatoryStretches = mandatoryStretches,
@@ -368,7 +392,7 @@ class TrainViewModel(
             todayCycleTag = currentDayLog?.cyclePhaseTag,
             activeRecap = activeRecap
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = TrainUiState()
@@ -478,6 +502,7 @@ class TrainViewModel(
             is TrainEvent.SaveExerciseSets -> {
                 val dateIso = selectedDateFlow.value
                 val current = uiState.value
+                val wasDone = current.logEntriesByExerciseId[event.exercise.id]?.isCompleted == true
                 viewModelScope.launch {
                     container.setDayTypeForDate(dateIso, current.selectedDayType)
                     container.updateExerciseSets(
@@ -494,9 +519,12 @@ class TrainViewModel(
                             ?: current.defaultRestSeconds
                         container.restTimerController.start(seconds, "Rest Timer", nextName)
                     }
+                    val completedNow = event.sets.any { it.isCompleted }
+                    // Typing a weight/rep value on an already-logged exercise is a plain edit:
+                    // skip the perk/widget sync and never re-open the workout recap for it.
+                    if (completedNow == wasDone) return@launch
                     val unlocked = container.syncBoyfriendPerks()
                     SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
-                    val completedNow = event.sets.any { it.isCompleted }
                     val justFinishedWorkout = completedNow && current.exercises.count { ex ->
                         ex.id == event.exercise.id || current.logEntriesByExerciseId[ex.id]?.isCompleted == true
                     } == current.exercises.size && current.exercises.isNotEmpty()

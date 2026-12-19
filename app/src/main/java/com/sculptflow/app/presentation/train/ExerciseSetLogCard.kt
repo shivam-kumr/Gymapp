@@ -37,10 +37,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlin.math.abs
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +61,7 @@ import com.sculptflow.app.designsystem.theme.LocalDarkTheme
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
 import com.sculptflow.app.designsystem.theme.SculptMotion
+import com.sculptflow.app.designsystem.theme.SculptHaptics
 import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.app.designsystem.theme.sculptPressScale
@@ -289,9 +292,7 @@ fun ExerciseWorkoutCard(
                         .sculptPressScale(checkInteraction, 0.88f)
                         .clip(CircleShape)
                         .clickable(interactionSource = checkInteraction, indication = null) {
-                            haptic.performHapticFeedback(
-                                if (isCompleted) HapticFeedbackType.TextHandleMove else HapticFeedbackType.LongPress
-                            )
+                            SculptHaptics.completion(haptic, nowDone = !isCompleted)
                             onToggleComplete()
                         },
                     contentAlignment = Alignment.Center
@@ -528,11 +529,47 @@ private fun InlineHevySetTable(
             val displayWeightText = remember(setRow.weightKg, weightUnit) {
                 setRow.weightKg?.takeIf { it > 0.0 }?.let { weightUnit.formatValue(it) } ?: "0"
             }
-            var weightInput by remember(index, setRow.weightKg, weightUnit) {
+            // The field owns what the user is typing. Saved values only flow back in when they
+            // really differ (e.g. "copy last session"), never because of storage rounding, so
+            // typing "100" in lbs can no longer collapse into "1.1".
+            var weightInput by remember(exercise.id, index, weightUnit) {
                 mutableStateOf(displayWeightText)
             }
-            var repsInput by remember(index, setRow.reps) {
+            // Values this field itself saved. A late database echo of an earlier keystroke
+            // (e.g. "1" arriving after "10" was typed) must never overwrite newer typing.
+            val sentWeightsKg = remember(exercise.id, index, weightUnit) { ArrayDeque<Double?>() }
+            LaunchedEffect(setRow.weightKg, weightUnit) {
+                val savedKg = setRow.weightKg?.takeIf { it > 0.0 }
+                val isOwnEcho = sentWeightsKg.any { sent ->
+                    val s = sent?.takeIf { it > 0.0 }
+                    (s == null && savedKg == null) ||
+                        (s != null && savedKg != null && abs(s - savedKg) <= 0.01)
+                }
+                if (isOwnEcho) return@LaunchedEffect
+                val typedKg = weightInput.replace(',', '.').toDoubleOrNull()
+                    ?.let { weightUnit.toKg(it) }
+                    ?.takeIf { it > 0.0 }
+                val differs = when {
+                    typedKg == null && savedKg == null -> false
+                    typedKg == null || savedKg == null -> true
+                    else -> abs(typedKg - savedKg) > 0.01
+                }
+                if (differs) {
+                    sentWeightsKg.clear()
+                    weightInput = displayWeightText
+                }
+            }
+            var repsInput by remember(exercise.id, index) {
                 mutableStateOf((setRow.reps ?: exercise.defaultReps).toString())
+            }
+            val sentReps = remember(exercise.id, index) { ArrayDeque<Int?>() }
+            LaunchedEffect(setRow.reps) {
+                val saved = setRow.reps
+                if (saved in sentReps) return@LaunchedEffect
+                if (saved != null && saved != repsInput.toIntOrNull()) {
+                    sentReps.clear()
+                    repsInput = saved.toString()
+                }
             }
 
             Row(
@@ -566,9 +603,12 @@ private fun InlineHevySetTable(
                 SetNumberBox(
                     value = weightInput,
                     onValueChange = { raw ->
-                        weightInput = raw
-                        val parsed = raw.toDoubleOrNull()
+                        val cleaned = sanitizeDecimalInput(raw)
+                        weightInput = cleaned
+                        val parsed = cleaned.replace(',', '.').toDoubleOrNull()
                         val kgVal = parsed?.let { weightUnit.toKg(it) }
+                        sentWeightsKg.addLast(kgVal)
+                        while (sentWeightsKg.size > 12) sentWeightsKg.removeFirst()
                         val next = sets.mapIndexed { i, item ->
                             if (i == index) item.copy(weightKg = kgVal) else item
                         }
@@ -585,6 +625,8 @@ private fun InlineHevySetTable(
                     onValueChange = { raw ->
                         repsInput = raw.filter { it.isDigit() }.take(3)
                         val r = repsInput.toIntOrNull()
+                        sentReps.addLast(r)
+                        while (sentReps.size > 12) sentReps.removeFirst()
                         val next = sets.mapIndexed { i, item ->
                             if (i == index) item.copy(reps = r) else item
                         }
@@ -603,12 +645,12 @@ private fun InlineHevySetTable(
                 }
                 Box(
                     modifier = Modifier
-                        .size(width = 34.dp, height = 28.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .size(width = 38.dp, height = 34.dp)
+                        .clip(RoundedCornerShape(9.dp))
                         .background(checkBg)
                         .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            val parsedKg = weightInput.toDoubleOrNull()?.let { weightUnit.toKg(it) }
+                            SculptHaptics.completion(haptic, nowDone = !setRow.isCompleted)
+                            val parsedKg = weightInput.replace(',', '.').toDoubleOrNull()?.let { weightUnit.toKg(it) }
                             val parsedReps = repsInput.toIntOrNull() ?: exercise.defaultReps
                             val nextDone = !setRow.isCompleted
                             val next = sets.mapIndexed { i, item ->
@@ -677,6 +719,23 @@ private fun InlineHevySetTable(
     }
 }
 
+/** Keeps digits and a single decimal separator (dot or comma), max 6 characters. */
+private fun sanitizeDecimalInput(raw: String): String {
+    val out = StringBuilder()
+    var seenSeparator = false
+    for (ch in raw) {
+        when {
+            ch.isDigit() -> out.append(ch)
+            (ch == '.' || ch == ',') && !seenSeparator -> {
+                seenSeparator = true
+                out.append(ch)
+            }
+        }
+        if (out.length >= 6) break
+    }
+    return out.toString()
+}
+
 @Composable
 private fun SetNumberBox(
     value: String,
@@ -687,7 +746,7 @@ private fun SetNumberBox(
     Surface(
         shape = RoundedCornerShape(7.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = modifier.height(30.dp)
+        modifier = modifier.height(36.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             BasicTextField(

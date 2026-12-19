@@ -80,9 +80,14 @@ class ObserveAttendanceStatsUseCase(
 
         val yesterday = today.minusDays(1)
         val activeBridgeSet = workoutDates.toSet() + validFreezeDates
+        // On the 1st of a month, yesterday belongs to the previous month: a freeze for it is
+        // charged to that month's allowance, so the streak can still be rescued.
+        val yesterdayMonth = YearMonth.from(yesterday)
+        val freezesLeftForYesterday = (
+            MONTHLY_FREEZE_ALLOWANCE - validFreezeDates.count { YearMonth.from(it) == yesterdayMonth }
+            ).coerceAtLeast(0)
         val canRescueYesterday =
-            YearMonth.from(yesterday) == currentMonth &&
-                freezesRemaining > 0 &&
+            freezesLeftForYesterday > 0 &&
                 yesterday !in workoutDates &&
                 yesterday !in freezeDates &&
                 yesterday !in restDates &&
@@ -121,6 +126,21 @@ class ObserveAttendanceStatsUseCase(
             lastWorkoutDateIso = latestWorkout?.dateIso,
             lastWorkoutDayType = latestWorkout?.dayType
         )
+    }
+
+    /** Freezes still available in [month], using the same cap rules as [computeStats]. */
+    fun freezesRemainingInMonth(logs: List<DailyWorkoutLog>, month: YearMonth): Int {
+        val workoutDates = logs.filter { it.hasWorkoutActivity }
+            .mapNotNull { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
+            .toSet()
+        val freezeDates = logs.filter { it.isStreakFrozen }
+            .mapNotNull { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
+            .filter { it !in workoutDates }
+            .distinct()
+            .sorted()
+        val used = enforceMonthlyFreezeCap(freezeDates, MONTHLY_FREEZE_ALLOWANCE)
+            .count { YearMonth.from(it) == month }
+        return (MONTHLY_FREEZE_ALLOWANCE - used).coerceAtLeast(0)
     }
 
     private fun enforceMonthlyFreezeCap(

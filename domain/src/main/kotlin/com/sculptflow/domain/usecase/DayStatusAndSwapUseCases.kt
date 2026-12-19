@@ -29,14 +29,19 @@ class SetDayStatusUseCase(
             val targetDate = runCatching { LocalDate.parse(dateIso) }.getOrNull()
                 ?: return SetDayStatusOutcome.FreezeOnlyAllowedInCurrentMonth
             val currentMonth = YearMonth.from(today)
-            if (YearMonth.from(targetDate) != currentMonth || targetDate.isAfter(today)) {
+            val targetMonth = YearMonth.from(targetDate)
+            // Yesterday is always rescuable, even when it falls in last month (the 1st case).
+            val isYesterday = targetDate == today.minusDays(1)
+            if ((targetMonth != currentMonth && !isYesterday) || targetDate.isAfter(today)) {
                 return SetDayStatusOutcome.FreezeOnlyAllowedInCurrentMonth
             }
 
             val allLogs = workoutLogRepository.getAllLogsOnce()
             val stats = observeAttendanceStatsUseCase.computeStats(allLogs, today)
             val alreadyFrozenHere = dateIso in stats.freezeSummary.frozenDates
-            if (!alreadyFrozenHere && stats.freezeSummary.freezesRemaining <= 0) {
+            val remainingForTargetMonth =
+                observeAttendanceStatsUseCase.freezesRemainingInMonth(allLogs, targetMonth)
+            if (!alreadyFrozenHere && remainingForTargetMonth <= 0) {
                 return SetDayStatusOutcome.MonthlyFreezeLimitReached
             }
         }

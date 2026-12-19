@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ system splash: studio canvas with the peach dumbbell mark. -->
+    <style name="Theme.SculptFlow" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sculpt_canvas</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">@color/sculpt_canvas</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/sculpt_brand_peach</item>
+    </style>
+</resources>

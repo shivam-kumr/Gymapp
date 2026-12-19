@@ -161,6 +161,15 @@ class PreferencesStore(context: Context) {
         )
     }
 
+    /** Resets the in-memory water counter when the calendar day has changed since it was read. */
+    fun rolloverHydrationIfNewDay() {
+        val todayIso = LocalDate.now().toString()
+        val current = _state.value
+        if (current.hydrationDateIso != todayIso) {
+            _state.value = current.copy(hydrationDateIso = todayIso, hydrationMl = 0)
+        }
+    }
+
     fun addHydrationMl(deltaMl: Int) {
         val todayIso = LocalDate.now().toString()
         val currentBase = if (_state.value.hydrationDateIso == todayIso) _state.value.hydrationMl else 0

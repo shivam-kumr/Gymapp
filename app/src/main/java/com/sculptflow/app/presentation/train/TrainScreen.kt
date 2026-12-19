@@ -64,6 +64,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -129,7 +130,9 @@ fun TrainScreen(
     var expandedExerciseIds by remember { mutableStateOf(emptySet<String>()) }
 
     // Subtle ember pulse for streak flame when active
-    val flameScale = if (!reducedMotion && state.currentStreakDays > 0) {
+    // Keep the animation as State and read it only inside graphicsLayer, so the pulse
+    // redraws the flame icon alone instead of recomposing the whole Train screen every frame.
+    val flameScaleState: State<Float>? = if (!reducedMotion && state.currentStreakDays > 0) {
         val transition = rememberInfiniteTransition(label = "streakFlame")
         transition.animateFloat(
             initialValue = 1f,
@@ -139,9 +142,9 @@ fun TrainScreen(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "flamePulse"
-        ).value
+        )
     } else {
-        1f
+        null
     }
 
     val bottomClearance = rememberBottomNavClearance(
@@ -226,6 +229,7 @@ fun TrainScreen(
                                         modifier = Modifier
                                             .size(16.dp)
                                             .graphicsLayer {
+                                                val flameScale = flameScaleState?.value ?: 1f
                                                 scaleX = flameScale
                                                 scaleY = flameScale
                                             }

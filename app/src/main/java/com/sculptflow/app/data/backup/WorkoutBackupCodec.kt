@@ -13,6 +13,7 @@ import com.sculptflow.domain.model.serializeSetsCsv
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 @Serializable
 data class BackupPayload(
@@ -80,7 +81,9 @@ data class BackupPerkDto(
 data class FullBackupBundle(
     val logs: List<DailyWorkoutLog>,
     val bodyMetrics: List<BodyMetricEntry>,
-    val perkRecords: List<PerkRecord>
+    val perkRecords: List<PerkRecord>,
+    /** False for older workouts-only backups that never carried check-ins or perks. */
+    val includesBodyAndPerks: Boolean = true
 )
 
 object WorkoutBackupCodec {
@@ -163,6 +166,8 @@ object WorkoutBackupCodec {
 
     fun decodeFull(rawJson: String): Result<FullBackupBundle> = runCatching {
         val payload = json.decodeFromString<BackupPayload>(rawJson)
+        val topLevelKeys = json.parseToJsonElement(rawJson).jsonObject.keys
+        val includesBodyAndPerks = "bodyMetrics" in topLevelKeys || "perks" in topLevelKeys
         val logs = payload.sessions.map { s ->
             DailyWorkoutLog(
                 dateIso = s.dateIso,
@@ -222,6 +227,11 @@ object WorkoutBackupCodec {
                 isClaimed = p.isClaimed
             )
         }
-        FullBackupBundle(logs = logs, bodyMetrics = metrics, perkRecords = perks)
+        FullBackupBundle(
+            logs = logs,
+            bodyMetrics = metrics,
+            perkRecords = perks,
+            includesBodyAndPerks = includesBodyAndPerks
+        )
     }
 }

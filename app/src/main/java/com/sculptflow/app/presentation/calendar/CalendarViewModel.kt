@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -88,14 +90,32 @@ class CalendarViewModel(
     private val _effects = MutableSharedFlow<CalendarEffect>(extraBufferCapacity = 6)
     val effects: SharedFlow<CalendarEffect> = _effects.asSharedFlow()
 
+    init {
+        // Keep "today" selected across midnight when the app stays open.
+        viewModelScope.launch {
+            var previousToday = container.today.value
+            container.today.collect { newToday ->
+                if (newToday != previousToday) {
+                    if (selectedDateFlow.value == previousToday.toString()) {
+                        selectedDateFlow.value = newToday.toString()
+                    }
+                    if (displayedMonthFlow.value == YearMonth.from(previousToday)) {
+                        displayedMonthFlow.value = YearMonth.from(newToday)
+                    }
+                    previousToday = newToday
+                }
+            }
+        }
+    }
+
     val uiState: StateFlow<CalendarUiState> = combine(
         displayedMonthFlow,
         selectedDateFlow,
         showDaySheetFlow,
         splitFilterFlow,
         container.observeAllWorkoutLogs(),
-        container.observeAttendanceStats(),
-        container.observeBoyfriendPerks()
+        container.observeAttendanceStatsLive(),
+        container.observeBoyfriendPerksLive()
     ) { values ->
         val month = values[0] as YearMonth
         val selectedDate = values[1] as String
@@ -121,7 +141,7 @@ class CalendarViewModel(
             stats = stats,
             monthlyWrapped = wrapped
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = CalendarUiState()
