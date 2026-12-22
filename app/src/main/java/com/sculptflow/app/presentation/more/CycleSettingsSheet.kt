@@ -3,6 +3,7 @@ package com.sculptflow.app.presentation.more
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -129,22 +130,26 @@ fun CycleSettingsSheet(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         val today = LocalDate.now()
+                        val chipPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                         Button(
                             onClick = { onEvent(MoreEvent.LogPeriodStart(today.toString())) },
                             shape = SculptShapes.PillRadius,
+                            contentPadding = chipPadding,
                             colors = ButtonDefaults.buttonColors(containerColor = accent.primary, contentColor = Color.White),
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) { Text("Today", fontWeight = FontWeight.Bold) }
+                        ) { Text("Today", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                         OutlinedButton(
                             onClick = { onEvent(MoreEvent.LogPeriodStart(today.minusDays(1).toString())) },
                             shape = SculptShapes.PillRadius,
+                            contentPadding = chipPadding,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) { Text("Yesterday") }
+                        ) { Text("Yesterday", maxLines = 1, softWrap = false) }
                         OutlinedButton(
                             onClick = { showDatePicker = true },
                             shape = SculptShapes.PillRadius,
+                            contentPadding = chipPadding,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) { Text("Pick date") }
+                        ) { Text("Pick date", maxLines = 1, softWrap = false) }
                     }
 
                     if (insights.periodStarts.isNotEmpty()) {

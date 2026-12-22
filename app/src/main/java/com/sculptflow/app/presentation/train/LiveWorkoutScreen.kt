@@ -851,16 +851,18 @@ private fun LiveSetRow(
             .clip(RoundedCornerShape(16.dp))
             .background(SculptPalette.SuccessGreen.copy(alpha = if (done) 0f else 0.9f))
     ) {
-        // Revealed behind the row while swiping.
-        Row(
-            modifier = Modifier
-                .fillMaxHeight()
-                .padding(start = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White)
-            Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
+        // Revealed behind the row while swiping (hidden on settled/completed rows so "Done" never bleeds through).
+        if (!done && dragOffset.value > 0.5f) {
+            Row(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(start = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White)
+                Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
+            }
         }
 
         Surface(

@@ -59,6 +59,7 @@ import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.domain.model.MuscleBalanceAxis
 import com.sculptflow.domain.model.MuscleGroup
+import com.sculptflow.domain.model.WeightUnit
 import com.sculptflow.domain.model.WeeklyMuscleMapSummary
 import kotlin.math.PI
 import kotlin.math.cos
@@ -76,6 +77,7 @@ fun WeeklyMuscleAnatomyAndRadarCard(
     summary: WeeklyMuscleMapSummary?,
     accentColor: Color,
     darkTheme: Boolean,
+    weightUnit: WeightUnit = WeightUnit.KG,
     modifier: Modifier = Modifier
 ) {
     if (summary == null) return
@@ -184,12 +186,13 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                         value = summary.weekWorkoutsCount.toString(),
                         modifier = Modifier.weight(1f)
                     )
+                    val convertedWeekVol = weightUnit.fromKg(summary.weekVolumeKg)
                     WeeklySummaryStatCell(
                         label = "Volume",
-                        value = if (summary.weekVolumeKg >= 1000.0) {
-                            "%.1fk kg".format(summary.weekVolumeKg / 1000.0)
+                        value = if (convertedWeekVol >= 1000.0) {
+                            "%.1fk ${weightUnit.suffix}".format(convertedWeekVol / 1000.0)
                         } else {
-                            "${summary.weekVolumeKg.roundToInt()} kg"
+                            "${convertedWeekVol.roundToInt()} ${weightUnit.suffix}"
                         },
                         modifier = Modifier.weight(1f)
                     )

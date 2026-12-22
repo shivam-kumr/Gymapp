@@ -301,6 +301,7 @@ fun ProgressScreen(
             accentColor = accent.primary,
             softAccentColor = accent.softContainer,
             onSoftAccentColor = accent.onSoftContainer,
+            weightUnit = state.weightUnit,
             onDismiss = { showWrappedSheet = false }
         )
     }
@@ -427,7 +428,8 @@ private fun StatsTabContent(
         WeeklyMuscleAnatomyAndRadarCard(
             summary = state.summary.weeklyMuscleSummary,
             accentColor = accentColor,
-            darkTheme = LocalDarkTheme.current
+            darkTheme = LocalDarkTheme.current,
+            weightUnit = state.weightUnit
         )
 
         // MUSCLE FOCUS BREAKDOWN

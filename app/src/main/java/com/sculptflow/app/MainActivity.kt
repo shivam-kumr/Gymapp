@@ -579,6 +579,7 @@ private fun SculptFlowRoot(container: AppContainer) {
                             LibraryScreen(
                                 state = libraryState,
                                 onEvent = libraryViewModel::onEvent,
+                                weightUnit = moreState.weightUnit,
                                 onBack = { navController.popBackStack() }
                             )
                         }

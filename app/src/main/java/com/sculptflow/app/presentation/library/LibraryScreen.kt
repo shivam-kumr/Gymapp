@@ -74,6 +74,7 @@ import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.app.designsystem.theme.sculptPressScale
 import com.sculptflow.app.presentation.train.ExerciseGuideSheet
 import com.sculptflow.domain.model.Exercise
+import com.sculptflow.domain.model.WeightUnit
 import com.sculptflow.domain.model.WorkoutDayType
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,6 +82,7 @@ import com.sculptflow.domain.model.WorkoutDayType
 fun LibraryScreen(
     state: LibraryUiState,
     onEvent: (LibraryEvent) -> Unit,
+    weightUnit: WeightUnit = WeightUnit.KG,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -219,13 +221,9 @@ fun LibraryScreen(
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                val kgLabel = if (pb.maxWeightKg % 1.0 == 0.0) {
-                                    "${pb.maxWeightKg.toInt()} kg"
-                                } else {
-                                    "${pb.maxWeightKg} kg"
-                                }
+                                val weightLabel = "${weightUnit.formatValue(pb.maxWeightKg)} ${weightUnit.suffix}"
                                 Text(
-                                    text = kgLabel,
+                                    text = weightLabel,
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = accent.primary
                                 )

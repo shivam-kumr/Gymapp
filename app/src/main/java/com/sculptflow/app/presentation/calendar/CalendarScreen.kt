@@ -107,6 +107,7 @@ import com.sculptflow.domain.model.DailyWorkoutLog
 import com.sculptflow.domain.model.MonthlyWrappedSummary
 import com.sculptflow.domain.model.SessionStatus
 import com.sculptflow.domain.model.UnifiedSplitTab
+import com.sculptflow.domain.model.WeightUnit
 import com.sculptflow.domain.model.WorkoutDayType
 import java.time.LocalDate
 import java.time.YearMonth
@@ -1108,6 +1109,7 @@ internal fun MonthlyWrappedModal(
     accentColor: Color,
     softAccentColor: Color,
     onSoftAccentColor: Color,
+    weightUnit: WeightUnit = WeightUnit.KG,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1224,7 +1226,7 @@ internal fun MonthlyWrappedModal(
                         )
                     }
                     Text(
-                        text = "${wrapped.totalVolumeKg.toInt()} kg",
+                        text = "${weightUnit.fromKg(wrapped.totalVolumeKg).toInt()} ${weightUnit.suffix}",
                         style = TabularDisplayStyle.copy(fontSize = 26.sp, fontWeight = FontWeight.ExtraBold),
                         color = accentColor
                     )
@@ -1256,11 +1258,7 @@ internal fun MonthlyWrappedModal(
                     WrappedDetailRow(
                         label = "Heaviest Lift",
                         value = if (bestName != null && bestKg != null) {
-                            val wt = if (bestKg % 1.0 == 0.0) {
-                                "${bestKg.toInt()} kg"
-                            } else {
-                                "$bestKg kg"
-                            }
+                            val wt = "${weightUnit.formatValue(bestKg)} ${weightUnit.suffix}"
                             "$bestName • $wt"
                         } else {
                             "Log weights to unlock"

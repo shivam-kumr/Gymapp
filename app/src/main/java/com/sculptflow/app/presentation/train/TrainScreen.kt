@@ -517,6 +517,15 @@ fun TrainScreen(
                                 }
 
                                 val subtitle = when {
+                                    state.selectedDayType == WorkoutDayType.STRETCH -> {
+                                        val remaining = (state.mandatoryStretches.size - state.completedStretchCount)
+                                            .coerceAtLeast(0)
+                                        when {
+                                            remaining == 0 -> "All stretches done for today!"
+                                            remaining == 1 -> "1 stretch left"
+                                            else -> "$remaining stretches left"
+                                        }
+                                    }
                                     state.selectedDayType == WorkoutDayType.REST_CARDIO ->
                                         "Tap any cardio item to set your timer & duration."
                                     state.mustExercisesRemaining > 0 ->

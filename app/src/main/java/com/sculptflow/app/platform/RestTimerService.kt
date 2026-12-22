@@ -163,6 +163,7 @@ class RestTimerService : Service() {
                 .setColor(ACCENT_COLOR)
                 .setContentTitle(content.title)
                 .setContentText(content.text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(content.text))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
