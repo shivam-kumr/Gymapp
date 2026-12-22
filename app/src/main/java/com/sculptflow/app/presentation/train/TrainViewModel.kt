@@ -1,5 +1,9 @@
 package com.sculptflow.app.presentation.train
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import com.sculptflow.domain.usecase.SetTargetPlanner
+import com.sculptflow.domain.usecase.LiveWorkoutPlanner
 import com.sculptflow.domain.usecase.PersonalRecordHit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -84,7 +88,9 @@ data class TrainUiState(
     /** Soft note for a likely harder day; only ever shown inside the app. */
     val cycleDayNote: CycleDayNote? = null,
     /** Set when the lock-screen notification moved on to another exercise. */
-    val liveFocusRequest: LiveWorkoutCoordinator.FocusRequest? = null
+    val liveFocusRequest: LiveWorkoutCoordinator.FocusRequest? = null,
+    /** False only for the first moments after a cold start, before the day's log has been read. */
+    val isLoaded: Boolean = false
 ) {
     val activeUnifiedTab: UnifiedSplitTab
         get() = selectedDayType.toUnifiedTab()
@@ -100,12 +106,20 @@ data class TrainUiState(
             if (selectedDayType == WorkoutDayType.STRETCH) {
                 ex.id in completedStretchIds
             } else {
-                logEntriesByExerciseId[ex.id]?.isCompleted == true
+                logEntriesByExerciseId[ex.id]?.isFullyLogged == true
             }
         }
 
+    /** At least one set (or exercise) is logged, even if no exercise is finished yet. */
+    val hasLoggedWork: Boolean
+        get() = completedExerciseCount > 0 || exercises.any { logEntriesByExerciseId[it.id]?.isCompleted == true }
+
     val mustExercisesRemaining: Int
-        get() = exercises.count { it.isMustPerform && logEntriesByExerciseId[it.id]?.isCompleted != true }
+        get() = exercises.count { it.isMustPerform && logEntriesByExerciseId[it.id]?.isFullyLogged != true }
+
+    /** Rough minutes for what is still open today. */
+    val estimatedMinutesLeft: Int
+        get() = LiveWorkoutPlanner.estimatedMinutesLeft(exercises, logEntriesByExerciseId, defaultRestSeconds)
 
     val completedStretchCount: Int
         get() = mandatoryStretches.count { it.id in completedStretchIds }
@@ -166,7 +180,12 @@ sealed interface TrainEvent {
 }
 
 sealed interface TrainEffect {
-    data class ShowMessage(val message: String, val undoExercise: Exercise? = null) : TrainEffect
+    data class ShowMessage(
+        val message: String,
+        val undoExercise: Exercise? = null,
+        /** The sets as they were before, so Undo gives back exactly what was ticked. */
+        val undoSets: List<WorkoutSetEntry> = emptyList()
+    ) : TrainEffect
     data class OpenScratchCard(val perk: BoyfriendPerk) : TrainEffect
     data class PersonalRecord(val hit: PersonalRecordHit) : TrainEffect
 }
@@ -466,7 +485,8 @@ class TrainViewModel(
             activeRecap = activeRecap,
             cycleFlexEnabled = quad.cycle.flexEnabled,
             cycleDayNote = quad.cycle.todayNote?.takeIf { selection.dateIso == LocalDate.now().toString() },
-            liveFocusRequest = quad.focusRequest
+            liveFocusRequest = quad.focusRequest,
+            isLoaded = true
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -508,20 +528,29 @@ class TrainViewModel(
                     }
                     return
                 }
-                val wasDone = current.logEntriesByExerciseId[event.exercise.id]?.isCompleted == true
+                val entry = current.logEntriesByExerciseId[event.exercise.id]
+                val wasDone = entry?.isFullyLogged == true
+                val setsBefore = entry?.setsDetail.orEmpty()
                 viewModelScope.launch {
-                    container.setDayTypeForDate(dateIso, current.selectedDayType)
-                    container.toggleExerciseCompletion(dateIso, event.exercise)
-                    if (!wasDone) {
-                        if (current.autoStartRestTimer && event.exercise.muscleGroup != MuscleGroup.CARDIO) {
-                            val nextName = findNextExerciseName(current, event.exercise.id)
-                            val seconds = event.exercise.defaultRestSeconds.takeIf { it > 0 }
-                                ?: current.defaultRestSeconds
-                            container.restTimerController.start(seconds, "Rest Timer", nextName)
+                    logUnderDay(dateIso, current.selectedDayType) {
+                        if (setsBefore.isEmpty()) {
+                            container.toggleExerciseCompletion(dateIso, event.exercise)
+                        } else {
+                            // Sets were logged one by one: finish the open ones, keep what is there.
+                            val hint = current.previousHintsByGroup[event.exercise.prGroupId]
+                            val target = SetTargetPlanner.baseTarget(
+                                hint?.weightKg, hint?.repsLabel, event.exercise.defaultReps
+                            )
+                            container.updateExerciseSets(
+                                dateIso = dateIso,
+                                exercise = event.exercise,
+                                sets = LiveWorkoutPlanner.toggleAllSets(setsBefore, target)
+                            )
                         }
-                        val justFinishedWorkout = current.exercises.count { ex ->
-                            ex.id == event.exercise.id || current.logEntriesByExerciseId[ex.id]?.isCompleted == true
-                        } == current.exercises.size && current.exercises.isNotEmpty()
+                    }
+                    if (!wasDone) {
+                        val justFinishedWorkout = finishesWorkout(current, event.exercise.id)
+                        startAutoRest(current, event.exercise, emptyList(), justFinishedWorkout)
                         val unlocked = container.syncBoyfriendPerks()
                         SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
                         if (justFinishedWorkout) {
@@ -531,7 +560,8 @@ class TrainViewModel(
                             _effects.emit(
                                 TrainEffect.ShowMessage(
                                     message = "Logged ${event.exercise.name}",
-                                    undoExercise = event.exercise
+                                    undoExercise = event.exercise,
+                                    undoSets = setsBefore
                                 )
                             )
                         }
@@ -546,25 +576,19 @@ class TrainViewModel(
                 val dateIso = selectedDateFlow.value
                 val current = uiState.value
                 viewModelScope.launch {
-                    container.setDayTypeForDate(dateIso, current.selectedDayType)
-                    container.updateExerciseMetrics(
-                        dateIso = dateIso,
-                        exercise = event.exercise,
-                        weightKg = event.weightKg,
-                        completedSets = event.sets,
-                        completedReps = event.reps,
-                        notes = event.notes
-                    )
-                    activeGuideFlow.value = null
-                    if (current.autoStartRestTimer && event.exercise.muscleGroup != MuscleGroup.CARDIO) {
-                        val nextName = findNextExerciseName(current, event.exercise.id)
-                        val seconds = event.exercise.defaultRestSeconds.takeIf { it > 0 }
-                            ?: current.defaultRestSeconds
-                        container.restTimerController.start(seconds, "Rest Timer", nextName)
+                    logUnderDay(dateIso, current.selectedDayType) {
+                        container.updateExerciseMetrics(
+                            dateIso = dateIso,
+                            exercise = event.exercise,
+                            weightKg = event.weightKg,
+                            completedSets = event.sets,
+                            completedReps = event.reps,
+                            notes = event.notes
+                        )
                     }
-                    val justFinishedWorkout = current.exercises.count { ex ->
-                        ex.id == event.exercise.id || current.logEntriesByExerciseId[ex.id]?.isCompleted == true
-                    } == current.exercises.size && current.exercises.isNotEmpty()
+                    activeGuideFlow.value = null
+                    val justFinishedWorkout = finishesWorkout(current, event.exercise.id)
+                    startAutoRest(current, event.exercise, emptyList(), justFinishedWorkout)
                     val unlocked = container.syncBoyfriendPerks()
                     SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
                     if (justFinishedWorkout) {
@@ -578,33 +602,29 @@ class TrainViewModel(
             is TrainEvent.SaveExerciseSets -> {
                 val dateIso = selectedDateFlow.value
                 val current = uiState.value
-                val wasDone = current.logEntriesByExerciseId[event.exercise.id]?.isCompleted == true
+                val before = current.logEntriesByExerciseId[event.exercise.id]
+                val hadWork = before?.isCompleted == true
+                val wasDone = before?.isFullyLogged == true
+                val hasWork = event.sets.any { it.isCompleted }
+                val isDone = event.sets.isNotEmpty() && event.sets.all { it.isCompleted }
                 viewModelScope.launch {
-                    container.setDayTypeForDate(dateIso, current.selectedDayType)
-                    container.updateExerciseSets(
-                        dateIso = dateIso,
-                        exercise = event.exercise,
-                        sets = event.sets
-                    )
-                    detectRecordForNewSets(dateIso, event.exercise, current, event.sets)
-                    if (event.startRestIfNewlyCompleted &&
-                        current.autoStartRestTimer &&
-                        event.exercise.muscleGroup != MuscleGroup.CARDIO
-                    ) {
-                        val nextName = findNextExerciseName(current, event.exercise.id)
-                        val seconds = event.exercise.defaultRestSeconds.takeIf { it > 0 }
-                            ?: current.defaultRestSeconds
-                        container.restTimerController.start(seconds, "Rest Timer", nextName)
+                    logUnderDay(dateIso, current.selectedDayType) {
+                        container.updateExerciseSets(
+                            dateIso = dateIso,
+                            exercise = event.exercise,
+                            sets = event.sets
+                        )
                     }
-                    val completedNow = event.sets.any { it.isCompleted }
+                    detectRecordForNewSets(dateIso, event.exercise, current, event.sets)
+                    val justFinishedWorkout = isDone && !wasDone && finishesWorkout(current, event.exercise.id)
+                    if (event.startRestIfNewlyCompleted) {
+                        startAutoRest(current, event.exercise, event.sets, justFinishedWorkout)
+                    }
                     // Typing a weight/rep value on an already-logged exercise is a plain edit:
                     // skip the perk/widget sync and never re-open the workout recap for it.
-                    if (completedNow == wasDone) return@launch
+                    if (hasWork == hadWork && isDone == wasDone) return@launch
                     val unlocked = container.syncBoyfriendPerks()
                     SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
-                    val justFinishedWorkout = completedNow && current.exercises.count { ex ->
-                        ex.id == event.exercise.id || current.logEntriesByExerciseId[ex.id]?.isCompleted == true
-                    } == current.exercises.size && current.exercises.isNotEmpty()
                     if (justFinishedWorkout) {
                         activeRecapFlow.value = buildWorkoutRecap(current, dateIso, unlocked)
                     } else {
@@ -695,6 +715,44 @@ class TrainViewModel(
         }
     }
 
+    private val logMutex = Mutex()
+
+    /**
+     * Writes a log and keeps the day's split honest. The day type is checked before the write (a new
+     * day takes the tab she is on) and after it, so the new entry counts too. See resolveDayType.
+     */
+    private suspend fun logUnderDay(dateIso: String, dayType: WorkoutDayType, write: suspend () -> Unit) {
+        // One save at a time and in order, so quick taps can never land in the wrong sequence.
+        logMutex.withLock {
+            container.setDayTypeForDate(dateIso, dayType)
+            write()
+            container.setDayTypeForDate(dateIso, dayType)
+        }
+    }
+
+    /** True when every other exercise is already finished, so finishing this one ends the workout. */
+    private fun finishesWorkout(state: TrainUiState, exerciseId: String): Boolean =
+        state.exercises.isNotEmpty() && state.exercises.all { ex ->
+            ex.id == exerciseId || state.logEntriesByExerciseId[ex.id]?.isFullyLogged == true
+        }
+
+    /** Starts the rest timer only when "Auto-Start Rest Timer" is on and there is something left to do. */
+    private fun startAutoRest(
+        state: TrainUiState,
+        exercise: Exercise,
+        setsAfter: List<WorkoutSetEntry>,
+        workoutFinished: Boolean
+    ) {
+        if (!state.autoStartRestTimer || workoutFinished || exercise.muscleGroup == MuscleGroup.CARDIO) return
+        val seconds = exercise.defaultRestSeconds.takeIf { it > 0 } ?: state.defaultRestSeconds
+        val nextUp = LiveWorkoutPlanner.nextUpLabel(
+            exerciseName = exercise.name,
+            sets = setsAfter,
+            nextExerciseName = findNextExerciseName(state, exercise.id)
+        )
+        container.restTimerController.start(seconds, "Rest", nextUp)
+    }
+
     private suspend fun buildWorkoutRecap(
         state: TrainUiState,
         dateIso: String,
@@ -711,11 +769,12 @@ class TrainViewModel(
 
         completedEntries.forEach { entry ->
             if (entry.muscleGroup != MuscleGroup.CARDIO) {
-                val sets = entry.completedSets ?: catalogMap[entry.exerciseId]?.defaultSets ?: 3
-                val reps = entry.completedReps?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() }
-                    ?: catalogMap[entry.exerciseId]?.defaultReps ?: 10
+                val catalogExercise = catalogMap[entry.exerciseId]
                 val w = entry.weightKg ?: 0.0
-                sessionVol += sets * reps * w
+                sessionVol += entry.volumeKg(
+                    defaultSets = catalogExercise?.defaultSets ?: 3,
+                    defaultReps = catalogExercise?.defaultReps ?: 10
+                )
                 val groupId = catalogMap[entry.exerciseId]?.prGroupId ?: entry.exerciseId
                 val prevWeight = state.previousHintsByGroup[groupId]?.weightKg ?: 0.0
                 if (w > 0.0 && w > prevWeight) {
@@ -730,7 +789,7 @@ class TrainViewModel(
         return WorkoutCompletionRecap(
             dateIso = dateIso,
             dayType = state.selectedDayType,
-            completedCount = state.completedExerciseCount.coerceAtLeast(completedEntries.size),
+            completedCount = state.completedExerciseCount.coerceAtLeast(completedEntries.count { it.isFullyLogged }),
             totalVolumeKg = (sessionVol * 10.0).roundToInt() / 10.0,
             newPrCount = newPrNames.size,
             newPrNames = newPrNames.distinct(),
@@ -766,7 +825,7 @@ class TrainViewModel(
         val after = if (idx >= 0) list.drop(idx + 1) else list
         return (after + list.take(idx.coerceAtLeast(0)))
             .firstOrNull { ex ->
-                ex.id != currentExerciseId && state.logEntriesByExerciseId[ex.id]?.isCompleted != true
+                ex.id != currentExerciseId && state.logEntriesByExerciseId[ex.id]?.isFullyLogged != true
             }
             ?.name
     }

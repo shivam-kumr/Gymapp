@@ -1,5 +1,9 @@
 package com.sculptflow.app.presentation.calendar
 
+import com.sculptflow.app.data.local.UserPreferences
+import com.sculptflow.app.presentation.components.prettyDateLabel
+import com.sculptflow.domain.model.CycleInsights
+import com.sculptflow.domain.model.WeightUnit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -37,8 +41,16 @@ data class CalendarUiState(
     val splitFilter: UnifiedSplitTab? = null,
     val logsByDate: Map<String, DailyWorkoutLog> = emptyMap(),
     val stats: AttendanceStats = AttendanceStats(),
-    val monthlyWrapped: MonthlyWrappedSummary? = null
+    val monthlyWrapped: MonthlyWrappedSummary? = null,
+    val weightUnit: WeightUnit = WeightUnit.KG,
+    /** Logged period starts; empty unless cycle-aware training is on. */
+    val periodStartDates: Set<String> = emptySet(),
+    val cycleEnabled: Boolean = false
 ) {
+    /** The "Cycle" legend only appears for someone who uses it. */
+    val showsCycleMarks: Boolean
+        get() = cycleEnabled || logsByDate.values.any { it.cyclePhaseTag != null }
+
     val selectedDayLog: DailyWorkoutLog?
         get() = logsByDate[selectedDateIso]
 
@@ -52,7 +64,7 @@ data class CalendarUiState(
     val thisWeekActiveCount: Int
         get() = currentWeekDates.count { date ->
             val log = logsByDate[date.toString()]
-            log?.hasWorkoutActivity == true || log?.isStreakFrozen == true
+            log?.hasWorkoutActivity == true || log?.isStreakFrozen == true || log?.isRestDay == true
         }
 
     fun matchesSplitFilter(log: DailyWorkoutLog?): Boolean {
@@ -115,7 +127,9 @@ class CalendarViewModel(
         splitFilterFlow,
         container.observeAllWorkoutLogs(),
         container.observeAttendanceStatsLive(),
-        container.observeBoyfriendPerksLive()
+        container.observeBoyfriendPerksLive(),
+        container.observeCycleInsightsLive(),
+        container.preferencesStore.state
     ) { values ->
         val month = values[0] as YearMonth
         val selectedDate = values[1] as String
@@ -126,6 +140,8 @@ class CalendarViewModel(
         val stats = values[5] as AttendanceStats
         @Suppress("UNCHECKED_CAST")
         val perks = values[6] as List<BoyfriendPerk>
+        val cycle = values[7] as CycleInsights
+        val prefs = values[8] as UserPreferences
         val wrapped = container.observeProgressAndAchievements.computeMonthlyWrapped(
             logs = logs,
             month = month,
@@ -139,7 +155,10 @@ class CalendarViewModel(
             splitFilter = splitFilter,
             logsByDate = logs.associateBy { it.dateIso },
             stats = stats,
-            monthlyWrapped = wrapped
+            monthlyWrapped = wrapped,
+            weightUnit = prefs.weightUnit,
+            periodStartDates = if (cycle.enabled) cycle.periodStarts.map { it.dateIso }.toSet() else emptySet(),
+            cycleEnabled = cycle.enabled
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -177,7 +196,7 @@ class CalendarViewModel(
                     container.setDayStatus(event.dateIso, SessionStatus.REST_DAY, "Recovery / Rest Day")
                     SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
                     showDaySheetFlow.value = false
-                    _effects.emit(CalendarEffect.ShowMessage("Marked ${event.dateIso} as Rest Day"))
+                    _effects.emit(CalendarEffect.ShowMessage("Marked ${prettyDateLabel(event.dateIso)} as Rest Day"))
                 }
             }
             is CalendarEvent.ApplyStreakFreeze -> {
@@ -191,7 +210,7 @@ class CalendarViewModel(
                                 _effects.emit(CalendarEffect.OpenScratchCard(unlocked.first()))
                             } else {
                                 _effects.emit(
-                                    CalendarEffect.ShowMessage("Streak Freeze applied for ${event.dateIso}")
+                                    CalendarEffect.ShowMessage("Streak Freeze applied for ${prettyDateLabel(event.dateIso)}")
                                 )
                             }
                         }

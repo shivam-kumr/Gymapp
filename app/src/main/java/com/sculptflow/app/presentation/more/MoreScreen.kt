@@ -1,5 +1,11 @@
 package com.sculptflow.app.presentation.more
 
+import com.sculptflow.app.designsystem.theme.readableOn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.FitnessCenter
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -33,7 +39,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
@@ -87,6 +92,7 @@ import androidx.core.content.ContextCompat
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
 import com.sculptflow.app.designsystem.components.SculptSwitch
 import com.sculptflow.app.designsystem.components.rememberBottomNavClearance
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
@@ -212,10 +218,6 @@ fun MoreScreen(
             "${ft}'${inch}\""
         }
     }
-    // Match the active weight unit so Train/Live/Progress and Settings never disagree if length
-    // was toggled independently in older prefs.
-    val isMetric = state.weightUnit == WeightUnit.KG
-
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -225,7 +227,7 @@ fun MoreScreen(
     ) {
         item(key = "more_header") {
             Text(
-                text = "Settings",
+                text = "More",
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -249,10 +251,11 @@ fun MoreScreen(
                             .border(1.dp, accent.primary.copy(alpha = 0.35f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "SP",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = accent.primary
+                        Icon(
+                            imageVector = Icons.Rounded.Person,
+                            contentDescription = null,
+                            tint = accent.text,
+                            modifier = Modifier.size(28.dp)
                         )
                     }
 
@@ -261,7 +264,7 @@ fun MoreScreen(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = "Sculpt & Peach Studio",
+                            text = "Your profile",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -287,14 +290,14 @@ fun MoreScreen(
                     ) {
                         OutlinedButton(
                             onClick = onOpenBodyCheckIn,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = SculptShapes.InnerThumbRadius,
                             border = BorderStroke(1.dp, SculptPalette.GluteRose.copy(alpha = 0.45f)),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 containerColor = SculptPalette.GluteRose.copy(alpha = 0.08f),
-                                contentColor = SculptPalette.GluteRose
+                                contentColor = SculptPalette.GluteRose.asText()
                             ),
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 8.dp)
+                            contentPadding = PaddingValues(vertical = 14.dp)
                         ) {
                             Text(
                                 text = "Body Check-In",
@@ -305,14 +308,14 @@ fun MoreScreen(
                         }
                         OutlinedButton(
                             onClick = { showProfileSheet = true },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = SculptShapes.InnerThumbRadius,
                             border = BorderStroke(1.dp, SculptPalette.PeachPrimary.copy(alpha = 0.45f)),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 containerColor = SculptPalette.PeachPrimary.copy(alpha = 0.08f),
-                                contentColor = SculptPalette.PeachPrimary
+                                contentColor = SculptPalette.PeachPrimary.asText()
                             ),
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 8.dp)
+                            contentPadding = PaddingValues(vertical = 14.dp)
                         ) {
                             Text(
                                 text = "Goals & Profile",
@@ -326,176 +329,8 @@ fun MoreScreen(
             }
         }
 
-        // GROUP 1: PREFERENCES (Clean full-width Fittr hairline rows, zero box-in-box nesting)
-        item(key = "group_appearance_workout") {
-            SettingsSectionBlock(title = "Preferences") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        SettingsIconBadge(
-                            icon = Icons.Rounded.Brightness6,
-                            color = SculptPalette.CardioPrimary
-                        )
-                        Text(
-                            text = "App Theme",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Surface(
-                        shape = SculptShapes.PillRadius,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            AppThemeMode.entries.forEach { mode ->
-                                val selected = state.themeMode == mode
-                                val pillInteraction = remember(mode) { MutableInteractionSource() }
-                                val pillBg by animateColorAsState(
-                                    targetValue = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-                                    animationSpec = SculptMotion.fastTween(reducedMotion),
-                                    label = "themePillBg"
-                                )
-                                val pillFg by animateColorAsState(
-                                    targetValue = if (selected) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    animationSpec = SculptMotion.fastTween(reducedMotion),
-                                    label = "themePillFg"
-                                )
-                                val pillBorder by animateColorAsState(
-                                    targetValue = if (selected) MaterialTheme.colorScheme.outline else Color.Transparent,
-                                    animationSpec = SculptMotion.fastTween(reducedMotion),
-                                    label = "themePillBorder"
-                                )
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .sculptPressScale(pillInteraction, 0.96f)
-                                        .height(34.dp)
-                                        .clip(SculptShapes.PillRadius)
-                                        .clickable(interactionSource = pillInteraction, indication = null) {
-                                            onEvent(MoreEvent.SetThemeMode(mode))
-                                        },
-                                    shape = SculptShapes.PillRadius,
-                                    color = pillBg,
-                                    border = BorderStroke(0.9.dp, pillBorder)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = mode.label,
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontSize = 13.sp,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = pillFg,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                SettingsRowHairline()
-
-                // Global Unit System (Fittr Unit Conversion)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SettingsIconBadge(
-                        icon = Icons.Rounded.Straighten,
-                        color = Color(0xFF10B981)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "Units",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Surface(
-                        shape = SculptShapes.PillRadius,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.clip(SculptShapes.PillRadius)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            listOf(
-                                true to "kg · cm",
-                                false to "lbs · in"
-                            ).forEach { (metricOption, label) ->
-                                val selected = isMetric == metricOption
-                                val unitInteraction = remember(metricOption) { MutableInteractionSource() }
-                                val unitBg by animateColorAsState(
-                                    targetValue = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-                                    animationSpec = SculptMotion.fastTween(reducedMotion),
-                                    label = "unitPillBg"
-                                )
-                                val unitFg by animateColorAsState(
-                                    targetValue = if (selected) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    animationSpec = SculptMotion.fastTween(reducedMotion),
-                                    label = "unitPillFg"
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .sculptPressScale(unitInteraction, 0.94f)
-                                        .clip(SculptShapes.PillRadius)
-                                        .background(unitBg)
-                                        .clickable(interactionSource = unitInteraction, indication = null) {
-                                            if (metricOption) {
-                                                onEvent(MoreEvent.SetWeightUnit(WeightUnit.KG))
-                                                onEvent(MoreEvent.SetLengthUnit(LengthUnit.CM))
-                                            } else {
-                                                onEvent(MoreEvent.SetWeightUnit(WeightUnit.LBS))
-                                                onEvent(MoreEvent.SetLengthUnit(LengthUnit.IN))
-                                            }
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                        ),
-                                        color = unitFg,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                SettingsRowHairline()
-
+        item(key = "group_workout") {
+            SettingsSectionBlock(title = "Workout") {
                 // Hevy-clean 1-line Default Rest Timer row (tappable to reveal stepper cleanly below — NEVER wraps label)
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -534,7 +369,7 @@ fun MoreScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = accent.primary,
+                                color = accent.text,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -584,7 +419,7 @@ fun MoreScreen(
                                     label = "restPresetBorder"
                                 )
                                 val presetFg by animateColorAsState(
-                                    targetValue = if (isPreset) accent.primary else MaterialTheme.colorScheme.onSurface,
+                                    targetValue = if (isPreset) accent.text else MaterialTheme.colorScheme.onSurface,
                                     animationSpec = SculptMotion.fastTween(reducedMotion),
                                     label = "restPresetFg"
                                 )
@@ -595,7 +430,7 @@ fun MoreScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .sculptPressScale(presetInteraction, 0.94f)
-                                        .height(32.dp)
+                                        .height(44.dp)
                                         .clip(SculptShapes.PillRadius)
                                         .clickable(interactionSource = presetInteraction, indication = null) {
                                             val delta = preset - state.defaultRestSeconds
@@ -634,6 +469,7 @@ fun MoreScreen(
                         color = Color(0xFF22C55E)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Auto-Start Rest Timer",
                         style = MaterialTheme.typography.titleMedium.copy(
@@ -642,9 +478,14 @@ fun MoreScreen(
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        overflow = TextOverflow.Ellipsis
                     )
+                    Text(
+                        text = "Starts resting each time you tick a set",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    }
                     Spacer(modifier = Modifier.width(12.dp))
                     SculptSwitch(
                         checked = state.autoStartRestTimer,
@@ -682,10 +523,23 @@ fun MoreScreen(
                         onCheckedChange = { onEvent(MoreEvent.SetKeepScreenAwake(it)) }
                     )
                 }
+
+                SettingsRowHairline()
+
+                SettingsRowItem(
+                    icon = Icons.Rounded.Spa,
+                    title = "Cycle-aware training",
+                    subtitle = if (state.cycle.settings.enabled) {
+                        "On · learns your own pattern, stays on this phone"
+                    } else {
+                        "Off · optional, private to this phone"
+                    },
+                    accentColor = SculptPalette.GluteRose,
+                    onClick = { showCycleSheet = true }
+                )
             }
         }
 
-        // GROUP 2: REMINDERS
         item(key = "group_reminders") {
             SettingsSectionBlock(title = "Reminders") {
                 Row(
@@ -715,7 +569,7 @@ fun MoreScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = accent.primary
+                                color = accent.text
                             )
                         }
                     }
@@ -771,7 +625,7 @@ fun MoreScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = accent.primary,
+                                color = accent.text,
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
                                 softWrap = false,
@@ -843,35 +697,8 @@ fun MoreScreen(
             }
         }
 
-        // GROUP: TRAINING (opt-in cycle-aware training)
-        item(key = "group_training") {
-            SettingsSectionBlock(title = "Training") {
-                SettingsRowItem(
-                    icon = Icons.Rounded.Spa,
-                    title = "Cycle-aware training",
-                    subtitle = if (state.cycle.settings.enabled) {
-                        "On · learns your own pattern, stays on this phone"
-                    } else {
-                        "Off · optional, private to this phone"
-                    },
-                    accentColor = SculptPalette.GluteRose,
-                    onClick = { showCycleSheet = true }
-                )
-            }
-        }
-
-        // GROUP 3: LIBRARY, BODY & BACKUP
-        item(key = "group_tools") {
-            SettingsSectionBlock(title = "Body & Library") {
-                SettingsRowItem(
-                    icon = Icons.Rounded.MonitorWeight,
-                    title = "Body Check-In",
-                    subtitle = latestWeightText?.let { "Latest $it" } ?: "Weight, height, measurements & photos",
-                    trailingBadge = latestWeightText,
-                    accentColor = accent.primary,
-                    onClick = onOpenBodyCheckIn
-                )
-                SettingsRowHairline()
+        item(key = "group_library") {
+            SettingsSectionBlock(title = "Library") {
                 SettingsRowItem(
                     icon = Icons.AutoMirrored.Rounded.MenuBook,
                     title = "Exercise Library & Form Guide",
@@ -879,7 +706,118 @@ fun MoreScreen(
                     accentColor = accent.primary,
                     onClick = onOpenFormLibrary
                 )
+            }
+        }
+
+        item(key = "group_app") {
+            SettingsSectionBlock(title = "App") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        SettingsIconBadge(
+                            icon = Icons.Rounded.Brightness6,
+                            color = SculptPalette.CardioPrimary
+                        )
+                        Text(
+                            text = "App Theme",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Surface(
+                        shape = SculptShapes.PillRadius,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            AppThemeMode.entries.forEach { mode ->
+                                val selected = state.themeMode == mode
+                                val pillInteraction = remember(mode) { MutableInteractionSource() }
+                                val pillBg by animateColorAsState(
+                                    targetValue = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                                    label = "themePillBg"
+                                )
+                                val pillFg by animateColorAsState(
+                                    targetValue = if (selected) accent.text else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                                    label = "themePillFg"
+                                )
+                                val pillBorder by animateColorAsState(
+                                    targetValue = if (selected) MaterialTheme.colorScheme.outline else Color.Transparent,
+                                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                                    label = "themePillBorder"
+                                )
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .sculptPressScale(pillInteraction, 0.96f)
+                                        .height(44.dp)
+                                        .clip(SculptShapes.PillRadius)
+                                        .clickable(interactionSource = pillInteraction, indication = null) {
+                                            onEvent(MoreEvent.SetThemeMode(mode))
+                                        },
+                                    shape = SculptShapes.PillRadius,
+                                    color = pillBg,
+                                    border = BorderStroke(0.9.dp, pillBorder)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = mode.label,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontSize = 13.sp,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = pillFg,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 SettingsRowHairline()
+
+                SettingsUnitRow(
+                    icon = Icons.Rounded.FitnessCenter,
+                    title = "Weight",
+                    options = WeightUnit.entries.map { it to it.label },
+                    selected = state.weightUnit,
+                    onSelect = { onEvent(MoreEvent.SetWeightUnit(it)) }
+                )
+
+                SettingsRowHairline()
+
+                SettingsUnitRow(
+                    icon = Icons.Rounded.Straighten,
+                    title = "Height and measurements",
+                    options = LengthUnit.entries.map { it to it.label },
+                    selected = state.lengthUnit,
+                    onSelect = { onEvent(MoreEvent.SetLengthUnit(it)) }
+                )
+            }
+        }
+
+        item(key = "group_data") {
+            SettingsSectionBlock(title = "Data and privacy") {
                 SettingsRowItem(
                     icon = Icons.Rounded.Backup,
                     title = "Export Full Backup (JSON)",
@@ -893,7 +831,9 @@ fun MoreScreen(
                         exportLauncher.launch("sculpt_peach_backup_${LocalDate.now()}.json")
                     }
                 )
+
                 SettingsRowHairline()
+
                 SettingsRowItem(
                     icon = Icons.Rounded.Restore,
                     title = "Restore from Backup",
@@ -903,7 +843,11 @@ fun MoreScreen(
                         importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                     }
                 )
-                SettingsRowHairline()
+            }
+        }
+
+        item(key = "group_about") {
+            SettingsSectionBlock(title = "About") {
                 SettingsRowItem(
                     icon = Icons.Rounded.Info,
                     title = "About Sculpt & Peach",
@@ -997,6 +941,7 @@ private fun ProfileGoalsBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         shape = SculptShapes.SheetRadius,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -1036,7 +981,7 @@ private fun ProfileGoalsBottomSheet(
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = accentColor
+                        color = accentColor.asText()
                     )
                     StepMiniPill("+") { heightCm = (heightCm + 1).coerceIn(120, 220) }
                 }
@@ -1056,7 +1001,7 @@ private fun ProfileGoalsBottomSheet(
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = accentColor
+                        color = accentColor.asText()
                     )
                     StepMiniPill("+") { age = (age + 1).coerceIn(15, 85) }
                 }
@@ -1067,12 +1012,12 @@ private fun ProfileGoalsBottomSheet(
                 BodyGoalFocus.entries.forEach { focus ->
                     val selected = focus == selectedFocus
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = SculptShapes.InnerThumbRadius,
                         color = if (selected) accentColor.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
                         border = if (selected) BorderStroke(1.dp, accentColor) else null,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(SculptShapes.InnerThumbRadius)
                             .clickable { selectedFocus = focus }
                     ) {
                         Text(
@@ -1080,7 +1025,7 @@ private fun ProfileGoalsBottomSheet(
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             ),
-                            color = if (selected) accentColor else MaterialTheme.colorScheme.onSurface,
+                            color = if (selected) accentColor.asText() else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                         )
                     }
@@ -1092,12 +1037,12 @@ private fun ProfileGoalsBottomSheet(
                 ActivityLevel.entries.forEach { level ->
                     val selected = level == selectedActivity
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = SculptShapes.InnerThumbRadius,
                         color = if (selected) accentColor.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
                         border = if (selected) BorderStroke(1.dp, accentColor) else null,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(SculptShapes.InnerThumbRadius)
                             .clickable { selectedActivity = level }
                     ) {
                         Text(
@@ -1105,7 +1050,7 @@ private fun ProfileGoalsBottomSheet(
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             ),
-                            color = if (selected) accentColor else MaterialTheme.colorScheme.onSurface,
+                            color = if (selected) accentColor.asText() else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                         )
                     }
@@ -1115,10 +1060,10 @@ private fun ProfileGoalsBottomSheet(
             Button(
                 onClick = { onSaveProfile(age, selectedActivity, selectedFocus, heightCm.toDouble()) },
                 colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                shape = RoundedCornerShape(12.dp),
+                shape = SculptShapes.InnerThumbRadius,
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
-                Text("Save Profile & Goals", fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Save Profile & Goals", fontWeight = FontWeight.Bold, color = readableOn(accentColor))
             }
         }
     }
@@ -1139,7 +1084,7 @@ private fun SettingsSectionBlock(
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(horizontal = 2.dp)
         )
-        LiquidGlassSurface(shape = RoundedCornerShape(14.dp)) {
+        LiquidGlassSurface(shape = SculptShapes.CardRadius) {
             Column(modifier = Modifier.fillMaxWidth(), content = content)
         }
     }
@@ -1152,7 +1097,7 @@ private fun SettingsIconBadge(
 ) {
     val darkTheme = LocalDarkTheme.current
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = SculptShapes.InnerThumbRadius,
         color = color.copy(alpha = if (darkTheme) 0.22f else 0.14f),
         modifier = Modifier.size(34.dp)
     ) {
@@ -1160,7 +1105,7 @@ private fun SettingsIconBadge(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = color,
+                tint = color.asText(),
                 modifier = Modifier.size(19.dp)
             )
         }
@@ -1225,7 +1170,7 @@ private fun SettingsRowItem(
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"
                 ),
-                color = badgeColor,
+                color = badgeColor.asText(),
                 maxLines = 1,
                 softWrap = false
             )
@@ -1259,7 +1204,7 @@ private fun StepMiniPill(
     Surface(
         modifier = modifier
             .sculptPressScale(interaction, 0.92f)
-            .height(32.dp)
+            .height(44.dp)
             .clip(SculptShapes.PillRadius)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         shape = SculptShapes.PillRadius,
@@ -1286,4 +1231,64 @@ private fun formatReminderTime(hour24: Int, minute: Int): String {
         else -> hour24
     }
     return "%d:%02d %s".format(h12, minute, amPm)
+}
+
+/** One unit choice as a small segmented control, so each unit always shows its real setting. */
+@Composable
+private fun <U> SettingsUnitRow(
+    icon: ImageVector,
+    title: String,
+    options: List<Pair<U, String>>,
+    selected: U,
+    onSelect: (U) -> Unit
+) {
+    val accent = LocalSplitAccent.current
+    val reducedMotion = LocalReducedMotion.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsIconBadge(icon = icon, color = Color(0xFF10B981))
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Row(
+            modifier = Modifier
+                .clip(SculptShapes.PillRadius)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(3.dp)
+                .selectableGroup()
+        ) {
+            options.forEach { (unit, label) ->
+                val isSelected = unit == selected
+                val background by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    animationSpec = SculptMotion.fastTween(reducedMotion),
+                    label = "unitPillBg"
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(SculptShapes.PillRadius)
+                        .background(background)
+                        .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(unit) }
+                        .size(width = 52.dp, height = 42.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = if (isSelected) accent.text else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
 }

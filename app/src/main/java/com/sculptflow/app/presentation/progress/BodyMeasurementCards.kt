@@ -1,5 +1,10 @@
 package com.sculptflow.app.presentation.progress
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -18,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddAPhoto
@@ -47,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.sculptflow.domain.model.BodyMetricEntry
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.domain.model.BodyMetricType
@@ -103,7 +108,7 @@ internal fun BodyMetricsOverviewGrid(
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = SculptShapes.CardRadius,
                             color = if (isSel) {
                                 accentColor.copy(alpha = if (darkTheme) 0.14f else 0.08f)
                             } else {
@@ -115,7 +120,7 @@ internal fun BodyMetricsOverviewGrid(
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(SculptShapes.CardRadius)
                                 .clickable { onSelectMetric(metric) }
                         ) {
                             Row(
@@ -146,23 +151,22 @@ internal fun BodyMetricsOverviewGrid(
                                         maxLines = 1
                                     )
                                     if (latest != null && prev != null) {
-                                        val diff = latest.second - prev.second
-                                        val diffDisp = if (metric == BodyMetricType.WEIGHT) {
-                                            weightUnit.fromKg(diff)
-                                        } else {
-                                            lengthUnit.fromCm(diff)
-                                        }
-                                        val roundedDiff = (diffDisp * 10.0).roundToInt() / 10.0
+                                        val roundedDiff = displayedDelta(
+                                            from = prev.second,
+                                            to = latest.second,
+                                            convert = { v ->
+                                                if (metric == BodyMetricType.WEIGHT) weightUnit.fromKg(v) else lengthUnit.fromCm(v)
+                                            }
+                                        )
                                         val sign = if (roundedDiff > 0) "+" else ""
                                         Text(
-                                            text = "$sign$roundedDiff $unitStr",
+                                            text = if (roundedDiff == 0.0) "No change" else "$sign$roundedDiff $unitStr",
                                             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                            color = if (roundedDiff <= 0 && metric != BodyMetricType.HIP_GLUTES) {
-                                                SculptPalette.SuccessGreen
-                                            } else if (roundedDiff >= 0 && metric == BodyMetricType.HIP_GLUTES) {
-                                                SculptPalette.SuccessGreen
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = when {
+                                                roundedDiff == 0.0 -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                (roundedDiff > 0) == (metric == BodyMetricType.HIP_GLUTES) ->
+                                                    SculptPalette.SuccessGreen.asText()
+                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
                                             },
                                             maxLines = 1
                                         )
@@ -179,6 +183,12 @@ internal fun BodyMetricsOverviewGrid(
         }
     }
 }
+
+private const val HISTORY_PREVIEW_ROWS = 15
+
+/** The change between two values as they are shown: each rounded to one decimal, then subtracted. */
+internal fun displayedDelta(from: Double, to: Double, convert: (Double) -> Double): Double =
+    ((convert(to) * 10.0).roundToInt() - (convert(from) * 10.0).roundToInt()) / 10.0
 
 @Composable
 private fun AnatomicalMetricMiniGlyph(
@@ -310,7 +320,9 @@ internal fun BodyMetricListViewCard(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
 
-                rows.take(15).forEach { (entry, valCanon, meta) ->
+                var showAll by rememberSaveable(selectedMetric) { mutableStateOf(false) }
+                val shownRows = if (showAll) rows else rows.take(HISTORY_PREVIEW_ROWS)
+                shownRows.forEach { (entry, valCanon, meta) ->
                     val (deltaCanon, _) = meta
                     Row(
                         modifier = Modifier
@@ -330,19 +342,17 @@ internal fun BodyMetricListViewCard(
                                 fontWeight = FontWeight.Bold,
                                 fontFeatureSettings = "tnum"
                             ),
-                            color = accentColor,
+                            color = accentColor.asText(),
                             textAlign = TextAlign.End,
                             modifier = Modifier.weight(1f)
                         )
                         val deltaTxt = if (deltaCanon != null) {
-                            val d = if (selectedMetric == BodyMetricType.WEIGHT) {
-                                weightUnit.fromKg(deltaCanon)
-                            } else {
-                                lengthUnit.fromCm(deltaCanon)
+                            // From the numbers on screen, so 58.4 to 58.6 always reads +0.2.
+                            val r = displayedDelta(valCanon - deltaCanon, valCanon) { v ->
+                                if (selectedMetric == BodyMetricType.WEIGHT) weightUnit.fromKg(v) else lengthUnit.fromCm(v)
                             }
-                            val r = (d * 10.0).roundToInt() / 10.0
                             val sign = if (r > 0) "+" else ""
-                            "$sign$r $unitStr"
+                            if (r == 0.0) "0 $unitStr" else "$sign$r $unitStr"
                         } else {
                             "—"
                         }
@@ -358,6 +368,18 @@ internal fun BodyMetricListViewCard(
                         thickness = 0.6.dp,
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                     )
+                }
+                if (rows.size > HISTORY_PREVIEW_ROWS) {
+                    TextButton(
+                        onClick = { showAll = !showAll },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (showAll) "Show fewer" else "Show all ${rows.size}",
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor.asText()
+                        )
+                    }
                 }
             }
         }
@@ -394,7 +416,7 @@ internal fun BodyProgressPhotosCard(
                     Icon(
                         imageVector = Icons.Rounded.AddAPhoto,
                         contentDescription = null,
-                        tint = accentColor,
+                        tint = accentColor.asText(),
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
@@ -406,7 +428,7 @@ internal fun BodyProgressPhotosCard(
                 Text(
                     text = "+ Add",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = accentColor,
+                    color = accentColor.asText(),
                     modifier = Modifier.clickable(onClick = onAddPhoto)
                 )
             }
@@ -429,7 +451,7 @@ internal fun BodyProgressPhotosCard(
                             Box(
                                 modifier = Modifier
                                     .size(width = 86.dp, height = 112.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(SculptShapes.InnerThumbRadius)
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                             ) {
                                 AsyncImage(
@@ -448,7 +470,7 @@ internal fun BodyProgressPhotosCard(
                                 Text(
                                     text = "${weightUnit.formatValue(kg)} ${weightUnit.suffix}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    color = accentColor
+                                    color = accentColor.asText()
                                 )
                             }
                         }

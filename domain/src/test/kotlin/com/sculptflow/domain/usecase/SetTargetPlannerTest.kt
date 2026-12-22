@@ -71,4 +71,23 @@ class SetTargetPlannerTest {
         assertEquals(36.0, blank.weightKg)
         assertEquals(8, blank.reps)
     }
+
+    private fun ticked(vararg weights: Double) =
+        weights.mapIndexed { i, kg -> com.sculptflow.domain.model.WorkoutSetEntry(i + 1, kg, 10, isCompleted = true) }
+
+    @Test
+    fun `open sets follow the weight used today`() {
+        val target = SetTargetPlanner.targetFor(12.0, "11", 10, flexEnabled = false, effort = null, todaySets = ticked(19.5))
+        assertEquals(19.5, target.weightKg)
+        assertEquals(11, target.reps)
+    }
+
+    @Test
+    fun `ticking an eased set does not ease the next one again`() {
+        val hard = com.sculptflow.domain.model.EffortRating.HARD
+        val first = SetTargetPlanner.targetFor(40.0, "10", 10, true, hard, ticked(40.0))
+        val second = SetTargetPlanner.targetFor(40.0, "10", 10, true, hard, ticked(40.0, first.weightKg!!))
+        assertEquals(36.0, first.weightKg)
+        assertEquals(first, second)
+    }
 }

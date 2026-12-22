@@ -196,3 +196,16 @@ object BodyMeasurementGuides {
     fun forType(type: BodyMetricType): BodyMeasurementGuideInfo =
         byType.getValue(type)
 }
+
+/** The same evaluation with every length shown in her unit; it is always calculated in cm. */
+fun BodyHealthMetricEvaluation.inUnit(unit: LengthUnit): BodyHealthMetricEvaluation {
+    if (unit == LengthUnit.CM) return this
+    val cm = valueFormatted.toDoubleOrNull()?.takeIf { unitLabel == LengthUnit.CM.suffix }
+    return copy(
+        valueFormatted = if (cm == null) valueFormatted else (if (cm >= 0) "+" else "") + unit.formatValue(cm),
+        unitLabel = if (cm == null) unitLabel else unit.suffix,
+        evaluationSummary = Regex("(\\d+(?:\\.\\d+)?) cm").replace(evaluationSummary) { match ->
+            "${unit.formatValue(match.groupValues[1].toDouble())} ${unit.suffix}"
+        }
+    )
+}

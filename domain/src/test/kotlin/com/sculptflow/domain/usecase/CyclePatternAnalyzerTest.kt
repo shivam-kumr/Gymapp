@@ -95,4 +95,57 @@ class CyclePatternAnalyzerTest {
         assertEquals(null, CyclePatternAnalyzer.estimatedStrengthKg(cardio))
         assertEquals(null, CyclePatternAnalyzer.estimatedStrengthKg(unticked))
     }
+
+    /** Same training days, but she gets 0.15 kg stronger every day. */
+    private fun growingCycles(dipOnEarlyDays: Boolean): Pair<List<PeriodStart>, List<DailyWorkoutLog>> {
+        val (starts, logs) = threeCycles(dipOnEarlyDays = false)
+        return starts to logs.map { log ->
+            val date = LocalDate.parse(log.dateIso)
+            val days = date.toEpochDay() - firstStart.toEpochDay()
+            val cycleDay = days % 28 + 1
+            val usual = 40.0 + 0.15 * days
+            session(date, if (dipOnEarlyDays && cycleDay <= 3) usual * 0.9 else usual)
+        }
+    }
+
+    @Test
+    fun `getting stronger every week is not read as a cycle pattern`() {
+        val (starts, logs) = growingCycles(dipOnEarlyDays = false)
+        val pattern = CyclePatternAnalyzer.analyze(logs, starts, firstStart.plusDays(90))
+        assertTrue(pattern.isReady)
+        assertTrue(pattern.harderBuckets.isEmpty(), pattern.headline)
+        assertTrue(pattern.headline.contains("steady"), pattern.headline)
+    }
+
+    @Test
+    fun `a real dip is still found while she gets stronger`() {
+        val (starts, logs) = growingCycles(dipOnEarlyDays = true)
+        val pattern = CyclePatternAnalyzer.analyze(logs, starts, firstStart.plusDays(90))
+        assertEquals(listOf(CycleDayBucket.DAYS_1_3), pattern.harderBuckets.toList())
+    }
+
+    @Test
+    fun `different lifts in one workout are each compared with themselves`() {
+        val (starts, logs) = threeCycles(dipOnEarlyDays = false)
+        // A light variant now and then must not make the other days look strong.
+        val mixed = logs.mapIndexed { index, log ->
+            val light = log.entries.first().copy(
+                id = "${log.dateIso}__light", exerciseId = "single_leg_thrust",
+                setsDetail = listOf(WorkoutSetEntry(1, 12.0, 10, isCompleted = true))
+            )
+            if (index % 2 == 0) log.copy(entries = log.entries + light) else log
+        }
+        val pattern = CyclePatternAnalyzer.analyze(mixed, starts, firstStart.plusDays(90))
+        assertTrue(pattern.buckets.all { (it.relativePercent ?: 0.0) == 0.0 }, pattern.buckets.toString())
+    }
+
+    @Test
+    fun `the parts of a cycle balance around her usual`() {
+        val (starts, logs) = threeCycles(dipOnEarlyDays = true)
+        val pattern = CyclePatternAnalyzer.analyze(logs, starts, firstStart.plusDays(90))
+        val scored = pattern.buckets.filter { it.relativePercent != null }
+        val weighted = scored.sumOf { it.relativePercent!! * it.sessions } / scored.sumOf { it.sessions }
+        assertEquals(0.0, weighted, 0.1)
+        assertTrue(scored.any { it.relativePercent!! < 0 } && scored.any { it.relativePercent!! > 0 })
+    }
 }

@@ -1,5 +1,6 @@
 package com.sculptflow.domain.usecase
 
+import com.sculptflow.domain.model.inUnit
 import com.sculptflow.domain.model.ActivityLevel
 import com.sculptflow.domain.model.BarbellPlateCalculator
 import com.sculptflow.domain.model.BodyGoalFocus
@@ -291,5 +292,21 @@ class BodyMetricsAndPerksUseCaseTest {
 
         assertEquals(5 to 4, LengthUnit.cmToFeetInches(163.0))
         assertEquals(162.6, LengthUnit.feetInchesToCm(5, 4))
+    }
+
+    @Test
+    fun `lengths in an evaluation follow her unit`() {
+        val spread = com.sculptflow.domain.model.BodyHealthMetricEvaluation(
+            id = "sculpt_spread", title = "Spread", valueFormatted = "+25.4", unitLabel = "cm",
+            statusLabel = "", tone = com.sculptflow.domain.model.BodyEvaluationTone.OPTIMAL,
+            evaluationSummary = "(101.6 cm vs 76.2 cm)", suggestionCopy = "",
+            minScale = 0.0, maxScale = 1.0, markerValue = 0.0, bands = emptyList()
+        )
+        val inches = spread.inUnit(com.sculptflow.domain.model.LengthUnit.IN)
+        assertEquals("+10", inches.valueFormatted)
+        assertEquals("in", inches.unitLabel)
+        assertEquals("(40 in vs 30 in)", inches.evaluationSummary)
+        assertEquals("0.70", spread.copy(valueFormatted = "0.70", unitLabel = "ratio")
+            .inUnit(com.sculptflow.domain.model.LengthUnit.IN).valueFormatted)
     }
 }

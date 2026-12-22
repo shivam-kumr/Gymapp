@@ -1,5 +1,8 @@
 package com.sculptflow.app.presentation.library
 
+import androidx.compose.foundation.layout.statusBarsPadding
+import com.sculptflow.app.presentation.components.prettyDateLabel
+import com.sculptflow.domain.model.compactReps
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -30,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -65,6 +67,7 @@ import com.sculptflow.app.designsystem.components.MethodologyBadge
 import com.sculptflow.app.designsystem.components.MuscleFilterPill
 import com.sculptflow.app.designsystem.components.MustPerformBadge
 import com.sculptflow.app.designsystem.components.rememberBottomNavClearance
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
@@ -124,7 +127,7 @@ fun LibraryScreen(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (state.targetRoutineDay != null) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (state.targetRoutineDay != null) accent.text else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -168,7 +171,7 @@ fun LibraryScreen(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = SculptShapes.CardRadius,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
@@ -189,7 +192,7 @@ fun LibraryScreen(
                     Icon(
                         imageVector = Icons.Rounded.EmojiEvents,
                         contentDescription = null,
-                        tint = SculptPalette.CardioPrimary,
+                        tint = SculptPalette.CardioPrimary.asText(),
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
@@ -225,10 +228,10 @@ fun LibraryScreen(
                                 Text(
                                     text = weightLabel,
                                     style = MaterialTheme.typography.headlineMedium,
-                                    color = accent.primary
+                                    color = accent.text
                                 )
                                 Text(
-                                    text = "${pb.repsLabel} · ${pb.dateIso}",
+                                    text = "${compactReps(pb.repsLabel)} reps · ${prettyDateLabel(pb.dateIso)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -386,7 +389,7 @@ fun LibraryScreen(
                                     Icon(
                                         imageVector = if (added) Icons.Rounded.Check else Icons.Rounded.Add,
                                         contentDescription = if (added) "Added to routine" else "Add to routine",
-                                        tint = if (added) Color.White else accent.primary,
+                                        tint = if (added) accent.onPrimary else accent.text,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -456,6 +459,7 @@ fun LibraryScreen(
         ExerciseGuideSheet(
             exercise = guideExercise,
             existingLog = null,
+            weightUnit = weightUnit,
             onDismiss = { onEvent(LibraryEvent.CloseGuide) },
             onStartTimer = { _, _ -> onEvent(LibraryEvent.CloseGuide) },
             onSaveMetrics = { _, _, _, _ -> onEvent(LibraryEvent.CloseGuide) },
@@ -508,6 +512,7 @@ private fun SelectTargetRoutineSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         shape = SculptShapes.SheetRadius,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -527,7 +532,7 @@ private fun SelectTargetRoutineSheet(
             Text(
                 text = exercise.name,
                 style = MaterialTheme.typography.bodyMedium,
-                color = accent.primary
+                color = accent.text
             )
             val reducedMotion = LocalReducedMotion.current
             routines.forEach { day ->
@@ -547,11 +552,11 @@ private fun SelectTargetRoutineSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .sculptPressScale(interaction, 0.97f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(SculptShapes.InnerThumbRadius)
                         .clickable(interactionSource = interaction, indication = null) {
                             onSelectDay(day)
                         },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = SculptShapes.InnerThumbRadius,
                     color = rowBg,
                     border = BorderStroke(1.dp, rowBorder)
                 ) {
@@ -575,7 +580,7 @@ private fun SelectTargetRoutineSheet(
                             Icon(
                                 imageVector = if (added) Icons.Rounded.Check else Icons.Rounded.Add,
                                 contentDescription = null,
-                                tint = if (added) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (added) accent.text else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.Check
@@ -38,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.domain.model.BodyMetricEntry
 import com.sculptflow.domain.model.BodyMetricType
@@ -89,7 +89,7 @@ internal fun LazyListScope.bodyCheckInSavePanelItem(
 
                     if (activeTypes.isEmpty()) {
                         Text(
-                            text = "Select a metric above to log",
+                            text = "Nothing to save yet. Set a value above.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -148,7 +148,7 @@ internal fun LazyListScope.bodyCheckInSavePanelItem(
                             Box(
                                 modifier = Modifier
                                     .size(64.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(SculptShapes.InnerThumbRadius)
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                             ) {
                                 AsyncImage(
@@ -171,7 +171,7 @@ internal fun LazyListScope.bodyCheckInSavePanelItem(
                                     Text(
                                         text = "Replace",
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = accent.primary,
+                                        color = accent.text,
                                         modifier = Modifier.clickable {
                                             onPickPhoto()
                                         }
@@ -190,12 +190,12 @@ internal fun LazyListScope.bodyCheckInSavePanelItem(
                             }
                         } else {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = SculptShapes.InnerThumbRadius,
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(SculptShapes.InnerThumbRadius)
                                     .clickable {
                                         onPickPhoto()
                                     }
@@ -208,7 +208,7 @@ internal fun LazyListScope.bodyCheckInSavePanelItem(
                                     Icon(
                                         imageVector = Icons.Rounded.AddAPhoto,
                                         contentDescription = "Add progress photo",
-                                        tint = accent.primary,
+                                        tint = accent.text,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
@@ -332,7 +332,7 @@ private fun CheckInHistoryEntryCard(
                     Text(
                         text = niceDate,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = if (isCurrentlyEditing) accentColor else MaterialTheme.colorScheme.onSurface
+                        color = if (isCurrentlyEditing) accentColor.asText() else MaterialTheme.colorScheme.onSurface
                     )
                     if (entry.notes.isNotBlank()) {
                         Text(
@@ -352,7 +352,7 @@ private fun CheckInHistoryEntryCard(
                         Icon(
                             imageVector = Icons.Rounded.Edit,
                             contentDescription = "Edit check-in",
-                            tint = accentColor,
+                            tint = accentColor.asText(),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -376,7 +376,7 @@ private fun CheckInHistoryEntryCard(
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(SculptShapes.InnerThumbRadius)
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             AsyncImage(
@@ -400,7 +400,7 @@ private fun CheckInHistoryEntryCard(
                                 "${lengthUnit.formatValue(v)} ${lengthUnit.suffix}"
                             }
                             Surface(
-                                shape = SculptShapes.BadgeRadius,
+                                shape = SculptShapes.PillRadius,
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
                             ) {
                                 Text(

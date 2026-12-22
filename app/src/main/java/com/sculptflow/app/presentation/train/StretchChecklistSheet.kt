@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.train
 
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,6 +74,7 @@ fun StretchChecklistSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         shape = SculptShapes.SheetRadius,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -131,7 +133,7 @@ fun StretchChecklistSheet(
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                     ),
-                                    color = if (selected) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (selected) accent.text else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -192,7 +194,7 @@ fun StretchChecklistSheet(
                                 Text(
                                     text = stretch.muscleGroup.label,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = accent.primary
+                                    color = accent.text
                                 )
                                 Text(
                                     text = stretch.name,
@@ -221,7 +223,7 @@ fun StretchChecklistSheet(
                                         Icon(
                                             imageVector = Icons.Rounded.Timer,
                                             contentDescription = "Start stretch hold",
-                                            tint = accent.primary,
+                                            tint = accent.text,
                                             modifier = Modifier.size(13.dp)
                                         )
                                         Text(
@@ -243,7 +245,7 @@ fun StretchChecklistSheet(
                                 Icon(
                                     imageVector = if (done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                                     contentDescription = if (done) "Completed" else "Mark stretch done",
-                                    tint = if (done) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (done) accent.text else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(26.dp)
                                 )
                             }

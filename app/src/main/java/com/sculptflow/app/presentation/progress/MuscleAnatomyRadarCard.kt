@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.app.presentation.components.formatVolume
+import com.sculptflow.app.designsystem.theme.readableOn
 import com.sculptflow.app.designsystem.components.MuscleAnatomyMap
 import com.sculptflow.app.designsystem.components.AnatomyArt
 import androidx.compose.ui.graphics.Brush
@@ -29,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.domain.model.MuscleBalanceAxis
@@ -100,14 +102,9 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "This Week",
+                        text = "Last 7 days",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Last 7 days",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -124,8 +121,8 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                             else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (darkTheme) 0.55f else 0.72f)
                         }
                         val numColor = when {
-                            day.hasWorkout -> Color.White
-                            day.isRestDay -> Color(0xFF818CF8)
+                            day.hasWorkout -> readableOn(accentColor)
+                            day.isRestDay -> Color(0xFF818CF8).asText()
                             else -> MaterialTheme.colorScheme.onSurface
                         }
                         Column(
@@ -138,19 +135,19 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Medium
                                 ),
-                                color = if (day.isToday) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (day.isToday) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(SculptShapes.InnerThumbRadius)
                                     .background(boxBg)
                                     .then(
                                         if (day.isToday && !day.hasWorkout) {
                                             Modifier.border(
                                                 1.3.dp,
                                                 accentColor,
-                                                RoundedCornerShape(10.dp)
+                                                SculptShapes.InnerThumbRadius
                                             )
                                         } else {
                                             Modifier
@@ -186,14 +183,9 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                         value = summary.weekWorkoutsCount.toString(),
                         modifier = Modifier.weight(1f)
                     )
-                    val convertedWeekVol = weightUnit.fromKg(summary.weekVolumeKg)
                     WeeklySummaryStatCell(
                         label = "Volume",
-                        value = if (convertedWeekVol >= 1000.0) {
-                            "%.1fk ${weightUnit.suffix}".format(convertedWeekVol / 1000.0)
-                        } else {
-                            "${convertedWeekVol.roundToInt()} ${weightUnit.suffix}"
-                        },
+                        value = formatVolume(summary.weekVolumeKg, weightUnit),
                         modifier = Modifier.weight(1f)
                     )
                     WeeklySummaryStatCell(
@@ -220,7 +212,7 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Muscles this week",
+                            text = "Muscles, last 7 days",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -522,7 +514,7 @@ private fun MuscleWeekDetail(
     accentColor: Color
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = SculptShapes.CardRadius,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -540,7 +532,7 @@ private fun MuscleWeekDetail(
                 Text(
                     text = if (sets == 1) "1 set" else "$sets sets",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = if (sets > 0) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (sets > 0) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Text(

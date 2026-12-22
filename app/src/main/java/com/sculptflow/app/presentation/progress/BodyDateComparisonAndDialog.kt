@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.app.presentation.components.PastDatePickerDialog
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -36,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
+import com.sculptflow.app.designsystem.theme.readableOn
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.domain.model.BodyDateComparison
@@ -86,6 +89,7 @@ internal fun BodyDateComparisonCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            var pickingSide by remember { mutableStateOf<CompareSide?>(null) }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -93,7 +97,7 @@ internal fun BodyDateComparisonCard(
                 Icon(
                     imageVector = Icons.Rounded.SwapHoriz,
                     contentDescription = null,
-                    tint = accentColor,
+                    tint = accentColor.asText(),
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
@@ -122,6 +126,7 @@ internal fun BodyDateComparisonCard(
                             onChangeDates(availableDates[baseIndex + 1], availableDates[targetIndex])
                         }
                     },
+                    onPickDate = { pickingSide = CompareSide.FROM },
                     modifier = Modifier.weight(1f)
                 )
                 DateCycleStepperChip(
@@ -139,7 +144,26 @@ internal fun BodyDateComparisonCard(
                             onChangeDates(availableDates[baseIndex], availableDates[targetIndex + 1])
                         }
                     },
+                    onPickDate = { pickingSide = CompareSide.TO },
                     modifier = Modifier.weight(1f)
+                )
+            }
+
+            pickingSide?.let { side ->
+                val current = if (side == CompareSide.FROM) availableDates[baseIndex] else availableDates[targetIndex]
+                PastDatePickerDialog(
+                    initialDate = LocalDate.parse(current),
+                    onDismiss = { pickingSide = null },
+                    onPick = { date ->
+                        pickingSide = null
+                        if (side == CompareSide.FROM) {
+                            onChangeDates(date.toString(), availableDates[targetIndex])
+                        } else {
+                            onChangeDates(availableDates[baseIndex], date.toString())
+                        }
+                    },
+                    // Only days with a check-in can be compared.
+                    isSelectable = { it.toString() in availableDates }
                 )
             }
 
@@ -152,6 +176,9 @@ internal fun BodyDateComparisonCard(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     row.label.contains("Glute", ignoreCase = true) && deltaVal > 0 ->
                         SculptPalette.SuccessGreen
+                    // A bigger arm, thigh or neck is neither good nor bad on its own.
+                    listOf("Thigh", "Arm", "Neck").any { row.label.contains(it, ignoreCase = true) } ->
+                        MaterialTheme.colorScheme.onSurface
                     !row.label.contains("Glute", ignoreCase = true) && deltaVal < 0 ->
                         SculptPalette.SuccessGreen
                     else -> accentColor
@@ -168,7 +195,7 @@ internal fun BodyDateComparisonCard(
                         maxLines = 2
                     )
                     Text(
-                        text = "${formatValue(row.fromValue, row.isWeight)} -> ${formatValue(row.toValue, row.isWeight)}",
+                        text = "${formatValue(row.fromValue, row.isWeight)} → ${formatValue(row.toValue, row.isWeight)}",
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1.4f),
@@ -180,7 +207,7 @@ internal fun BodyDateComparisonCard(
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = deltaColor,
+                        color = deltaColor.asText(),
                         textAlign = TextAlign.End,
                         modifier = Modifier.weight(0.75f),
                         maxLines = 1,
@@ -192,6 +219,8 @@ internal fun BodyDateComparisonCard(
     }
 }
 
+private enum class CompareSide { FROM, TO }
+
 @Composable
 private fun DateCycleStepperChip(
     label: String,
@@ -200,11 +229,12 @@ private fun DateCycleStepperChip(
     canNext: Boolean,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    onPickDate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = SculptShapes.InnerThumbRadius,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
     ) {
         Row(
@@ -214,14 +244,20 @@ private fun DateCycleStepperChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            IconButton(onClick = onPrev, enabled = canPrev, modifier = Modifier.size(28.dp)) {
+            IconButton(onClick = onPrev, enabled = canPrev, modifier = Modifier.size(width = 34.dp, height = 48.dp)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                     contentDescription = "Earlier $label date",
                     modifier = Modifier.size(16.dp)
                 )
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(SculptShapes.InnerThumbRadius)
+                    .clickable(onClickLabel = "Pick $label date", onClick = onPickDate),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
@@ -238,7 +274,7 @@ private fun DateCycleStepperChip(
                     softWrap = false
                 )
             }
-            IconButton(onClick = onNext, enabled = canNext, modifier = Modifier.size(28.dp)) {
+            IconButton(onClick = onNext, enabled = canNext, modifier = Modifier.size(width = 34.dp, height = 48.dp)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = "Later $label date",
@@ -262,13 +298,31 @@ internal fun CustomDateRangeDialog(
     var endDate by remember { mutableStateOf(initialEnd.coerceAtMost(today)) }
     val fmt = remember { DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()) }
 
+    var picking by remember { mutableStateOf<CompareSide?>(null) }
+    picking?.let { side ->
+        PastDatePickerDialog(
+            initialDate = if (side == CompareSide.FROM) startDate else endDate,
+            onDismiss = { picking = null },
+            onPick = { date ->
+                picking = null
+                if (side == CompareSide.FROM) {
+                    startDate = date
+                    if (endDate.isBefore(date)) endDate = date
+                } else {
+                    endDate = date
+                    if (startDate.isAfter(date)) startDate = date
+                }
+            }
+        )
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Custom Date Range", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Adjust start and end dates for your progress chart:",
+                    text = "Tap a date to pick it, or use the arrows to move a week.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -293,8 +347,8 @@ internal fun CustomDateRangeDialog(
                             Text(
                                 text = lbl,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = accentColor,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                color = accentColor.asText(),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                             )
                         }
                     }
@@ -305,6 +359,7 @@ internal fun CustomDateRangeDialog(
                     date = startDate,
                     fmt = fmt,
                     canStepForward = startDate.isBefore(endDate),
+                    onPick = { picking = CompareSide.FROM },
                     onMinus = { startDate = startDate.minusDays(7) },
                     onPlus = { startDate = startDate.plusDays(7).coerceAtMost(endDate) }
                 )
@@ -313,6 +368,7 @@ internal fun CustomDateRangeDialog(
                     date = endDate,
                     fmt = fmt,
                     canStepForward = endDate.isBefore(today),
+                    onPick = { picking = CompareSide.TO },
                     onMinus = {
                         val candidate = endDate.minusDays(7)
                         endDate = if (candidate.isBefore(startDate)) startDate else candidate
@@ -327,7 +383,7 @@ internal fun CustomDateRangeDialog(
         confirmButton = {
             Button(
                 onClick = { onApply(startDate, endDate) },
-                colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White)
+                colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = readableOn(accentColor))
             ) {
                 Text("Apply Range")
             }
@@ -341,6 +397,7 @@ private fun DateAdjustRow(
     date: LocalDate,
     fmt: DateTimeFormatter,
     canStepForward: Boolean,
+    onPick: () -> Unit,
     onMinus: () -> Unit,
     onPlus: () -> Unit
 ) {
@@ -355,15 +412,22 @@ private fun DateAdjustRow(
             color = MaterialTheme.colorScheme.onSurface
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onMinus, modifier = Modifier.size(32.dp)) {
+            IconButton(onClick = onMinus) {
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Back 7 days")
             }
             Text(
                 text = date.format(fmt),
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFeatureSettings = "tnum",
+                    textDecoration = TextDecoration.Underline
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .clip(SculptShapes.InnerThumbRadius)
+                    .clickable(onClickLabel = "Pick $label date", onClick = onPick)
+                    .padding(vertical = 14.dp)
             )
-            IconButton(onClick = onPlus, enabled = canStepForward, modifier = Modifier.size(32.dp)) {
+            IconButton(onClick = onPlus, enabled = canStepForward) {
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Forward 7 days")
             }
         }

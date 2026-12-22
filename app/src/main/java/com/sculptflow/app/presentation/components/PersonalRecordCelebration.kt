@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sculptflow.app.designsystem.components.CelebrationBurst
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.SculptHaptics
 import com.sculptflow.app.designsystem.theme.SculptPalette
@@ -135,7 +136,7 @@ fun PersonalRecordCelebration(
                         Text(
                             text = "New personal record",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = SculptPalette.CardioPrimary
+                            color = SculptPalette.CardioPrimary.asText()
                         )
                         Text(
                             text = record.exerciseName,

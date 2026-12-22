@@ -1,5 +1,6 @@
 package com.sculptflow.app
 
+import com.sculptflow.app.data.local.DayLabelRepositoryTest
 import com.sculptflow.app.data.local.RoomMigration5To6Test
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -10,7 +11,8 @@ class AppStartupAndMigrationBridgeTest {
     fun runRobolectricStartupAndMigrationSuite() {
         val result = JUnitCore.runClasses(
             AppStartupAndMigrationTest::class.java,
-            RoomMigration5To6Test::class.java
+            RoomMigration5To6Test::class.java,
+            DayLabelRepositoryTest::class.java
         )
         val details = buildString {
             appendLine("Run count: ${result.runCount}, Failures: ${result.failureCount}")
@@ -19,6 +21,6 @@ class AppStartupAndMigrationBridgeTest {
                 appendLine(failure.trace)
             }
         }
-        assertTrue(result.wasSuccessful() && result.runCount >= 4, details)
+        assertTrue(result.wasSuccessful() && result.runCount >= 6, details)
     }
 }

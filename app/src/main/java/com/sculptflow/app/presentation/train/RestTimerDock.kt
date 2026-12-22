@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.app.designsystem.theme.asTextOn
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -41,7 +43,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AcUnit
@@ -126,7 +127,7 @@ fun RestTimerDock(
     val isUrgent = remainingSec in 1..5
     val timerBg = if (darkTheme) Color(0xFF231E24) else Color(0xFF191518)
     val borderColor by animateColorAsState(
-        targetValue = if (isUrgent) Color(0xFFFBBF24) else accent.primary,
+        targetValue = if (isUrgent) Color(0xFFFBBF24) else accent.primary.asTextOn(darkTheme = true),
         animationSpec = SculptMotion.fastTween(reducedMotion),
         label = "timerBorder"
     )
@@ -139,7 +140,7 @@ fun RestTimerDock(
     )
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = SculptShapes.CardRadius,
         color = timerBg,
         border = BorderStroke(if (isUrgent) 2.dp else 1.5.dp, borderColor),
         shadowElevation = 12.dp
@@ -148,9 +149,9 @@ fun RestTimerDock(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 7.dp),
+                    .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Timer,
@@ -212,8 +213,7 @@ fun RestTimerDock(
                     onClick = { onAdjust(30) }
                 )
                 IconButton(
-                    onClick = { onStop() },
-                    modifier = Modifier.size(34.dp)
+                    onClick = { onStop() }
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
@@ -251,10 +251,11 @@ private fun RestTimerChip(
     val interaction = remember { MutableInteractionSource() }
     Surface(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .sculptPressScale(interaction, 0.92f)
-            .clip(RoundedCornerShape(999.dp))
+            .clip(SculptShapes.PillRadius)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        shape = RoundedCornerShape(999.dp),
+        shape = SculptShapes.PillRadius,
         color = Color.White.copy(alpha = 0.14f)
     ) {
         Text(

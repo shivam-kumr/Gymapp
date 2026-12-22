@@ -48,13 +48,12 @@ object CyclePatternAnalyzer {
     fun analyze(
         logs: List<DailyWorkoutLog>,
         periodStarts: List<PeriodStart>,
-        today: LocalDate,
-        groupOf: (String) -> String = { it }
+        today: LocalDate
     ): CyclePattern {
         val starts = CyclePhaseEstimator.sortedStarts(periodStarts, today)
         val completedCycles = CyclePhaseEstimator.plausibleCycleLengths(starts).size
 
-        data class DayData(val bucket: CycleDayBucket, val log: DailyWorkoutLog)
+        data class DayData(val bucket: CycleDayBucket, val epochDay: Long, val log: DailyWorkoutLog)
 
         val inCycle = logs.mapNotNull { log ->
             if (log.status != SessionStatus.WORKOUT) return@mapNotNull null
@@ -62,21 +61,23 @@ object CyclePatternAnalyzer {
             if (date.isAfter(today)) return@mapNotNull null
             val day = CyclePhaseEstimator.cycleDayOn(date, starts) ?: return@mapNotNull null
             val bucket = CycleDayBucket.of(day) ?: return@mapNotNull null
-            DayData(bucket, log)
+            DayData(bucket, date.toEpochDay(), log)
         }
 
-        // Her usual for each movement = the median of her own estimates for it.
-        val pointsByGroup = mutableMapOf<String, MutableList<Double>>()
+        // Her usual for each exercise on a given day = her own long-term trend line for it. Steady
+        // progress would otherwise make late sessions look "strong" and early ones look "weak".
+        // Variants of a movement use very different weights, so they never share a trend line.
+        val pointsByExercise = mutableMapOf<String, MutableList<Pair<Long, Double>>>()
         inCycle.forEach { data ->
             data.log.entries.forEach { entry ->
                 estimatedStrengthKg(entry)?.let { value ->
-                    pointsByGroup.getOrPut(groupOf(entry.exerciseId)) { mutableListOf() } += value
+                    pointsByExercise.getOrPut(entry.exerciseId) { mutableListOf() } += data.epochDay to value
                 }
             }
         }
-        val baselines = pointsByGroup
+        val baselines = pointsByExercise
             .filterValues { it.size >= MIN_POINTS_FOR_BASELINE }
-            .mapValues { (_, values) -> median(values) }
+            .mapValues { (_, points) -> Trend.fit(points) }
 
         class Acc {
             val sessionScores = mutableListOf<Double>()
@@ -89,7 +90,7 @@ object CyclePatternAnalyzer {
 
         inCycle.forEach { data ->
             val ratios = data.log.entries.mapNotNull { entry ->
-                val baseline = baselines[groupOf(entry.exerciseId)] ?: return@mapNotNull null
+                val baseline = baselines[entry.exerciseId]?.at(data.epochDay) ?: return@mapNotNull null
                 val value = estimatedStrengthKg(entry) ?: return@mapNotNull null
                 if (baseline <= 0.0) null else value / baseline
             }
@@ -105,13 +106,16 @@ object CyclePatternAnalyzer {
             acc.hard += ratedEntries.count { it.effort == EffortRating.HARD }
         }
 
+        // "Usual" is her average session, so the parts of the cycle always balance around zero.
+        val usualScore = accs.values.flatMap { it.sessionScores }.takeIf { it.isNotEmpty() }?.average() ?: 1.0
+
         val buckets = CycleDayBucket.entries.map { bucket ->
             val acc = accs.getValue(bucket)
             CycleBucketStat(
                 bucket = bucket,
                 sessions = acc.sessions,
                 relativePercent = acc.sessionScores.takeIf { it.isNotEmpty() }
-                    ?.let { round1((it.average() - 1.0) * 100.0) },
+                    ?.let { round1((it.average() / usualScore - 1.0) * 100.0) },
                 hardShare = if (acc.rated > 0) acc.hard.toDouble() / acc.rated else null,
                 ratedExercises = acc.rated
             )
@@ -156,6 +160,34 @@ object CyclePatternAnalyzer {
             harderBuckets = harder
         )
     }
+
+    /**
+     * A straight trend line through her sessions for one movement. The slope is the median of the
+     * slopes between all pairs of sessions (Theil-Sen), so a few hard days don't bend it.
+     */
+    private class Trend(private val slopePerDay: Double, private val intercept: Double, private val origin: Long) {
+        fun at(epochDay: Long): Double = intercept + slopePerDay * (epochDay - origin)
+
+        companion object {
+            fun fit(points: List<Pair<Long, Double>>): Trend {
+                // Recent history is plenty, and it keeps the pairwise work small.
+                val recent = points.sortedBy { it.first }.takeLast(MAX_TREND_POINTS)
+                val origin = recent.first().first
+                val slopes = ArrayList<Double>()
+                for (i in recent.indices) {
+                    for (j in i + 1 until recent.size) {
+                        val days = recent[j].first - recent[i].first
+                        if (days > 0) slopes += (recent[j].second - recent[i].second) / days
+                    }
+                }
+                val slope = if (slopes.isEmpty()) 0.0 else median(slopes)
+                val intercept = median(recent.map { (day, value) -> value - slope * (day - origin) })
+                return Trend(slope, intercept, origin)
+            }
+        }
+    }
+
+    private const val MAX_TREND_POINTS = 200
 
     private fun percentText(value: Double): String = "${abs(value).roundToInt()}%"
 

@@ -12,7 +12,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -27,9 +26,6 @@ import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.app.designsystem.theme.accentColors
 import com.sculptflow.domain.model.WorkoutDayType
-import dev.chrisbanes.haze.HazeState
-
-val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 /**
  * Animated split-aware atmospheric studio background.

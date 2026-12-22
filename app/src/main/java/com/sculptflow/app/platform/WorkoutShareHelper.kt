@@ -1,5 +1,8 @@
 package com.sculptflow.app.platform
 
+import com.sculptflow.domain.model.WeightUnit
+import com.sculptflow.app.presentation.components.prettyDateLabel
+import com.sculptflow.app.presentation.components.formatVolume
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -21,9 +24,9 @@ import kotlin.math.roundToInt
 
 object WorkoutShareHelper {
 
-    fun shareWorkoutRecap(context: Context, recap: WorkoutCompletionRecap) {
+    fun shareWorkoutRecap(context: Context, recap: WorkoutCompletionRecap, weightUnit: WeightUnit) {
         val shareIntent = runCatching {
-            val file = renderRecapPng(context, recap)
+            val file = renderRecapPng(context, recap, weightUnit)
             val uri = FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",
@@ -60,7 +63,7 @@ object WorkoutShareHelper {
         }
     }
 
-    private fun renderRecapPng(context: Context, recap: WorkoutCompletionRecap): File {
+    private fun renderRecapPng(context: Context, recap: WorkoutCompletionRecap, weightUnit: WeightUnit): File {
         val width = 1080
         val height = 1350
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -112,7 +115,7 @@ object WorkoutShareHelper {
             color = Color.parseColor("#FFB8AFB3")
             textSize = 34f
         }
-        canvas.drawText("${recap.dateIso}  •  ${recap.currentStreakDays}-Day Streak", 132f, 368f, datePaint)
+        canvas.drawText("${prettyDateLabel(recap.dateIso)}  •  ${recap.currentStreakDays}-Day Streak", 132f, 368f, datePaint)
 
         // Stat blocks
         val statValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -127,11 +130,7 @@ object WorkoutShareHelper {
         canvas.drawText("${recap.completedCount}", 132f, 520f, statValuePaint)
         canvas.drawText("EXERCISES", 132f, 562f, statLabelPaint)
 
-        val volStr = if (recap.totalVolumeKg >= 1000.0) {
-            "%.1fk kg".format(recap.totalVolumeKg / 1000.0)
-        } else {
-            "${recap.totalVolumeKg.roundToInt()} kg"
-        }
+        val volStr = formatVolume(recap.totalVolumeKg, weightUnit)
         canvas.drawText(volStr, 540f, 520f, statValuePaint)
         canvas.drawText("VOLUME MOVED", 540f, 562f, statLabelPaint)
 

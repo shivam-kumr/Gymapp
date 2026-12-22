@@ -1,5 +1,9 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.app.presentation.components.formatVolume
+import com.sculptflow.app.presentation.components.prettyDateLabel
+import com.sculptflow.domain.model.compactReps
+import com.sculptflow.app.designsystem.theme.readableOn
 import com.sculptflow.domain.model.WeightUnit
 import com.sculptflow.app.designsystem.components.SculptEmptyState
 import com.sculptflow.app.designsystem.components.TrendPoint
@@ -95,6 +99,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
 import com.sculptflow.app.designsystem.components.rememberBottomNavClearance
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
@@ -175,25 +180,25 @@ fun ProgressScreen(
                 if (state.monthlyWrapped != null) {
                     val wrappedInteraction = remember { MutableInteractionSource() }
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
+                        shape = SculptShapes.PillRadius,
                         color = accent.softContainer,
                         border = BorderStroke(1.dp, accent.primary.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .sculptPressScale(wrappedInteraction, 0.94f)
-                            .clip(RoundedCornerShape(999.dp))
+                            .clip(SculptShapes.PillRadius)
                             .clickable(interactionSource = wrappedInteraction, indication = null) {
                                 showWrappedSheet = true
                             }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AutoAwesome,
                                 contentDescription = "Month Wrapped",
-                                tint = accent.primary,
+                                tint = accent.text,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
@@ -379,7 +384,7 @@ private fun StatsTabContent(
                         verticalAlignment = Alignment.Bottom
                     ) {
                         state.summary.weeklyVolumeBars.forEachIndexed { idx, bar ->
-                            val targetFrac = (bar.volumeKg / maxVol).toFloat().coerceIn(0.06f, 1f)
+                            val targetFrac = (bar.volumeKg / maxVol).toFloat().coerceIn(0f, 1f)
                             val barProgress = remember(bar.weekLabel, bar.volumeKg) {
                                 Animatable(if (reducedMotion) 1f else 0f)
                             }
@@ -400,7 +405,14 @@ private fun StatsTabContent(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth(0.55f)
-                                        .height((74f * targetFrac * barProgress.value).coerceAtLeast(4f).dp)
+                                        // A week with nothing lifted stays empty; a light week is still visible.
+                                        .height(
+                                            if (targetFrac <= 0f) {
+                                                0.dp
+                                            } else {
+                                                (74f * targetFrac * barProgress.value).coerceAtLeast(4f).dp
+                                            }
+                                        )
                                         .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
                                         .background(accentColor)
                                 )
@@ -470,6 +482,7 @@ private fun StatsTabContent(
                                 )
                             }
                             LinearProgressIndicator(
+                                drawStopIndicator = {},
                                 progress = { frac },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -510,7 +523,7 @@ private fun StatsTabContent(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
                                 contentDescription = null,
-                                tint = accentColor,
+                                tint = accentColor.asText(),
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
@@ -519,11 +532,11 @@ private fun StatsTabContent(
                                     text = item.exerciseName,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${state.weightUnit.formatValue(item.previousWeightKg)} ${state.weightUnit.suffix} -> ${state.weightUnit.formatValue(item.latestWeightKg)} ${state.weightUnit.suffix}",
+                                    text = "${state.weightUnit.formatValue(item.previousWeightKg)} ${state.weightUnit.suffix} → ${state.weightUnit.formatValue(item.latestWeightKg)} ${state.weightUnit.suffix}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -531,13 +544,13 @@ private fun StatsTabContent(
                             Spacer(modifier = Modifier.width(12.dp))
                             val deltaSign = if (item.weightDeltaKg >= 0) "+" else ""
                             Surface(
-                                shape = SculptShapes.BadgeRadius,
+                                shape = SculptShapes.PillRadius,
                                 color = SculptPalette.SuccessGreen.copy(alpha = 0.14f)
                             ) {
                                 Text(
                                     text = "$deltaSign${formatMetricNum(state.weightUnit.fromKg(item.weightDeltaKg))} ${state.weightUnit.suffix}",
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = SculptPalette.SuccessGreen,
+                                    color = SculptPalette.SuccessGreen.asText(),
                                     maxLines = 1,
                                     softWrap = false,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
@@ -574,7 +587,7 @@ private fun StatsTabContent(
                             Icon(
                                 imageVector = Icons.Rounded.EmojiEvents,
                                 contentDescription = null,
-                                tint = accentColor,
+                                tint = accentColor.asText(),
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
@@ -583,18 +596,18 @@ private fun StatsTabContent(
                                     text = pb.exerciseName,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${pb.repsLabel}  •  ${pb.dateIso}  •  Tap for curve",
+                                    text = "${compactReps(pb.repsLabel)} reps · ${prettyDateLabel(pb.dateIso)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Surface(
-                                shape = SculptShapes.BadgeRadius,
+                                shape = SculptShapes.PillRadius,
                                 color = softAccentColor
                             ) {
                                 Text(
@@ -613,7 +626,7 @@ private fun StatsTabContent(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ShowChart,
                                 contentDescription = "View progression curve",
-                                tint = accentColor,
+                                tint = accentColor.asText(),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -767,7 +780,7 @@ private fun PerksTabContent(
                         label = "perkFilterBorder"
                     )
                     val pillFg by animateColorAsState(
-                        targetValue = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                        targetValue = if (selected) readableOn(accentColor) else MaterialTheme.colorScheme.onSurface,
                         animationSpec = SculptMotion.fastTween(reducedMotion),
                         label = "perkFilterFg"
                     )
@@ -1041,13 +1054,13 @@ private fun BoyfriendPerkCard(
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
                             contentDescription = null,
-                            tint = if (perk.isClaimed) SculptPalette.SuccessGreen else Color(0xFFF472B6),
+                            tint = if (perk.isClaimed) SculptPalette.SuccessGreen.asText() else Color(0xFFF472B6),
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
                             text = if (perk.isClaimed) "Claimed • Tap to view" else "Ready • Tap to share",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (perk.isClaimed) SculptPalette.SuccessGreen else Color(0xFFDB2777),
+                            color = if (perk.isClaimed) SculptPalette.SuccessGreen.asText() else Color(0xFFDB2777),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1061,6 +1074,7 @@ private fun BoyfriendPerkCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     LinearProgressIndicator(
+                        drawStopIndicator = {},
                         progress = { perk.progressFraction },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1118,7 +1132,7 @@ private fun ProgressStatTile(
             Text(
                 text = value,
                 style = TabularDisplayStyle.copy(fontSize = 20.sp, lineHeight = 24.sp),
-                color = accentColor,
+                color = accentColor.asText(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1176,7 +1190,7 @@ private fun AchievementRow(
                 Text(
                     text = badge.progressLabel,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = if (badge.isUnlocked) SculptPalette.SuccessGreen else accentColor,
+                    color = if (badge.isUnlocked) SculptPalette.SuccessGreen.asText() else accentColor.asText(),
                     maxLines = 1,
                     softWrap = false,
                     textAlign = TextAlign.End
@@ -1184,6 +1198,7 @@ private fun AchievementRow(
             }
 
             LinearProgressIndicator(
+                drawStopIndicator = {},
                 progress = { badge.progressFraction },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1193,14 +1208,6 @@ private fun AchievementRow(
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
         }
-    }
-}
-
-private fun formatVolume(kg: Double, unit: WeightUnit): String {
-    val value = unit.fromKg(kg)
-    return when {
-        value >= 1000.0 -> "%.1fk %s".format(java.util.Locale.US, value / 1000.0, unit.suffix)
-        else -> "${value.roundToInt()} ${unit.suffix}"
     }
 }
 
@@ -1223,6 +1230,7 @@ private fun ExerciseStrengthHistorySheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         shape = SculptShapes.SheetRadius,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -1272,7 +1280,7 @@ private fun ExerciseStrengthHistorySheet(
             ) {
                 Surface(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = SculptShapes.CardRadius,
                     color = softAccentColor
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -1284,13 +1292,13 @@ private fun ExerciseStrengthHistorySheet(
                         Text(
                             text = fmt(series.bestWeightKg),
                             style = TabularDisplayStyle.copy(fontSize = 20.sp),
-                            color = accentColor
+                            color = accentColor.asText()
                         )
                     }
                 }
                 Surface(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = SculptShapes.CardRadius,
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -1316,7 +1324,7 @@ private fun ExerciseStrengthHistorySheet(
                             value = weightUnit.fromKg(pt.estimated1RmKg),
                             secondary = weightUnit.fromKg(pt.weightKg),
                             isHighlight = pt.isPersonalRecord,
-                            detail = "${fmt(pt.weightKg)} × ${pt.repsLabel}"
+                            detail = "${fmt(pt.weightKg)} × ${compactReps(pt.repsLabel)}"
                         )
                     }
                 }
@@ -1354,7 +1362,7 @@ private fun ExerciseStrengthHistorySheet(
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        text = "${fmt(pt.weightKg)} × ${pt.repsLabel}",
+                        text = "${fmt(pt.weightKg)} × ${compactReps(pt.repsLabel)}",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1.4f)
@@ -1362,7 +1370,7 @@ private fun ExerciseStrengthHistorySheet(
                     Text(
                         text = (if (pt.isPersonalRecord) "PR · " else "") + "~${fmt(pt.estimated1RmKg)}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (pt.isPersonalRecord) SculptPalette.CardioPrimary else accentColor
+                        color = if (pt.isPersonalRecord) SculptPalette.CardioPrimary.asText() else accentColor.asText()
                     )
                 }
             }

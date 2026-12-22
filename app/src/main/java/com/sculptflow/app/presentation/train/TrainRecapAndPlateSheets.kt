@@ -1,5 +1,9 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.domain.model.WeightUnit
+import com.sculptflow.app.presentation.components.formatVolume
+import androidx.compose.foundation.layout.statusBarsPadding
+import com.sculptflow.app.presentation.components.prettyDateLabel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -25,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -73,6 +76,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sculptflow.app.designsystem.theme.readableOn
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
@@ -96,6 +101,7 @@ import kotlin.math.roundToInt
 @Composable
 fun WorkoutRecapShareSheet(
     recap: WorkoutCompletionRecap,
+    weightUnit: WeightUnit = WeightUnit.KG,
     onShare: () -> Unit = {},
     onOpenUnlockedPerk: (BoyfriendPerk) -> Unit,
     onDismiss: () -> Unit
@@ -108,6 +114,7 @@ fun WorkoutRecapShareSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         shape = SculptShapes.SheetRadius,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -136,18 +143,18 @@ fun WorkoutRecapShareSheet(
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
                             contentDescription = null,
-                            tint = SculptPalette.SuccessGreen,
+                            tint = SculptPalette.SuccessGreen.asText(),
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
                             text = "Session Complete",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = SculptPalette.SuccessGreen
+                            color = SculptPalette.SuccessGreen.asText()
                         )
                     }
                 }
                 Text(
-                    text = recap.dateIso,
+                    text = prettyDateLabel(recap.dateIso),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -171,11 +178,7 @@ fun WorkoutRecapShareSheet(
                 )
                 RecapStatCard(
                     label = "Volume",
-                    value = if (recap.totalVolumeKg >= 1000.0) {
-                        "%.1fk kg".format(recap.totalVolumeKg / 1000.0)
-                    } else {
-                        "${recap.totalVolumeKg.roundToInt()} kg"
-                    },
+                    value = formatVolume(recap.totalVolumeKg, weightUnit),
                     accentColor = accent.primary,
                     modifier = Modifier.weight(1f)
                 )
@@ -239,7 +242,7 @@ fun WorkoutRecapShareSheet(
                     Text(
                         text = "POST-WORKOUT NOTE",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = accent.primary
+                        color = accent.text
                     )
                     Text(
                         text = recap.encouragementNote,
@@ -281,7 +284,7 @@ fun WorkoutRecapShareSheet(
                     Icon(
                         imageVector = Icons.Rounded.LocalFireDepartment,
                         contentDescription = null,
-                        tint = accent.primary,
+                        tint = accent.text,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
@@ -299,7 +302,7 @@ fun WorkoutRecapShareSheet(
                 OutlinedButton(
                     onClick = {
                         onShare()
-                        WorkoutShareHelper.shareWorkoutRecap(context, recap)
+                        WorkoutShareHelper.shareWorkoutRecap(context, recap, weightUnit)
                     },
                     modifier = Modifier
                         .weight(1f)
@@ -317,7 +320,7 @@ fun WorkoutRecapShareSheet(
                     onClick = onDismiss,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accent.primary,
-                        contentColor = Color.White
+                        contentColor = accent.onPrimary
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -339,7 +342,7 @@ private fun RecapStatCard(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
+        shape = SculptShapes.CardRadius,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
@@ -351,7 +354,7 @@ private fun RecapStatCard(
             Text(
                 text = value,
                 style = TabularDisplayStyle.copy(fontSize = 20.sp, lineHeight = 24.sp),
-                color = accentColor,
+                color = accentColor.asText(),
                 maxLines = 1
             )
             Text(
@@ -385,6 +388,7 @@ fun BarbellPlateCalculatorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         shape = SculptShapes.SheetRadius,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -411,7 +415,7 @@ fun BarbellPlateCalculatorSheet(
                     Text(
                         text = "Target: ${formatCleanKg(breakdown.achievedTotalKg)} kg (${formatCleanKg(breakdown.perSideKg)} kg / side)",
                         style = MaterialTheme.typography.bodySmall,
-                        color = accent.primary
+                        color = accent.text
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -427,7 +431,7 @@ fun BarbellPlateCalculatorSheet(
                             Text(
                                 text = lbl,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (sel) Color.White else MaterialTheme.colorScheme.onSurface,
+                                color = if (sel) accent.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
@@ -437,7 +441,7 @@ fun BarbellPlateCalculatorSheet(
 
             // Graphic Barbell + Plates Canvas
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = SculptShapes.CardRadius,
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (darkTheme) 0.45f else 0.65f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
@@ -506,7 +510,7 @@ fun BarbellPlateCalculatorSheet(
                             breakdown.platesPerSide.forEach { plate ->
                                 val (pColor, _) = plateVisualStyle(plate)
                                 Surface(
-                                    shape = SculptShapes.BadgeRadius,
+                                    shape = SculptShapes.PillRadius,
                                     color = pColor.copy(alpha = 0.16f),
                                     border = BorderStroke(1.dp, pColor.copy(alpha = 0.55f))
                                 ) {
@@ -535,14 +539,14 @@ fun BarbellPlateCalculatorSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     breakdown.warmupSteps.forEach { step ->
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = SculptShapes.InnerThumbRadius,
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .let { m ->
                                     if (onApplyWarmupWeight != null) {
-                                        m.clip(RoundedCornerShape(12.dp))
+                                        m.clip(SculptShapes.InnerThumbRadius)
                                             .clickable {
                                                 onApplyWarmupWeight(step.weightKg)
                                                 onDismiss()
@@ -568,7 +572,7 @@ fun BarbellPlateCalculatorSheet(
                                         fontWeight = FontWeight.Bold,
                                         fontFeatureSettings = "tnum"
                                     ),
-                                    color = accent.primary
+                                    color = accent.text
                                 )
                             }
                         }
@@ -578,7 +582,7 @@ fun BarbellPlateCalculatorSheet(
 
             Button(
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = accent.primary, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = accent.primary, contentColor = accent.onPrimary),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
@@ -616,6 +620,7 @@ fun HydrationTrackerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         shape = SculptShapes.SheetRadius,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -643,7 +648,7 @@ fun HydrationTrackerSheet(
                         targetSafe / 1000.0
                     ),
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                    color = waterBlue
+                    color = waterBlue.asText()
                 )
             }
 
@@ -668,7 +673,7 @@ fun HydrationTrackerSheet(
                         Text(
                             text = "−",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = if (hydrationMl > 0) waterBlue else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (hydrationMl > 0) waterBlue.asText() else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -701,7 +706,7 @@ fun HydrationTrackerSheet(
                     Icon(
                         imageVector = Icons.Rounded.WaterDrop,
                         contentDescription = null,
-                        tint = if (fraction > 0.55f) Color.White else waterBlue,
+                        tint = if (fraction > 0.55f) Color.White else waterBlue.asText(),
                         modifier = Modifier.size(34.dp)
                     )
                 }
@@ -752,7 +757,7 @@ fun HydrationTrackerSheet(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onAdjustHydration(250)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = waterBlue, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = waterBlue, contentColor = readableOn(waterBlue)),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("+250 ml", maxLines = 1, softWrap = false)
@@ -762,7 +767,7 @@ fun HydrationTrackerSheet(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onAdjustHydration(500)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = waterBlue, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = waterBlue, contentColor = readableOn(waterBlue)),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("+500 ml", maxLines = 1, softWrap = false)
@@ -836,7 +841,7 @@ fun IsometricHoldStopwatchCard(
                     Text(
                         text = "HOLD STOPWATCH",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = accentColor
+                        color = accentColor.asText()
                     )
                     Text(
                         text = "${remainingSecs}s",
@@ -918,6 +923,7 @@ fun IsometricHoldStopwatchCard(
             }
 
             LinearProgressIndicator(
+                drawStopIndicator = {},
                 progress = { animFrac },
                 color = accentColor,
                 trackColor = accentColor.copy(alpha = 0.16f),

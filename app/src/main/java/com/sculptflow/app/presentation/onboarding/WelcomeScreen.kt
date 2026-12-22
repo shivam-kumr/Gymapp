@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.onboarding
 
+import com.sculptflow.app.designsystem.theme.asTextOn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Timer
@@ -159,7 +159,7 @@ fun WelcomeScreen(
                 },
                 interactionSource = ctaInteraction,
                 shape = SculptShapes.PillRadius,
-                colors = ButtonDefaults.buttonColors(containerColor = accent.primary, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = accent.primary, contentColor = accent.onPrimary),
                 contentPadding = PaddingValues(vertical = 16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -236,7 +236,7 @@ private fun SplitSwatches() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.width(240.dp)) {
         splits.forEachIndexed { index, (name, color) ->
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = SculptShapes.CardRadius,
                 color = color.copy(alpha = 0.12f),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -267,11 +267,11 @@ private fun SetRowPreview() {
         listOf(Triple("1", "40 × 10", true), Triple("2", "40 × 9", true), Triple("3", "40 × 8", false))
             .forEach { (number, value, done) ->
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = SculptShapes.CardRadius,
                     color = if (done) SculptPalette.SuccessGreen.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, SculptShapes.CardRadius)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -287,7 +287,7 @@ private fun SetRowPreview() {
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(SculptShapes.InnerThumbRadius)
                                 .background(if (done) SculptPalette.SuccessGreen else accent.softContainer),
                             contentAlignment = Alignment.Center
                         ) {
@@ -308,7 +308,7 @@ private fun SetRowPreview() {
                 .background(Color(0xFF191518))
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
-            Icon(Icons.Rounded.Timer, contentDescription = null, tint = accent.primary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Timer, contentDescription = null, tint = accent.primary.asTextOn(darkTheme = true), modifier = Modifier.size(18.dp))
             Text("01:30  ·  Rest", color = Color.White, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
         }
     }
@@ -334,7 +334,7 @@ private fun UnitPicker(selected: WeightUnit, onSelect: (WeightUnit) -> Unit) {
                 label = "welcomeUnitBg"
             )
             val fg by animateColorAsState(
-                targetValue = if (isOn) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                targetValue = if (isOn) accent.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 animationSpec = SculptMotion.fastTween(reducedMotion),
                 label = "welcomeUnitFg"
             )

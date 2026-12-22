@@ -1,5 +1,12 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.domain.model.setsRepsLabel
+import com.sculptflow.domain.model.averageReps
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -24,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -62,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sculptflow.app.designsystem.components.ExerciseAssetImage
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
@@ -98,7 +105,10 @@ fun ExerciseWorkoutCard(
     modifier: Modifier = Modifier,
     swappedFromName: String? = null
 ) {
-    val isCompleted = logEntry?.isCompleted == true
+    val isCompleted = logEntry?.isFullyLogged == true
+    val tickedSets = logEntry?.setsDetail.orEmpty().count { it.isCompleted }
+    val plannedSetCount = logEntry?.setsDetail.orEmpty().size
+    val isPartial = !isCompleted && tickedSets > 0
     val accent = LocalSplitAccent.current
     val darkTheme = LocalDarkTheme.current
     val reducedMotion = LocalReducedMotion.current
@@ -148,7 +158,7 @@ fun ExerciseWorkoutCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = SculptShapes.CardRadius,
         color = cardBg,
         border = BorderStroke(0.9.dp, borderColor),
         shadowElevation = 0.dp
@@ -160,16 +170,20 @@ fun ExerciseWorkoutCard(
                     .sculptPressScale(cardInteraction, SculptMotion.CARD_PRESS_SCALE)
                     .clickable(interactionSource = cardInteraction, indication = null) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onOpenGuide()
+                        // The card is for logging, so it opens the sets. The photo opens the guide.
+                        if (isResistance) onToggleExpand() else onOpenGuide()
                     }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ExerciseAssetImage(
                     assetFolder = exercise.assetFolder,
                     frameIndex = 0,
-                    contentDescription = exercise.name,
-                    modifier = Modifier.size(54.dp),
+                    contentDescription = "Form guide for ${exercise.name}",
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(SculptShapes.InnerThumbRadius)
+                        .clickable(onClick = onOpenGuide),
                     cornerRadius = 12.dp,
                     thumbnailUrl = exercise.thumbnailUrl
                 )
@@ -197,7 +211,7 @@ fun ExerciseWorkoutCard(
                         if (exercise.isCatalogExtra) add(exercise.categoryLabel ?: exercise.muscleGroup.label)
                         add(exercise.methodology.shortTag)
                         add(exercise.setsAndReps)
-                    }.joinToString(" · ")
+                    }.joinToString(" · ") { it.replace(" × ", "\u00A0×\u00A0").replace(" reps", "\u00A0reps") }
 
                     Text(
                         text = metaParts,
@@ -209,30 +223,33 @@ fun ExerciseWorkoutCard(
                         maxLines = 2
                     )
 
-                    val loggedSummary = buildString {
-                        logEntry?.weightKg?.takeIf { it > 0.0 }?.let { kg ->
-                            append("${weightUnit.formatValue(kg)} ${weightUnit.suffix}")
+                    val loggedSummary = listOfNotNull(
+                        if (isPartial) "$tickedSets of $plannedSetCount sets" else null,
+                        logEntry?.weightKg?.takeIf { it > 0.0 && logEntry.isCompleted }
+                            ?.let { "${weightUnit.formatValue(it)} ${weightUnit.suffix}" },
+                        logEntry?.completedReps?.takeIf { it.isNotBlank() && logEntry.isCompleted }?.let { reps ->
+                            when {
+                                !isResistance -> reps
+                                // "3 of 4 sets · 16 kg" already fills the line.
+                                isPartial -> null
+                                else -> setsRepsLabel(logEntry.completedSets, reps)
+                            }
                         }
-                        if (!logEntry?.completedReps.isNullOrBlank()) {
-                            if (isNotEmpty()) append(" · ")
-                            val setsTxt = logEntry?.completedSets?.let { "${it}×" }.orEmpty()
-                            append("$setsTxt${logEntry?.completedReps}")
-                        }
-                    }
+                    ).joinToString(" · ")
 
                     if (loggedSummary.isNotBlank()) {
                         Text(
                             text = loggedSummary,
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = accent.primary
+                                color = accent.text
                             ),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     } else if (isResistance && previousHint != null) {
                         Text(
-                            text = previousHint.formatLabel(),
+                            text = "Last: ${previousHint.shortLabel(weightUnit)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -271,15 +288,16 @@ fun ExerciseWorkoutCard(
                         label = "setsChevronRotation"
                     )
                     val setsTint by animateColorAsState(
-                        targetValue = if (isExpanded) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        targetValue = if (isExpanded) accent.text else MaterialTheme.colorScheme.onSurfaceVariant,
                         animationSpec = SculptMotion.fastTween(reducedMotion),
                         label = "setsTint"
                     )
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(SculptShapes.PillRadius)
                             .clickable { onToggleExpand() }
-                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(
@@ -309,15 +327,26 @@ fun ExerciseWorkoutCard(
                     label = "exCheckBg"
                 )
                 val checkBorder by animateColorAsState(
-                    targetValue = if (isCompleted) accent.primary else MaterialTheme.colorScheme.outline,
+                    targetValue = when {
+                        isCompleted -> accent.primary
+                        isPartial -> Color.Transparent
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     animationSpec = SculptMotion.dayColorSpec(reducedMotion),
                     label = "exCheckBorder"
                 )
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .sculptPressScale(checkInteraction, 0.88f)
                         .clip(CircleShape)
+                        .semantics {
+                            contentDescription = when {
+                                isCompleted -> "${exercise.name} done, tap to undo"
+                                isPartial -> "$tickedSets of $plannedSetCount sets done, tap to complete ${exercise.name}"
+                                else -> "Mark ${exercise.name} done"
+                            }
+                        }
                         .clickable(interactionSource = checkInteraction, indication = null) {
                             SculptHaptics.completion(haptic, nowDone = !isCompleted)
                             onToggleComplete()
@@ -336,6 +365,16 @@ fun ExerciseWorkoutCard(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
+                        if (isPartial) {
+                            CircularProgressIndicator(
+                                progress = { tickedSets.toFloat() / plannedSetCount.coerceAtLeast(1) },
+                                modifier = Modifier.size(28.dp),
+                                color = accent.primary,
+                                trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                strokeWidth = 3.dp,
+                                gapSize = 0.dp
+                            )
+                        }
                         androidx.compose.animation.AnimatedVisibility(
                             visible = isCompleted,
                             enter = scaleIn(
@@ -347,8 +386,8 @@ fun ExerciseWorkoutCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Check,
-                                contentDescription = "Completed",
-                                tint = Color.White,
+                                contentDescription = null,
+                                tint = accent.onPrimary,
                                 modifier = Modifier.size(17.dp)
                             )
                         }
@@ -414,8 +453,7 @@ private fun InlineHevySetTable(
     val prevShort = remember(previousHint, weightUnit) {
         if (previousHint?.weightKg != null && previousHint.weightKg!! > 0.0) {
             val w = weightUnit.formatValue(previousHint.weightKg!!)
-            val r = previousHint.repsLabel ?: ""
-            if (r.isNotBlank()) "${w}×$r" else w
+            averageReps(previousHint.repsLabel)?.let { "$w × $it" } ?: w
         } else {
             "—"
         }
@@ -435,27 +473,28 @@ private fun InlineHevySetTable(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val restSecs = exercise.defaultRestSeconds.takeIf { it > 0 } ?: 90
             Surface(
-                shape = RoundedCornerShape(8.dp),
+                shape = SculptShapes.PillRadius,
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .minimumInteractiveComponentSize()
+                    .clip(SculptShapes.PillRadius)
                     .clickable(onClick = onStartRest)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Timer,
                         contentDescription = null,
-                        tint = accentColor,
+                        tint = accentColor.asText(),
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
@@ -468,14 +507,15 @@ private fun InlineHevySetTable(
 
             if (exercise.isLikelyBarbellOrRack) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = SculptShapes.PillRadius,
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .minimumInteractiveComponentSize()
+                        .clip(SculptShapes.PillRadius)
                         .clickable(onClick = onOpenPlateCalculator)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -497,13 +537,13 @@ private fun InlineHevySetTable(
             Spacer(modifier = Modifier.weight(1f))
 
             Text(
-                text = "Form Guide >",
+                text = "Form guide",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = accentColor,
+                color = accentColor.asText(),
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(SculptShapes.InnerThumbRadius)
                     .clickable(onClick = onOpenGuide)
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .padding(horizontal = 6.dp, vertical = 14.dp)
             )
         }
 
@@ -543,7 +583,7 @@ private fun InlineHevySetTable(
                 modifier = Modifier.width(56.dp)
             )
             Box(
-                modifier = Modifier.width(38.dp),
+                modifier = Modifier.width(48.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -611,7 +651,7 @@ private fun InlineHevySetTable(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(rowTint)
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                    .padding(horizontal = 12.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -680,8 +720,8 @@ private fun InlineHevySetTable(
                 }
                 Box(
                     modifier = Modifier
-                        .size(width = 38.dp, height = 34.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .size(48.dp)
+                        .clip(SculptShapes.InnerThumbRadius)
                         .background(checkBg)
                         .clickable {
                             SculptHaptics.completion(haptic, nowDone = !setRow.isCompleted)
@@ -707,7 +747,7 @@ private fun InlineHevySetTable(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = "Complete set ${index + 1}",
                         tint = if (setRow.isCompleted) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -715,12 +755,12 @@ private fun InlineHevySetTable(
 
         // Hevy-style full-width `+ Add Set` pill
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = SculptShapes.PillRadius,
             color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(SculptShapes.PillRadius)
                 .clickable {
                     val last = sets.lastOrNull()
                     val nextSet = WorkoutSetEntry(
@@ -733,7 +773,7 @@ private fun InlineHevySetTable(
                 }
         ) {
             Row(
-                modifier = Modifier.padding(vertical = 8.dp),
+                modifier = Modifier.padding(vertical = 14.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -779,9 +819,9 @@ private fun SetNumberBox(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(7.dp),
+        shape = SculptShapes.InnerThumbRadius,
         color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = modifier.height(36.dp)
+        modifier = modifier.height(48.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             BasicTextField(

@@ -54,15 +54,26 @@ object SetTargetPlanner {
         )
     }
 
+    /**
+     * Open sets follow the weight she is using today: after a set at 19.5 kg the next one is planned
+     * at 19.5 kg, not at last time's 12 kg. Easing starts from today's heaviest set, so ticking
+     * eased sets never eases them a second time.
+     */
     fun targetFor(
         previousWeightKg: Double?,
         previousRepsLabel: String?,
         defaultReps: Int,
         flexEnabled: Boolean,
-        effort: EffortRating?
+        effort: EffortRating?,
+        todaySets: List<WorkoutSetEntry> = emptyList()
     ): SetTarget {
         val base = baseTarget(previousWeightKg, previousRepsLabel, defaultReps)
-        return if (shouldEase(flexEnabled, effort)) ease(base) else base
+        val todayWeights = todaySets.filter { it.isCompleted }.mapNotNull { set -> set.weightKg?.takeIf { it > 0.0 } }
+        return if (shouldEase(flexEnabled, effort)) {
+            ease(base.copy(weightKg = todayWeights.maxOrNull() ?: base.weightKg))
+        } else {
+            base.copy(weightKg = todayWeights.lastOrNull() ?: base.weightKg)
+        }
     }
 
     /** Fills what she didn't type with the plan. Anything she typed is never overwritten. */
@@ -115,11 +126,58 @@ object LiveWorkoutPlanner {
         saved.ifEmpty { (1..defaultSets.coerceIn(1, 8)).map { WorkoutSetEntry(setNumber = it) } }
 
     /** Every planned set is ticked (or the exercise was ticked as a whole). */
-    fun isFullyLogged(entry: ExerciseLogEntry?): Boolean {
-        if (entry == null) return false
-        val detail = entry.setsDetail
-        return if (detail.isNotEmpty()) detail.all { it.isCompleted } else entry.isCompleted
+    fun isFullyLogged(entry: ExerciseLogEntry?): Boolean = entry?.isFullyLogged == true
+
+    /**
+     * What to show under the rest timer: the next set of the same exercise while sets remain
+     * ("Set 3 of 4 · Hip Thrust"), otherwise [nextExerciseName].
+     */
+    fun nextUpLabel(exerciseName: String, sets: List<WorkoutSetEntry>, nextExerciseName: String?): String? {
+        val open = sets.indexOfFirst { !it.isCompleted }
+        return if (open >= 0) "Set ${open + 1} of ${sets.size} · $exerciseName" else nextExerciseName
     }
+
+    /**
+     * Ticks a whole exercise at once. Open sets are filled from the previous set (or [target]),
+     * so what she already logged is kept. Unticking keeps the numbers but clears the ticks.
+     */
+    fun toggleAllSets(sets: List<WorkoutSetEntry>, target: SetTarget): List<WorkoutSetEntry> {
+        if (sets.all { it.isCompleted }) return sets.map { it.copy(isCompleted = false) }
+        var last = sets.lastOrNull { it.isCompleted }
+        return sets.map { set ->
+            if (set.isCompleted) {
+                set.also { last = it }
+            } else {
+                set.copy(
+                    weightKg = set.weightKg ?: last?.weightKg ?: target.weightKg,
+                    reps = set.reps ?: last?.reps ?: target.reps,
+                    isCompleted = true
+                ).also { last = it }
+            }
+        }
+    }
+
+    /** Rough minutes for the exercises that are still open: working time plus rest for each set. */
+    fun estimatedMinutesLeft(
+        exercises: List<Exercise>,
+        entries: Map<String, ExerciseLogEntry>,
+        defaultRestSeconds: Int
+    ): Int {
+        val seconds = exercises.sumOf { exercise ->
+            val entry = entries[exercise.id]
+            if (isFullyLogged(entry)) return@sumOf 0
+            if (exercise.muscleGroup == MuscleGroup.CARDIO || exercise.isPrePostStretch) {
+                return@sumOf exercise.defaultDurationMinutes.coerceAtLeast(1) * 60
+            }
+            val open = plannedSets(entry?.setsDetail.orEmpty(), exercise.defaultSets).count { !it.isCompleted }
+            val rest = exercise.defaultRestSeconds.takeIf { it > 0 } ?: defaultRestSeconds
+            open * (WORK_SECONDS_PER_SET + rest)
+        }
+        if (seconds == 0) return 0
+        return (((seconds / 60.0) / 5.0).let { kotlin.math.ceil(it) } * 5).toInt()
+    }
+
+    private const val WORK_SECONDS_PER_SET = 40
 
     private fun isStretchStyle(plan: LiveWorkoutPlan, item: LivePlanExercise): Boolean =
         plan.dayType == WorkoutDayType.STRETCH || item.exercise.isPrePostStretch
@@ -160,7 +218,8 @@ object LiveWorkoutPlanner {
             previousRepsLabel = item.previousRepsLabel,
             defaultReps = item.exercise.defaultReps,
             flexEnabled = flexEnabled,
-            effort = entry?.effort
+            effort = entry?.effort,
+            todaySets = entry?.setsDetail.orEmpty()
         )
 
     fun nextTarget(plan: LiveWorkoutPlan, item: LivePlanExercise, log: DailyWorkoutLog?): LiveSetTarget? {

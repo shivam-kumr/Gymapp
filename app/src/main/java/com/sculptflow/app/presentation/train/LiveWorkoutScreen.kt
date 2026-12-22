@@ -1,5 +1,20 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.app.designsystem.theme.asText
+import com.sculptflow.domain.model.averageReps
+import com.sculptflow.domain.usecase.SetTarget
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -39,7 +54,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -86,6 +100,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sculptflow.app.designsystem.components.ExerciseDemoLoop
 import com.sculptflow.app.designsystem.components.SculptEmptyState
+import com.sculptflow.app.designsystem.theme.readableOn
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
@@ -115,9 +130,9 @@ import kotlin.math.roundToInt
 /**
  * Live workout: one exercise at a time, full screen, built for one hand between sets.
  *
- * Flow: Train ("Start workout") -> this screen -> sets are ticked (tap the check or swipe the
- * row right) -> rest timer docks at the bottom -> "Next" moves on -> "Finish" returns to Train
- * where the recap is waiting. It reads and writes exactly the same day log as the Train list,
+ * Flow: Train ("Start workout") -> this screen -> the panel under her thumb sets weight and reps
+ * and completes the set (the row's check and a swipe right work too) -> "Next" moves on ->
+ * "Finish" returns to Train where the recap is waiting. It reads and writes exactly the same day log as the Train list,
  * so she can leave and come back at any point without losing anything.
  */
 @Composable
@@ -153,7 +168,7 @@ fun LiveWorkoutScreen(
     }
 
     val firstOpen = remember(exercises.map { it.id }) {
-        exercises.indexOfFirst { ex -> !ex.isFullyLogged(state.logEntriesByExerciseId[ex.id]) }
+        exercises.indexOfFirst { ex -> !LiveWorkoutPlanner.isFullyLogged(state.logEntriesByExerciseId[ex.id]) }
             .takeIf { it >= 0 } ?: 0
     }
     val pagerState = rememberPagerState(initialPage = firstOpen) { exercises.size }
@@ -189,6 +204,79 @@ fun LiveWorkoutScreen(
         }
     }
 
+    // What she just changed, shown at once and kept until the saved log catches up. Without it, two
+    // quick taps on a stepper would both start from the same old value and one would be lost.
+    val drafts = remember(state.selectedDateIso) { mutableStateMapOf<String, List<WorkoutSetEntry>>() }
+    drafts.keys.toList().forEach { id ->
+        key(id) {
+            val draft = drafts[id]
+            val saved = state.logEntriesByExerciseId[id]?.setsDetail
+            LaunchedEffect(draft, saved) {
+                if (draft != null && draft != saved) delay(DRAFT_TIMEOUT_MS)
+                drafts.remove(id)
+            }
+        }
+    }
+
+    fun setsOf(exercise: Exercise): List<WorkoutSetEntry> =
+        drafts[exercise.id] ?: shownSets(exercise, state.logEntriesByExerciseId[exercise.id])
+
+    fun isDone(exercise: Exercise): Boolean =
+        drafts[exercise.id]?.let { sets -> sets.all { it.isCompleted } }
+            ?: LiveWorkoutPlanner.isFullyLogged(state.logEntriesByExerciseId[exercise.id])
+
+    // The same planner the lock-screen "Done" uses, so a set ticked here or there logs identically.
+    // With cycle-aware training on, a Hard rating eases what the untouched sets are planned at.
+    fun targetOf(exercise: Exercise): SetTarget {
+        val hint = state.previousHintsByGroup[exercise.prGroupId]
+        return SetTargetPlanner.targetFor(
+            previousWeightKg = hint?.weightKg,
+            previousRepsLabel = hint?.repsLabel,
+            defaultReps = exercise.defaultReps,
+            flexEnabled = state.cycleFlexEnabled,
+            effort = state.logEntriesByExerciseId[exercise.id]?.effort,
+            todaySets = setsOf(exercise)
+        )
+    }
+
+    fun edit(
+        exercise: Exercise,
+        newlyCompleted: Boolean = false,
+        change: (List<WorkoutSetEntry>) -> List<WorkoutSetEntry>
+    ) {
+        val next = change(setsOf(exercise))
+        drafts[exercise.id] = next
+        onEvent(TrainEvent.SaveExerciseSets(exercise, next, newlyCompleted))
+    }
+
+    fun toggleSet(exercise: Exercise, index: Int) {
+        val set = setsOf(exercise).getOrNull(index) ?: return
+        val nowDone = !set.isCompleted
+        val target = targetOf(exercise)
+        edit(exercise, newlyCompleted = nowDone) { sets ->
+            sets.mapIndexed { i, s ->
+                when {
+                    i != index -> s
+                    nowDone -> SetTargetPlanner.fillForCompletion(s, target)
+                    else -> s.copy(isCompleted = false)
+                }
+            }
+        }
+    }
+
+    fun nextOpenIndex(from: Int): Int? =
+        ((from + 1 until exercises.size) + (0 until from)).firstOrNull { !isDone(exercises[it]) }
+
+    val goTo: (Int) -> Unit = { index ->
+        scope.launch {
+            if (reducedMotion) pagerState.scrollToPage(index) else pagerState.animateScrollToPage(index)
+        }
+    }
+
+    val density = LocalDensity.current
+    val ime = WindowInsets.ime
+    val isTyping by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -203,15 +291,15 @@ fun LiveWorkoutScreen(
                 exerciseCount = exercises.size,
                 onMinimize = onMinimize,
                 onFinish = onFinish,
-                canFinish = state.completedExerciseCount > 0
+                canFinish = state.hasLoggedWork
             )
 
             LiveProgressSegments(
                 exercises = exercises,
                 entries = state.logEntriesByExerciseId,
                 currentIndex = currentIndex,
-                onSelect = { idx -> scope.launch { pagerState.animateScrollToPage(idx) } },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                onSelect = goTo,
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
 
             state.cycleDayNote?.let { note ->
@@ -236,119 +324,65 @@ fun LiveWorkoutScreen(
                 LiveExercisePage(
                     exercise = exercise,
                     logEntry = state.logEntriesByExerciseId[exercise.id],
+                    sets = setsOf(exercise),
+                    target = targetOf(exercise),
+                    isCurrentPage = page == currentIndex,
                     previousHint = state.previousHintsByGroup[exercise.prGroupId],
                     weightUnit = state.weightUnit,
-                    flexEnabled = state.cycleFlexEnabled,
                     onSetEffort = { effort -> onEvent(TrainEvent.SetExerciseEffort(exercise, effort)) },
-                    onSaveSets = { sets, newlyCompleted ->
-                        onEvent(TrainEvent.SaveExerciseSets(exercise, sets, newlyCompleted))
-                        if (newlyCompleted && !state.autoStartRestTimer &&
-                            exercise.muscleGroup != MuscleGroup.CARDIO
-                        ) {
-                            val rest = exercise.defaultRestSeconds.takeIf { it > 0 } ?: state.defaultRestSeconds
-                            onEvent(
-                                TrainEvent.StartTimer(
-                                    seconds = rest,
-                                    label = "Rest",
-                                    nextExerciseName = exercises.getOrNull(page + 1)?.name
-                                )
-                            )
-                        }
-                    },
+                    onEditSets = { change -> edit(exercise, change = change) },
+                    onToggleSet = { index -> toggleSet(exercise, index) },
                     onToggleSimple = { onEvent(TrainEvent.ToggleExercise(exercise)) },
                     onStartTimer = { secs, label -> onEvent(TrainEvent.StartTimer(secs, label)) },
                     onOpenGuide = { onEvent(TrainEvent.OpenGuide(exercise)) }
                 )
             }
 
-            Spacer(modifier = Modifier.height(if (state.isTimerRunning) 96.dp else 84.dp))
-        }
-
-        // Bottom action: the rest timer while resting, otherwise "Next" / "Finish".
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            AnimatedVisibility(
-                visible = state.isTimerRunning,
-                enter = SculptMotion.dockEnter(reducedMotion),
-                exit = SculptMotion.dockExit(reducedMotion)
-            ) {
-                RestTimerDock(
-                    remainingSec = state.timerRemainingSec,
-                    totalSec = state.timerTotalSec,
-                    label = state.timerLabel,
-                    nextExerciseName = state.timerNextExerciseName,
-                    onAdjust = { delta -> onEvent(TrainEvent.AdjustTimer(delta)) },
-                    onStop = { onEvent(TrainEvent.StopTimer) }
-                )
-            }
-            AnimatedVisibility(
-                visible = !state.isTimerRunning,
-                enter = SculptMotion.dockEnter(reducedMotion),
-                exit = SculptMotion.dockExit(reducedMotion)
-            ) {
+            // While she types, the keyboard needs the room; the panel comes back when it closes.
+            if (!isTyping) {
                 val current = exercises[currentIndex]
-                val next = exercises.getOrNull(currentIndex + 1)
-                val allLogged = exercises.all { it.isFullyLogged(state.logEntriesByExerciseId[it.id]) }
-                val isFinishAction = allLogged || next == null
-                val label = when {
-                    isFinishAction -> "Finish workout"
-                    current.isFullyLogged(state.logEntriesByExerciseId[current.id]) -> "Next: ${next.name}"
-                    else -> "Skip to ${next.name}"
-                }
-                val liveCtaInteraction = remember { MutableInteractionSource() }
-                val liveCtaBg by animateColorAsState(
-                    targetValue = if (isFinishAction) SculptPalette.SuccessGreen else accent.primary,
-                    animationSpec = SculptMotion.fastTween(reducedMotion),
-                    label = "liveBottomCtaBg"
-                )
-                Button(
-                    onClick = {
-                        if (isFinishAction) {
-                            onFinish()
-                        } else {
-                            scope.launch { pagerState.animateScrollToPage(currentIndex + 1) }
-                        }
-                    },
-                    interactionSource = liveCtaInteraction,
-                    shape = SculptShapes.PillRadius,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = liveCtaBg,
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .sculptPressScale(liveCtaInteraction, 0.96f)
-                ) {
-                    AnimatedContent(
-                        targetState = label,
-                        transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
-                        label = "liveBottomCtaLabel",
-                        modifier = Modifier.weight(1f, fill = false)
-                    ) { text ->
-                        Text(
-                            text = text,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                val next = nextOpenIndex(currentIndex)
+                LiveActionPanel(
+                    exercise = current,
+                    sets = setsOf(current),
+                    target = targetOf(current),
+                    isExerciseDone = isDone(current),
+                    nextExerciseName = next?.let { exercises[it].name },
+                    canSkip = currentIndex < exercises.lastIndex,
+                    weightUnit = state.weightUnit,
+                    isResting = state.isTimerRunning,
+                    restDock = {
+                        RestTimerDock(
+                            remainingSec = state.timerRemainingSec,
+                            totalSec = state.timerTotalSec,
+                            label = state.timerLabel,
+                            nextExerciseName = state.timerNextExerciseName,
+                            onAdjust = { delta -> onEvent(TrainEvent.AdjustTimer(delta)) },
+                            onStop = { onEvent(TrainEvent.StopTimer) }
                         )
-                    }
-                    AnimatedVisibility(visible = !isFinishAction) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
+                    },
+                    onAdjustSet = { index, change ->
+                        edit(current) { sets -> sets.mapIndexed { i, s -> if (i == index) change(s) else s } }
+                    },
+                    onCompleteSet = { index -> toggleSet(current, index) },
+                    onMarkDone = { onEvent(TrainEvent.ToggleExercise(current)) },
+                    onStartRest = {
+                        onEvent(
+                            TrainEvent.StartTimer(
+                                seconds = current.defaultRestSeconds.takeIf { it > 0 } ?: state.defaultRestSeconds,
+                                label = "Rest",
+                                nextExerciseName = LiveWorkoutPlanner.nextUpLabel(
+                                    exerciseName = current.name,
+                                    sets = setsOf(current),
+                                    nextExerciseName = next?.let { exercises[it].name }
+                                )
                             )
-                        }
-                    }
-                }
+                        )
+                    },
+                    onNext = { next?.let(goTo) },
+                    onSkip = { goTo(currentIndex + 1) },
+                    onFinish = onFinish
+                )
             }
         }
     }
@@ -356,6 +390,7 @@ fun LiveWorkoutScreen(
         ExerciseGuideSheet(
             exercise = guideExercise,
             existingLog = state.logEntriesByExerciseId[guideExercise.id],
+            weightUnit = state.weightUnit,
             previousHint = state.previousHintsByGroup[guideExercise.prGroupId],
             selectedDateLabel = null,
             swappedFrom = state.swappedOriginalByDisplayedId[guideExercise.id],
@@ -383,9 +418,247 @@ fun LiveWorkoutScreen(
     }
 }
 
-/** An exercise counts as fully logged when every planned set is ticked (or it was ticked as a whole). */
-@Suppress("UnusedReceiverParameter")
-private fun Exercise.isFullyLogged(entry: ExerciseLogEntry?): Boolean = LiveWorkoutPlanner.isFullyLogged(entry)
+private const val DRAFT_TIMEOUT_MS = 1_500L
+
+/** The rows to show. An exercise that was ticked as a whole shows its sets as done, not as open. */
+private fun shownSets(exercise: Exercise, entry: ExerciseLogEntry?): List<WorkoutSetEntry> {
+    val saved = entry?.setsDetail.orEmpty()
+    if (saved.isEmpty() && entry?.isCompleted == true) {
+        val count = (entry.completedSets ?: exercise.defaultSets).coerceIn(1, 10)
+        val reps = averageReps(entry.completedReps) ?: exercise.defaultReps
+        return (1..count).map { WorkoutSetEntry(it, weightKg = entry.weightKg, reps = reps, isCompleted = true) }
+    }
+    return LiveWorkoutPlanner.plannedSets(saved, exercise.defaultSets)
+}
+
+/** "4:07", or "1:12:30" once a workout passes the hour. */
+internal fun formatElapsed(totalSeconds: Long): String {
+    val hours = totalSeconds / 3600
+    val minutes = totalSeconds % 3600 / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds) else "%d:%02d".format(minutes, seconds)
+}
+
+/** Seconds since [startedAtMs], ticking once a second while it is set. */
+@Composable
+internal fun rememberElapsedSeconds(startedAtMs: Long?): Long {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(startedAtMs) {
+        while (startedAtMs != null) {
+            now = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
+    return startedAtMs?.let { ((now - it) / 1000L).coerceAtLeast(0L) } ?: 0L
+}
+
+/**
+ * Everything she needs between sets, within reach of one thumb: weight and reps of the next set,
+ * and one big button that always says what happens next.
+ */
+@Composable
+private fun LiveActionPanel(
+    exercise: Exercise,
+    sets: List<WorkoutSetEntry>,
+    target: SetTarget,
+    isExerciseDone: Boolean,
+    nextExerciseName: String?,
+    canSkip: Boolean,
+    weightUnit: WeightUnit,
+    isResting: Boolean,
+    restDock: @Composable () -> Unit,
+    onAdjustSet: (Int, (WorkoutSetEntry) -> WorkoutSetEntry) -> Unit,
+    onCompleteSet: (Int) -> Unit,
+    onMarkDone: () -> Unit,
+    onStartRest: () -> Unit,
+    onNext: () -> Unit,
+    onSkip: () -> Unit,
+    onFinish: () -> Unit
+) {
+    val accent = LocalSplitAccent.current
+    val reducedMotion = LocalReducedMotion.current
+    val haptic = LocalHapticFeedback.current
+    val isResistance = !exercise.isPrePostStretch && exercise.muscleGroup != MuscleGroup.CARDIO
+    val openIndex = if (isResistance && !isExerciseDone) sets.indexOfFirst { !it.isCompleted } else -1
+    val openSet = sets.getOrNull(openIndex)
+    val isFinishAction = isExerciseDone && nextExerciseName == null
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        AnimatedVisibility(
+            visible = isResting,
+            enter = SculptMotion.expandRevealEnter(reducedMotion),
+            exit = SculptMotion.expandRevealExit(reducedMotion)
+        ) { restDock() }
+
+        if (openSet != null && !isResting) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val step = if (weightUnit == WeightUnit.KG) 2.5 else 5.0
+                val weightKg = openSet.weightKg ?: target.weightKg
+                fun changeWeight(direction: Int) = onAdjustSet(openIndex) { set ->
+                    val shown = weightUnit.fromKg(set.weightKg ?: target.weightKg ?: 0.0)
+                    set.copy(weightKg = weightUnit.toKg((shown + direction * step).coerceIn(0.0, 999.0)))
+                }
+                LiveStepper(
+                    value = weightKg?.let { weightUnit.formatValue(it) } ?: "–",
+                    unit = weightUnit.suffix,
+                    what = "weight",
+                    canDecrease = (weightKg ?: 0.0) > 0.0,
+                    onChange = ::changeWeight,
+                    modifier = Modifier.weight(1f)
+                )
+                val reps = openSet.reps ?: target.reps
+                LiveStepper(
+                    value = "$reps",
+                    unit = if (reps == 1) "rep" else "reps",
+                    what = "reps",
+                    canDecrease = reps > 1,
+                    onChange = { direction ->
+                        onAdjustSet(openIndex) { set ->
+                            set.copy(reps = ((set.reps ?: target.reps) + direction).coerceIn(1, 999))
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (isResistance && !isResting && !isFinishAction) {
+                IconButton(
+                    onClick = onStartRest,
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = accent.softContainer,
+                        contentColor = accent.onSoftContainer
+                    ),
+                    modifier = Modifier.size(52.dp)
+                ) {
+                    Icon(Icons.Rounded.Timer, contentDescription = "Start rest timer")
+                }
+            }
+            val label = when {
+                isFinishAction -> "Finish workout"
+                isExerciseDone -> "Next: $nextExerciseName"
+                openSet != null -> "Complete set ${openIndex + 1}"
+                else -> "Mark as done"
+            }
+            val interaction = remember { MutableInteractionSource() }
+            val background by animateColorAsState(
+                targetValue = if (isFinishAction) SculptPalette.SuccessGreen else accent.primary,
+                animationSpec = SculptMotion.fastTween(reducedMotion),
+                label = "liveBottomCtaBg"
+            )
+            Button(
+                onClick = {
+                    when {
+                        isFinishAction -> onFinish()
+                        isExerciseDone -> onNext()
+                        else -> {
+                            SculptHaptics.completion(haptic, true)
+                            if (openSet != null) onCompleteSet(openIndex) else onMarkDone()
+                        }
+                    }
+                },
+                interactionSource = interaction,
+                shape = SculptShapes.PillRadius,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = background,
+                    contentColor = readableOn(background)
+                ),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 52.dp)
+                    .sculptPressScale(interaction, 0.96f)
+            ) {
+                AnimatedContent(
+                    targetState = label,
+                    transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
+                    label = "liveBottomCtaLabel",
+                    modifier = Modifier.weight(1f, fill = false)
+                ) { text ->
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (isExerciseDone && !isFinishAction) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            if (!isExerciseDone && canSkip) {
+                TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Skip", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/** A value with 48dp minus and plus buttons either side. */
+@Composable
+private fun LiveStepper(
+    value: String,
+    unit: String,
+    what: String,
+    canDecrease: Boolean,
+    onChange: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    fun change(direction: Int) {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onChange(direction)
+    }
+    Row(
+        modifier = modifier
+            .clip(SculptShapes.PillRadius)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = { change(-1) }, enabled = canDecrease) {
+            Icon(Icons.Rounded.Remove, contentDescription = if (what == "reps") "Fewer reps" else "Less $what")
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = unit,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+        IconButton(onClick = { change(1) }) {
+            Icon(Icons.Rounded.Add, contentDescription = "More $what")
+        }
+    }
+}
 
 @Composable
 private fun LiveHeader(
@@ -397,15 +670,7 @@ private fun LiveHeader(
     onMinimize: () -> Unit,
     onFinish: () -> Unit
 ) {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(sessionStartedAtMs) {
-        while (sessionStartedAtMs != null) {
-            now = System.currentTimeMillis()
-            delay(1_000L)
-        }
-    }
-    val elapsed = sessionStartedAtMs?.let { ((now - it) / 1000L).coerceAtLeast(0L) } ?: 0L
-    val clock = "%d:%02d".format(elapsed / 60, elapsed % 60)
+    val clock = formatElapsed(rememberElapsedSeconds(sessionStartedAtMs))
 
     Row(
         modifier = Modifier
@@ -501,21 +766,32 @@ private fun LiveProgressSegments(
                 animationSpec = SculptMotion.fastTween(reducedMotion),
                 label = "segmentTrack$index"
             )
+            // The bar is thin, the area she can tap is not.
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(if (index == currentIndex) 6.dp else 4.dp)
-                    .clip(CircleShape)
-                    .background(track)
-                    .clickable { onSelect(index) }
-                    .semantics { contentDescription = "${exercise.name}: $done of $planned sets" }
+                    .height(32.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { onSelect(index) }
+                    .semantics { contentDescription = "${exercise.name}: $done of $planned sets" },
+                contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(animated)
-                        .background(accent.primary)
-                )
+                        .fillMaxWidth()
+                        .height(if (index == currentIndex) 6.dp else 4.dp)
+                        .clip(CircleShape)
+                        .background(track)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(animated)
+                            .background(accent.primary)
+                    )
+                }
             }
         }
     }
@@ -525,11 +801,14 @@ private fun LiveProgressSegments(
 private fun LiveExercisePage(
     exercise: Exercise,
     logEntry: ExerciseLogEntry?,
+    sets: List<WorkoutSetEntry>,
+    target: SetTarget,
+    isCurrentPage: Boolean,
     previousHint: PreviousPerformanceHint?,
     weightUnit: WeightUnit,
-    flexEnabled: Boolean,
     onSetEffort: (EffortRating?) -> Unit,
-    onSaveSets: (List<WorkoutSetEntry>, Boolean) -> Unit,
+    onEditSets: ((List<WorkoutSetEntry>) -> List<WorkoutSetEntry>) -> Unit,
+    onToggleSet: (Int) -> Unit,
     onToggleSimple: () -> Unit,
     onStartTimer: (Int, String) -> Unit,
     onOpenGuide: () -> Unit
@@ -538,25 +817,25 @@ private fun LiveExercisePage(
     val haptic = LocalHapticFeedback.current
     val isResistance = !exercise.isPrePostStretch && exercise.muscleGroup != MuscleGroup.CARDIO
 
-    val savedSets = logEntry?.setsDetail.orEmpty()
-    var sets by remember(exercise.id, savedSets) {
-        mutableStateOf(LiveWorkoutPlanner.plannedSets(savedSets, exercise.defaultSets))
-    }
-    // The same planner the lock-screen "Done" uses, so a set ticked here or there logs identically.
-    // With cycle-aware training on, a Hard rating eases what the untouched sets are planned at.
-    val target = SetTargetPlanner.targetFor(
-        previousWeightKg = previousHint?.weightKg,
-        previousRepsLabel = previousHint?.repsLabel,
-        defaultReps = exercise.defaultReps,
-        flexEnabled = flexEnabled,
-        effort = logEntry?.effort
-    )
+    val reducedMotion = LocalReducedMotion.current
     val ghostWeightKg = target.weightKg
     val ghostReps = target.reps
+    val hasTickedSet = sets.any { it.isCompleted }
+    val openIndex = sets.indexOfFirst { !it.isCompleted }
 
-    fun commit(next: List<WorkoutSetEntry>, newlyCompleted: Boolean) {
-        sets = next
-        onSaveSets(next, newlyCompleted)
+    // Once she is lifting, the sets matter more than the photo.
+    val photoHeight by animateDpAsState(
+        targetValue = if (isResistance && hasTickedSet) 120.dp else 210.dp,
+        animationSpec = SculptMotion.normalTween(reducedMotion),
+        label = "livePhotoHeight"
+    )
+    // Keep the set the bottom panel is about to log on screen.
+    val rowRequesters = remember(exercise.id, sets.size) { List(sets.size) { BringIntoViewRequester() } }
+    LaunchedEffect(openIndex, isCurrentPage, sets.size) {
+        if (isCurrentPage && isResistance && hasTickedSet && openIndex >= 0) {
+            delay(SculptMotion.DURATION_NORMAL_MS + 40L)
+            rowRequesters.getOrNull(openIndex)?.bringIntoView()
+        }
     }
 
     Column(
@@ -571,7 +850,7 @@ private fun LiveExercisePage(
             contentDescription = "${exercise.name} demonstration",
             modifier = Modifier
                 .fillMaxWidth()
-                .height(210.dp)
+                .height(photoHeight)
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -601,10 +880,7 @@ private fun LiveExercisePage(
                         color = accent.softContainer
                     ) {
                         Text(
-                            text = previousHint.weightKg?.let { kg ->
-                                "Last time ${weightUnit.formatValue(kg)} ${weightUnit.suffix}" +
-                                    (previousHint.repsLabel?.let { " × $it" } ?: "")
-                            } ?: "Last time ${previousHint.repsLabel.orEmpty()}",
+                            text = "Last time " + previousHint.shortLabel(weightUnit),
                             style = MaterialTheme.typography.labelMedium,
                             color = accent.onSoftContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -614,11 +890,11 @@ private fun LiveExercisePage(
                 Text(
                     text = "Form guide",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = accent.primary,
+                    color = accent.text,
                     modifier = Modifier
                         .clip(SculptShapes.PillRadius)
                         .clickable(onClick = onOpenGuide)
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                        .padding(horizontal = 10.dp, vertical = 14.dp)
                 )
             }
         }
@@ -645,22 +921,19 @@ private fun LiveExercisePage(
                     LiveSetRow(
                         exerciseId = exercise.id,
                         set = set,
+                        isNext = index == openIndex,
                         weightUnit = weightUnit,
                         ghostWeightKg = ghostWeightKg,
                         ghostReps = ghostReps,
-                        onChange = { updated ->
-                            commit(sets.mapIndexed { i, s -> if (i == index) updated else s }, false)
+                        onChange = { change ->
+                            onEditSets { all -> all.mapIndexed { i, s -> if (i == index) change(s) else s } }
                         },
                         onToggleDone = {
-                            val nowDone = !set.isCompleted
-                            SculptHaptics.completion(haptic, nowDone)
-                            val filled = if (nowDone) {
-                                SetTargetPlanner.fillForCompletion(set, target)
-                            } else {
-                                set.copy(isCompleted = false)
-                            }
-                            commit(sets.mapIndexed { i, s -> if (i == index) filled else s }, nowDone)
-                        }
+                            SculptHaptics.completion(haptic, !set.isCompleted)
+                            onToggleSet(index)
+                        },
+                        modifier = rowRequesters.getOrNull(index)
+                            ?.let { Modifier.bringIntoViewRequester(it) } ?: Modifier
                     )
                 }
             }
@@ -668,15 +941,14 @@ private fun LiveExercisePage(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
                     onClick = {
-                        val last = sets.lastOrNull()
-                        commit(
-                            sets + WorkoutSetEntry(
+                        onEditSets { all ->
+                            val last = all.lastOrNull()
+                            all + WorkoutSetEntry(
                                 setNumber = (last?.setNumber ?: 0) + 1,
                                 weightKg = last?.weightKg,
                                 reps = last?.reps
-                            ),
-                            false
-                        )
+                            )
+                        }
                     },
                     enabled = sets.size < 10
                 ) {
@@ -685,7 +957,7 @@ private fun LiveExercisePage(
                     Text("Add set", fontWeight = FontWeight.Bold)
                 }
                 TextButton(
-                    onClick = { commit(sets.dropLast(1), false) },
+                    onClick = { onEditSets { all -> all.dropLast(1) } },
                     enabled = sets.size > 1 && sets.lastOrNull()?.isCompleted == false
                 ) {
                     Icon(Icons.Rounded.Remove, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -694,7 +966,7 @@ private fun LiveExercisePage(
                 }
             }
 
-            AnimatedVisibility(visible = sets.any { it.isCompleted }) {
+            AnimatedVisibility(visible = hasTickedSet) {
                 val openSetsUntouched = sets.any { !it.isCompleted && (it.weightKg == null || it.reps == null) }
                 EffortRatingRow(
                     selected = logEntry?.effort,
@@ -709,15 +981,17 @@ private fun LiveExercisePage(
                 )
             }
 
-            Text(
-                text = "Tip: swipe a set to the right to tick it off.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (!hasTickedSet) {
+                Text(
+                    text = "Tip: swipe a set to the right to tick it off.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         } else {
-            // Cardio and mobility: one tap to log, plus a timer when the exercise has a duration.
+            // Cardio and mobility: a timer when the exercise has a duration. "Mark as done" is in the
+            // panel below, in the same place as "Complete set".
             val done = logEntry?.isCompleted == true
-            val reducedMotion = LocalReducedMotion.current
             val minutes = exercise.defaultDurationMinutes.takeIf { it > 0 }
             if (minutes != null) {
                 val timerInteraction = remember { MutableInteractionSource() }
@@ -738,35 +1012,26 @@ private fun LiveExercisePage(
                     Text("Start $minutes min timer", fontWeight = FontWeight.Bold)
                 }
             }
-            val doneBtnInteraction = remember { MutableInteractionSource() }
-            val doneBtnBg by animateColorAsState(
-                targetValue = if (done) SculptPalette.SuccessGreen else accent.primary,
-                animationSpec = SculptMotion.fastTween(reducedMotion),
-                label = "liveMarkDoneBg"
-            )
-            Button(
-                onClick = {
-                    SculptHaptics.completion(haptic, !done)
-                    onToggleSimple()
-                },
-                interactionSource = doneBtnInteraction,
-                shape = SculptShapes.PillRadius,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = doneBtnBg,
-                    contentColor = Color.White
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .sculptPressScale(doneBtnInteraction, 0.96f)
-            ) {
-                Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                AnimatedContent(
-                    targetState = done,
-                    transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
-                    label = "liveMarkDoneLabel"
-                ) { isDone ->
-                    Text(if (isDone) "Done" else "Mark as done", fontWeight = FontWeight.Bold)
+            if (done) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = SculptPalette.SuccessGreen.asText(),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Done",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = SculptPalette.SuccessGreen.asText()
+                    )
+                    TextButton(
+                        onClick = {
+                            SculptHaptics.completion(haptic, false)
+                            onToggleSimple()
+                        }
+                    ) { Text("Undo") }
                 }
             }
         }
@@ -783,11 +1048,13 @@ private fun LiveExercisePage(
 private fun LiveSetRow(
     exerciseId: String,
     set: WorkoutSetEntry,
+    isNext: Boolean,
     weightUnit: WeightUnit,
     ghostWeightKg: Double?,
     ghostReps: Int,
-    onChange: (WorkoutSetEntry) -> Unit,
-    onToggleDone: () -> Unit
+    onChange: ((WorkoutSetEntry) -> WorkoutSetEntry) -> Unit,
+    onToggleDone: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val accent = LocalSplitAccent.current
     val darkTheme = LocalDarkTheme.current
@@ -845,10 +1112,10 @@ private fun LiveSetRow(
     val currentOnToggleDone by rememberUpdatedState(onToggleDone)
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(60.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(SculptShapes.InnerThumbRadius)
             .background(SculptPalette.SuccessGreen.copy(alpha = if (done) 0f else 0.9f))
     ) {
         // Revealed behind the row while swiping (hidden on settled/completed rows so "Done" never bleeds through).
@@ -867,10 +1134,14 @@ private fun LiveSetRow(
 
         Surface(
             color = rowColor,
-            shape = RoundedCornerShape(16.dp),
+            shape = SculptShapes.InnerThumbRadius,
             border = BorderStroke(
-                1.dp,
-                if (done) SculptPalette.SuccessGreen.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline
+                if (isNext) 1.5.dp else 1.dp,
+                when {
+                    done -> SculptPalette.SuccessGreen.copy(alpha = 0.5f)
+                    isNext -> accent.primary
+                    else -> MaterialTheme.colorScheme.outline
+                }
             ),
             modifier = Modifier
                 .fillMaxSize()
@@ -923,7 +1194,10 @@ private fun LiveSetRow(
                 }
                 LiveNumberField(
                     value = weightText,
-                    ghost = ghostWeightKg?.let { weightUnit.formatValue(it) } ?: "0",
+                    ghost = when {
+                        set.weightKg == 0.0 -> "0"
+                        else -> ghostWeightKg?.let { weightUnit.formatValue(it) } ?: "–"
+                    },
                     isDecimal = true,
                     onValueChange = { raw ->
                         val cleaned = cleanDecimal(raw)
@@ -931,7 +1205,7 @@ private fun LiveSetRow(
                         val kg = cleaned.replace(',', '.').toDoubleOrNull()?.let { weightUnit.toKg(it) }
                         sentWeights.addLast(kg)
                         while (sentWeights.size > 12) sentWeights.removeFirst()
-                        onChange(set.copy(weightKg = kg))
+                        onChange { it.copy(weightKg = kg) }
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -949,7 +1223,7 @@ private fun LiveSetRow(
                         val reps = repsText.toIntOrNull()
                         sentReps.addLast(reps)
                         while (sentReps.size > 12) sentReps.removeFirst()
-                        onChange(set.copy(reps = reps))
+                        onChange { it.copy(reps = reps) }
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -968,7 +1242,7 @@ private fun LiveSetRow(
                     modifier = Modifier
                         .size(48.dp)
                         .sculptPressScale(checkInteraction, 0.88f)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(SculptShapes.InnerThumbRadius)
                         .background(checkBg)
                         .clickable(interactionSource = checkInteraction, indication = null, onClick = onToggleDone)
                         .semantics {
@@ -1018,13 +1292,25 @@ private fun LiveNumberField(
                 if (value.isEmpty()) {
                     Text(
                         text = ghost,
-                        style = textStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
+                        style = textStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f))
                     )
                 }
                 inner()
             }
         }
     )
+}
+
+/** "40 kg × 12", with the average when the sets differed. */
+internal fun PreviousPerformanceHint.shortLabel(unit: WeightUnit): String {
+    val weight = weightKg?.takeIf { it > 0.0 }?.let { "${unit.formatValue(it)} ${unit.suffix}" }
+    val reps = averageReps(repsLabel)
+    return when {
+        weight != null && reps != null -> "$weight × $reps"
+        weight != null -> weight
+        reps != null -> "$reps reps"
+        else -> "logged"
+    }
 }
 
 private fun cleanDecimal(raw: String): String {

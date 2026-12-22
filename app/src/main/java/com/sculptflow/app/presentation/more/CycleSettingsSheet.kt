@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.more
 
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sculptflow.app.designsystem.components.SculptSwitch
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
 import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
@@ -72,11 +74,15 @@ fun CycleSettingsSheet(
     val accent = LocalSplitAccent.current
     var showDatePicker by remember { mutableStateOf(false) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
+    var showAllStarts by remember { mutableStateOf(false) }
+    var pendingDeleteIso by remember { mutableStateOf<String?>(null) }
     val enabled = insights.settings.enabled
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        // Keeps the drag handle below the clock when the sheet is fully open.
+        modifier = Modifier.statusBarsPadding(),
         shape = SculptShapes.SheetRadius,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -94,13 +100,7 @@ fun CycleSettingsSheet(
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Text(
-                text = "Log when your period starts and the app slowly learns your own pattern. " +
-                    "On days that are often lower-energy, Train shows a gentle note. " +
-                    "Your targets never drop because of the calendar: they only ease when you mark an exercise Hard.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (!enabled) CycleExplanation()
 
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -115,12 +115,10 @@ fun CycleSettingsSheet(
                 )
             }
 
-            PrivacyNote()
+            if (!enabled) PrivacyNote()
 
             AnimatedVisibility(visible = enabled) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-
                     EstimateSummary(insights.estimate)
 
                     Text(
@@ -135,7 +133,7 @@ fun CycleSettingsSheet(
                             onClick = { onEvent(MoreEvent.LogPeriodStart(today.toString())) },
                             shape = SculptShapes.PillRadius,
                             contentPadding = chipPadding,
-                            colors = ButtonDefaults.buttonColors(containerColor = accent.primary, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent.primary, contentColor = accent.onPrimary),
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) { Text("Today", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                         OutlinedButton(
@@ -159,7 +157,12 @@ fun CycleSettingsSheet(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Column {
-                            insights.periodStarts.forEach { start ->
+                            val shown = if (showAllStarts) {
+                                insights.periodStarts
+                            } else {
+                                insights.periodStarts.take(RECENT_STARTS)
+                            }
+                            shown.forEach { start ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -170,7 +173,7 @@ fun CycleSettingsSheet(
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    IconButton(onClick = { onEvent(MoreEvent.DeletePeriodStart(start.dateIso)) }) {
+                                    IconButton(onClick = { pendingDeleteIso = start.dateIso }) {
                                         Icon(
                                             imageVector = Icons.Rounded.DeleteOutline,
                                             contentDescription = "Remove ${formatLongDate(start.dateIso)}",
@@ -179,10 +182,21 @@ fun CycleSettingsSheet(
                                     }
                                 }
                             }
+                            if (insights.periodStarts.size > RECENT_STARTS) {
+                                TextButton(onClick = { showAllStarts = !showAllStarts }) {
+                                    Text(
+                                        text = if (showAllStarts) "Show fewer" else "Show all ${insights.periodStarts.size}",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+                    CycleExplanation()
+                    PrivacyNote()
 
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -245,6 +259,27 @@ fun CycleSettingsSheet(
         }
     }
 
+    pendingDeleteIso?.let { iso ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteIso = null },
+            title = { Text("Remove this start?", fontWeight = FontWeight.Bold) },
+            text = { Text("${formatLongDate(iso)} will no longer count towards your pattern.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteIso = null
+                        onEvent(MoreEvent.DeletePeriodStart(iso))
+                    }
+                ) {
+                    Text("Remove", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteIso = null }) { Text("Cancel") }
+            }
+        )
+    }
+
     if (confirmDeleteAll) {
         AlertDialog(
             onDismissRequest = { confirmDeleteAll = false },
@@ -270,6 +305,17 @@ fun CycleSettingsSheet(
 }
 
 @Composable
+private fun CycleExplanation() {
+    Text(
+        text = "Log when your period starts and the app slowly learns your own pattern. " +
+            "On days that are often lower-energy, Train shows a gentle note. " +
+            "Your targets never drop because of the calendar: they only ease when you mark an exercise Hard.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+@Composable
 private fun PrivacyNote() {
     Surface(
         shape = SculptShapes.RowRadius,
@@ -283,7 +329,7 @@ private fun PrivacyNote() {
             Icon(
                 imageVector = Icons.Rounded.Lock,
                 contentDescription = null,
-                tint = SculptPalette.GluteRose,
+                tint = SculptPalette.GluteRose.asText(),
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(10.dp))
@@ -332,6 +378,8 @@ private fun EstimateSummary(estimate: CycleEstimate?) {
         )
     }
 }
+
+private const val RECENT_STARTS = 3
 
 private fun formatLongDate(iso: String): String = runCatching {
     LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault()))

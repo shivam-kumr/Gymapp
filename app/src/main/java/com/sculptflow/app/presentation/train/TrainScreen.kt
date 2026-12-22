@@ -1,5 +1,10 @@
 package com.sculptflow.app.presentation.train
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.heightIn
 import com.sculptflow.app.presentation.components.CycleDayNoteCard
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ButtonDefaults
@@ -46,7 +51,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AcUnit
@@ -91,7 +95,9 @@ import com.sculptflow.app.designsystem.components.FittrWingDatePill
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
 import com.sculptflow.app.designsystem.components.MuscleFilterPill
 import com.sculptflow.app.designsystem.components.SplitPillSwitcher
+import com.sculptflow.app.designsystem.components.SculptBottomBarDefaults
 import com.sculptflow.app.designsystem.components.rememberBottomNavClearance
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
@@ -116,6 +122,8 @@ fun TrainScreen(
     onOpenUnlockedPerk: (BoyfriendPerk) -> Unit = {},
     onOpenAddExercises: (WorkoutDayType) -> Unit = {},
     onStartLiveWorkout: () -> Unit = {},
+    /** Set while a live workout for this day is running. */
+    liveStartedAtMs: Long? = null,
     modifier: Modifier = Modifier
 ) {
     val accent = LocalSplitAccent.current
@@ -196,19 +204,7 @@ fun TrainScreen(
                         label = "trainHeaderTitle",
                         modifier = Modifier.weight(1f)
                     ) { (_, label) ->
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.headlineLarge.let { base ->
-                                if (label.length > 9) {
-                                    base.copy(fontSize = 23.sp, lineHeight = 28.sp)
-                                } else {
-                                    base
-                                }
-                            },
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        FittedTitle(label)
                     }
 
                     Spacer(modifier = Modifier.width(10.dp))
@@ -300,7 +296,8 @@ fun TrainScreen(
                                         onEvent(TrainEvent.SelectDate(nextIso))
                                     }
                                 },
-                                canGoNext = canGoNext
+                                canGoNext = canGoNext,
+                                showIcon = false
                             )
 
                             DropdownMenu(
@@ -325,7 +322,7 @@ fun TrainScreen(
                                                     FontWeight.Medium
                                                 },
                                                 color = if (candidateIso == state.selectedDateIso) {
-                                                    accent.primary
+                                                    accent.text
                                                 } else {
                                                     MaterialTheme.colorScheme.onSurface
                                                 }
@@ -392,8 +389,10 @@ fun TrainScreen(
                 }
             }
 
-            // Animated Rest Day / Streak Freeze Recovery Banner
-            item(key = "status_banner_host") {
+            // Hero Summary Liquid Glass Card with Progress Ring & FlowRow Pills
+            // The banners live in the same item so they leave no empty gap while hidden.
+            item(key = "hero_card") {
+                // Animated Rest Day / Streak Freeze Recovery Banner
                 AnimatedVisibility(
                     visible = state.sessionStatus != SessionStatus.WORKOUT,
                     enter = SculptMotion.expandRevealEnter(reducedMotion),
@@ -401,6 +400,7 @@ fun TrainScreen(
                 ) {
                     val isFrozen = state.sessionStatus == SessionStatus.STREAK_FREEZE
                     Surface(
+                        modifier = Modifier.padding(bottom = 14.dp),
                         shape = SculptShapes.RowRadius,
                         color = if (isFrozen) {
                             Color(0xFF0EA5E9).copy(alpha = if (darkTheme) 0.20f else 0.12f)
@@ -423,7 +423,7 @@ fun TrainScreen(
                             Icon(
                                 imageVector = if (isFrozen) Icons.Rounded.AcUnit else Icons.Rounded.Hotel,
                                 contentDescription = null,
-                                tint = if (isFrozen) Color(0xFF38BDF8) else accent.primary,
+                                tint = if (isFrozen) Color(0xFF38BDF8) else accent.text,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
@@ -439,21 +439,18 @@ fun TrainScreen(
                         }
                     }
                 }
-            }
 
-            // Cycle-aware training (opt-in): a soft note on likely harder days, never a rule.
-            item(key = "cycle_day_note") {
+                // Cycle-aware training (opt-in): a soft note on likely harder days, never a rule.
                 AnimatedVisibility(
                     visible = state.cycleDayNote != null && state.sessionStatus == SessionStatus.WORKOUT,
                     enter = SculptMotion.expandRevealEnter(reducedMotion),
                     exit = SculptMotion.expandRevealExit(reducedMotion)
                 ) {
-                    state.cycleDayNote?.let { note -> CycleDayNoteCard(note = note) }
+                    state.cycleDayNote?.let { note ->
+                        Box(modifier = Modifier.padding(bottom = 14.dp)) { CycleDayNoteCard(note = note) }
+                    }
                 }
-            }
 
-            // Hero Summary Liquid Glass Card with Progress Ring & FlowRow Pills
-            item(key = "hero_card") {
                 LiquidGlassSurface(
                     shape = SculptShapes.CardRadius,
                     elevation = 10.dp
@@ -487,20 +484,21 @@ fun TrainScreen(
                                     Text(
                                         text = text,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = accent.primary,
+                                        color = accent.text,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
 
                                 val progressTitle = when {
-                                    state.isWorkoutComplete -> "Session Complete!"
+                                    !state.isLoaded -> "Loading your day"
+                                    state.isWorkoutComplete -> "Session complete!"
                                     state.selectedDayType == WorkoutDayType.STRETCH ->
                                         "${state.completedStretchCount} of ${state.mandatoryStretches.size} stretches"
                                     state.selectedDayType == WorkoutDayType.REST_CARDIO ->
                                         "Timed cardio session"
-                                    else ->
-                                        "${state.completedExerciseCount} of ${state.exercises.size} done"
+                                    state.hasLoggedWork -> "About ${state.estimatedMinutesLeft} min left"
+                                    else -> "About ${state.estimatedMinutesLeft} min"
                                 }
                                 AnimatedContent(
                                     targetState = progressTitle,
@@ -517,6 +515,7 @@ fun TrainScreen(
                                 }
 
                                 val subtitle = when {
+                                    !state.isLoaded -> " "
                                     state.selectedDayType == WorkoutDayType.STRETCH -> {
                                         val remaining = (state.mandatoryStretches.size - state.completedStretchCount)
                                             .coerceAtLeast(0)
@@ -526,12 +525,13 @@ fun TrainScreen(
                                             else -> "$remaining stretches left"
                                         }
                                     }
+                                    state.isWorkoutComplete -> "Everything on today's list is logged."
                                     state.selectedDayType == WorkoutDayType.REST_CARDIO ->
-                                        "Tap any cardio item to set your timer & duration."
-                                    state.mustExercisesRemaining > 0 ->
-                                        "${state.mustExercisesRemaining} Key Lift(s) left"
-                                    state.completedExerciseCount > 0 ->
-                                        "All Key Lifts done for today!"
+                                        "Tap any cardio item to set your timer and duration."
+                                    state.mustExercisesRemaining == 1 -> "1 key lift left"
+                                    state.mustExercisesRemaining > 1 ->
+                                        "${state.mustExercisesRemaining} key lifts left"
+                                    state.hasLoggedWork -> "All key lifts done for today!"
                                     else -> "Ready to lift"
                                 }
                                 AnimatedContent(
@@ -549,7 +549,7 @@ fun TrainScreen(
                                     Text(
                                         text = "${cycle.label}: ${cycle.guidance}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = accent.primary
+                                        color = accent.text
                                     )
                                 }
                             }
@@ -564,11 +564,15 @@ fun TrainScreen(
                             } else {
                                 state.exercises.size
                             }
-                            AnimatedWorkoutProgressRing(
-                                completed = ringDone,
-                                total = ringTotal,
-                                size = 84.dp
-                            )
+                            if (state.isLoaded) {
+                                AnimatedWorkoutProgressRing(
+                                    completed = ringDone,
+                                    total = ringTotal,
+                                    size = 72.dp
+                                )
+                            } else {
+                                Spacer(modifier = Modifier.size(72.dp))
+                            }
                         }
 
                         // The one primary action on Train: go into the focused live workout.
@@ -581,8 +585,8 @@ fun TrainScreen(
                         ) {
                             val liveLabel = when {
                                 state.isWorkoutComplete -> "Review workout"
-                                state.completedExerciseCount > 0 ->
-                                    "Resume workout  ·  ${state.completedExerciseCount}/${state.exercises.size}"
+                                liveStartedAtMs != null -> "Resume workout"
+                                state.hasLoggedWork -> "Continue workout"
                                 else -> "Start workout"
                             }
                             val ctaInteraction = remember { MutableInteractionSource() }
@@ -597,7 +601,7 @@ fun TrainScreen(
                                 shape = SculptShapes.PillRadius,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = ctaColor,
-                                    contentColor = Color.White
+                                    contentColor = accent.onPrimary
                                 ),
                                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
                                 modifier = Modifier
@@ -617,6 +621,9 @@ fun TrainScreen(
                                 ) { text ->
                                     Text(text = text, style = MaterialTheme.typography.titleMedium)
                                 }
+                                if (liveStartedAtMs != null && !state.isWorkoutComplete) {
+                                    LiveClock(startedAtMs = liveStartedAtMs)
+                                }
                             }
                         }
 
@@ -625,61 +632,22 @@ fun TrainScreen(
                             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
                         )
 
-                        // Lively color-coded 1-row Telemetry Strip with Stretch, Rest Timer & Hydration icons
+                        // One slim row of quick actions, each a full 48dp target.
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val stretchGreen = if (darkTheme) Color(0xFF34D399) else Color(0xFF059669)
+                            val stretchGreen = if (darkTheme) Color(0xFF34D399) else Color(0xFF047857)
                             if (state.selectedDayType != WorkoutDayType.STRETCH &&
                                 state.mandatoryStretches.isNotEmpty()
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { onEvent(TrainEvent.OpenStretchSheet(true)) }
-                                        .padding(vertical = 4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.AccessibilityNew,
-                                            contentDescription = null,
-                                            tint = stretchGreen,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Text(
-                                            text = "STRETCH",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                letterSpacing = 0.4.sp
-                                            ),
-                                            color = stretchGreen,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                    Text(
-                                        text = "${state.completedStretchCount}/${state.mandatoryStretches.size}",
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .padding(horizontal = 8.dp)
-                                        .width(0.9.dp)
-                                        .height(34.dp)
-                                        .background(MaterialTheme.colorScheme.outline)
+                                TrainQuickAction(
+                                    icon = Icons.Rounded.AccessibilityNew,
+                                    tint = stretchGreen,
+                                    title = "Stretch",
+                                    value = "${state.completedStretchCount}/${state.mandatoryStretches.size}",
+                                    onClick = { onEvent(TrainEvent.OpenStretchSheet(true)) },
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
 
@@ -687,123 +655,47 @@ fun TrainScreen(
                                 state.selectedDayType != WorkoutDayType.REST_CARDIO &&
                                 state.selectedDayType != WorkoutDayType.STRETCH
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            onEvent(
-                                                TrainEvent.StartTimer(
-                                                    seconds = state.defaultRestSeconds,
-                                                    label = "Rest Timer"
-                                                )
+                                TrainQuickAction(
+                                    icon = Icons.Rounded.Timer,
+                                    tint = accent.text,
+                                    title = "Rest",
+                                    value = "${state.defaultRestSeconds}s",
+                                    onClick = {
+                                        onEvent(
+                                            TrainEvent.StartTimer(
+                                                seconds = state.defaultRestSeconds,
+                                                label = "Rest"
                                             )
-                                        }
-                                        .padding(vertical = 4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Timer,
-                                            contentDescription = null,
-                                            tint = accent.primary,
-                                            modifier = Modifier.size(13.dp)
                                         )
-                                        Text(
-                                            text = "REST",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                letterSpacing = 0.4.sp
-                                            ),
-                                            color = accent.primary,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                    Text(
-                                        text = "${state.defaultRestSeconds}s",
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .padding(horizontal = 8.dp)
-                                        .width(0.9.dp)
-                                        .height(34.dp)
-                                        .background(MaterialTheme.colorScheme.outline)
+                                    },
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
 
-                            val waterBlue = Color(0xFF0EA5E9)
-                            Column(
+                            val waterBlue = Color(0xFF0EA5E9).asText()
+                            TrainQuickAction(
+                                icon = Icons.Rounded.WaterDrop,
+                                tint = waterBlue,
+                                title = "Water",
+                                value = "%.1fL".format(state.hydrationMl / 1000.0),
+                                onClick = { onEvent(TrainEvent.OpenHydrationSheet(true)) },
                                 modifier = Modifier
-                                    .weight(1.35f)
-                                    .padding(vertical = 2.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Row(
+                                    .weight(1f)
+                                    .semantics { contentDescription = "Hydration" }
+                            )
+                            IconButton(onClick = { onEvent(TrainEvent.AddHydration(250)) }) {
+                                Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .semantics { contentDescription = "Hydration" }
-                                        .clickable { onEvent(TrainEvent.OpenHydrationSheet(true)) },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF0EA5E9).copy(alpha = if (darkTheme) 0.20f else 0.12f)),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.WaterDrop,
-                                        contentDescription = null,
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = "Add 250 ml of water",
                                         tint = waterBlue,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    RollingNumericContent(
-                                        targetState = state.hydrationMl,
-                                        label = "headerHydrationMl",
-                                        ascendingByComparison = { o, n -> n >= o }
-                                    ) { ml ->
-                                        Text(
-                                            text = "%.1fL".format(ml / 1000.0),
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontWeight = FontWeight.ExtraBold,
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            color = waterBlue,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                                val addWaterInteraction = remember { MutableInteractionSource() }
-                                Surface(
-                                    shape = SculptShapes.PillRadius,
-                                    color = waterBlue.copy(alpha = if (darkTheme) 0.18f else 0.12f),
-                                    border = BorderStroke(0.9.dp, waterBlue.copy(alpha = 0.42f)),
-                                    modifier = Modifier
-                                        .sculptPressScale(addWaterInteraction, 0.92f)
-                                        .clip(SculptShapes.PillRadius)
-                                        .clickable(
-                                            interactionSource = addWaterInteraction,
-                                            indication = null
-                                        ) { onEvent(TrainEvent.AddHydration(250)) }
-                                ) {
-                                    Text(
-                                        text = "+ 250ml",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = waterBlue,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -820,28 +712,28 @@ fun TrainScreen(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(SculptShapes.InnerThumbRadius)
                                     .clickable { onEvent(TrainEvent.OpenRecap) },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = SculptShapes.InnerThumbRadius,
                                 color = SculptPalette.SuccessGreen.copy(alpha = 0.14f),
                                 border = BorderStroke(1.dp, SculptPalette.SuccessGreen.copy(alpha = 0.45f))
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.CheckCircle,
                                         contentDescription = null,
-                                        tint = SculptPalette.SuccessGreen,
+                                        tint = SculptPalette.SuccessGreen.asText(),
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "View Session Recap & Share",
+                                        text = "View recap and share",
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = SculptPalette.SuccessGreen,
+                                        color = SculptPalette.SuccessGreen.asText(),
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -973,11 +865,11 @@ fun TrainScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .sculptPressScale(addInteraction, 0.97f)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(SculptShapes.CardRadius)
                         .clickable(interactionSource = addInteraction, indication = null) {
                             onOpenAddExercises(state.selectedDayType)
                         },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = SculptShapes.CardRadius,
                     color = accent.softContainer.copy(alpha = if (darkTheme) 0.36f else 0.52f),
                     border = BorderStroke(1.dp, accent.primary.copy(alpha = 0.38f))
                 ) {
@@ -991,7 +883,7 @@ fun TrainScreen(
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = null,
-                            tint = accent.primary,
+                            tint = accent.text,
                             modifier = Modifier.size(19.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -1018,7 +910,7 @@ fun TrainScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 72.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = SculptBottomBarDefaults.TotalHeight + 8.dp)
         ) {
             RestTimerDock(
                 remainingSec = state.timerRemainingSec,
@@ -1048,6 +940,7 @@ fun TrainScreen(
         ExerciseGuideSheet(
             exercise = guideExercise,
             existingLog = state.logEntriesByExerciseId[guideExercise.id],
+            weightUnit = state.weightUnit,
             previousHint = state.previousHintsByGroup[guideExercise.prGroupId],
             selectedDateLabel = if (state.selectedDateIso != todayIso) displayDate else null,
             swappedFrom = state.swappedOriginalByDisplayedId[guideExercise.id],
@@ -1086,6 +979,7 @@ fun TrainScreen(
     state.activeRecap?.let { recap ->
         WorkoutRecapShareSheet(
             recap = recap,
+            weightUnit = state.weightUnit,
             onOpenUnlockedPerk = { perk ->
                 onEvent(TrainEvent.DismissRecap)
                 onOpenUnlockedPerk(perk)
@@ -1095,3 +989,75 @@ fun TrainScreen(
     }
 }
 
+/** The running workout's clock, on its own so only this text redraws each second. */
+@Composable
+private fun LiveClock(startedAtMs: Long) {
+    Text(
+        text = "  ·  ${formatElapsed(rememberElapsedSeconds(startedAtMs))}",
+        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+        maxLines = 1,
+        softWrap = false
+    )
+}
+
+@Composable
+private fun TrainQuickAction(
+    icon: ImageVector,
+    tint: Color,
+    title: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(SculptShapes.InnerThumbRadius)
+            .clickable(onClick = onClick)
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Column {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+/** One-line screen title at full size, stepped down only when it can't fit beside the streak and date. */
+@Composable
+private fun FittedTitle(text: String) {
+    val style = MaterialTheme.typography.headlineLarge
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val room = constraints.maxWidth
+        val fontSize = remember(text, room, style, measurer) {
+            (style.fontSize.value.toInt() downTo 16).firstOrNull { size ->
+                measurer.measure(text, style.copy(fontSize = size.sp), softWrap = false, maxLines = 1).size.width <= room
+            } ?: 16
+        }
+        Text(
+            text = text,
+            style = style.copy(fontSize = fontSize.sp),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}

@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.more
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
 import com.sculptflow.app.designsystem.components.SculptSwitch
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.SculptMotion
 import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
@@ -125,7 +126,7 @@ internal fun LazyListScope.bodyCheckInMetricTabsItem(
                                         .size(6.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (isSelected) Color.White else SculptPalette.SuccessGreen
+                                            if (isSelected) accent.onPrimary else SculptPalette.SuccessGreen
                                         )
                                 )
                             }
@@ -134,7 +135,7 @@ internal fun LazyListScope.bodyCheckInMetricTabsItem(
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 ),
-                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                color = if (isSelected) accent.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -175,14 +176,14 @@ internal fun LazyListScope.bodyCheckInMetricTabsItem(
                                         .size(6.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (isSelected) Color.White else SculptPalette.SuccessGreen
+                                            if (isSelected) accent.onPrimary else SculptPalette.SuccessGreen
                                         )
                                 )
                             } else {
                                 Icon(
                                     imageVector = Icons.Rounded.Height,
                                     contentDescription = null,
-                                    tint = if (isSelected) Color.White else accent.primary,
+                                    tint = if (isSelected) accent.onPrimary else accent.text,
                                     modifier = Modifier.size(15.dp)
                                 )
                             }
@@ -191,7 +192,7 @@ internal fun LazyListScope.bodyCheckInMetricTabsItem(
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 ),
-                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                color = if (isSelected) accent.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -294,7 +295,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                             Icon(
                                                 imageVector = Icons.Rounded.Info,
                                                 contentDescription = "How to measure ${type.label}",
-                                                tint = accent.primary,
+                                                tint = accent.text,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -309,11 +310,19 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                     )
                                 }
 
-                                AnimatedVisibility(
-                                    visible = isEnabled,
-                                    enter = expandVertically(SculptMotion.gentleSpring()) + fadeIn(tween(180)),
-                                    exit = shrinkVertically(tween(160)) + fadeOut(tween(120))
-                                ) {
+                                if (!isEnabled) {
+                                    val last = state.latestBodyEntry?.valueFor(type)
+                                    Text(
+                                        text = if (last != null) {
+                                            "Not logged yet. Move the dial, or switch on to log the same as last time."
+                                        } else {
+                                            "Not logged yet. Move the dial to your ${type.label.lowercase()}."
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Box(modifier = Modifier.alpha(if (isEnabled) 1f else 0.6f)) {
                                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         CurvedMetricDialSlider(
                                             value = displayVal,
@@ -368,7 +377,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                                     Icon(
                                                         imageVector = Icons.Rounded.Flag,
                                                         contentDescription = null,
-                                                        tint = SculptPalette.CardioPrimary,
+                                                        tint = SculptPalette.CardioPrimary.asText(),
                                                         modifier = Modifier.size(14.dp)
                                                     )
                                                     Text(
@@ -434,7 +443,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                                     },
                                                     colors = ButtonDefaults.buttonColors(
                                                         containerColor = accent.primary,
-                                                        contentColor = Color.White
+                                                        contentColor = accent.onPrimary
                                                     ),
                                                     modifier = Modifier.height(48.dp)
                                                 ) {
@@ -485,13 +494,13 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                                     Icon(
                                                         imageVector = Icons.Rounded.Check,
                                                         contentDescription = null,
-                                                        tint = SculptPalette.SuccessGreen,
+                                                        tint = SculptPalette.SuccessGreen.asText(),
                                                         modifier = Modifier.size(12.dp)
                                                     )
                                                     Text(
                                                         text = "Saved",
                                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                        color = SculptPalette.SuccessGreen
+                                                        color = SculptPalette.SuccessGreen.asText()
                                                     )
                                                 }
                                             }
@@ -528,7 +537,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                                         style = MaterialTheme.typography.labelMedium.copy(
                                                             fontWeight = FontWeight.Bold
                                                         ),
-                                                        color = if (sel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        color = if (sel) accent.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                                         maxLines = 1,
                                                         softWrap = false
@@ -552,7 +561,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(SculptShapes.InnerThumbRadius)
                                         .clickable { onToggleEnergyProfileDetails() }
                                         .padding(horizontal = 4.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -621,7 +630,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                                         fontWeight = FontWeight.Bold,
                                                         fontFeatureSettings = "tnum"
                                                     ),
-                                                    color = accent.primary
+                                                    color = accent.text
                                                 )
                                                 Surface(
                                                     shape = SculptShapes.PillRadius,
@@ -667,7 +676,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                                             style = MaterialTheme.typography.labelSmall.copy(
                                                                 fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
                                                             ),
-                                                            color = if (sel) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                            color = if (sel) accent.onPrimary else MaterialTheme.colorScheme.onSurface,
                                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                                         )
                                                     }
@@ -701,7 +710,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                                             style = MaterialTheme.typography.labelSmall.copy(
                                                                 fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
                                                             ),
-                                                            color = if (sel) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                            color = if (sel) accent.onPrimary else MaterialTheme.colorScheme.onSurface,
                                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                                         )
                                                     }

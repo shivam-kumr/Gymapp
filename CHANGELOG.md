@@ -1,5 +1,51 @@
 # Changelog
 
+## Unreleased — full UI/UX review pass
+
+Reviewed on a phone in dark and light mode, with generated training data (7 days to 6 months) as well as an almost empty app.
+
+### New
+- **New tab bar.** Floating bar with its own icon set, a clear selected state, the rest countdown on Train and a dot on Progress when a perk is ready.
+- **Thumb-zone controls in the live workout.** A bottom panel with weight (±2.5 kg / 5 lb) and rep steppers, "Complete set N", "Next: …", "Finish workout", Skip and a manual rest button. It hides while typing.
+- **Resume clock.** Train shows "Resume workout · 4:07" while a live workout is open, and "Continue workout" when some work is already logged.
+- **Date pickers** for the custom range and for comparing two body check-ins.
+- **Separate units.** Weight (kg/lbs) and height and measurements (cm/in) are now set independently.
+
+### Changed behaviour
+- **The rest timer follows Auto-Start everywhere.** "Done" on the lock screen used to start it always; now it does so only when Auto-Start Rest Timer is on. Rest never starts after the last set of the workout.
+- **Exercise cards:** tapping the card opens its sets, tapping the photo opens the form guide.
+- **Body Check-In** saves nothing until a value is moved or switched on, so last time's numbers are no longer logged by accident.
+- **Open sets follow today's weight.** After a set at 19.5 kg the next one is planned at 19.5 kg, not at last time's 12 kg. Eased (Hard) sets are never eased twice.
+- **Partly done exercises count as partly done:** "2 of 3 sets" with a partial ring, and a workout can be finished with sets still open.
+- **Perk rewards wait** until the workout is over and its recap is closed.
+
+### Fixed
+- **Body trend chart crash** when the change badge contained a percent sign.
+- **Cycle pattern was biased.** Different lifts that share a PR group used one baseline, so every part of the cycle could read above her usual. Each lift is now compared only with itself, against its own trend (so steady progress isn't read as a cycle effect), and the parts of the cycle balance around her average.
+- **Day label.** One extra exercise from another split no longer renames the day; the label moves only when the other split has more exercises logged.
+- **Volume** is calculated from the sets actually done, in Progress, the recap and Wrapped.
+- **"Save & Mark Complete"** ticks the open sets and keeps the ones already ticked. Undo brings back the previous sets.
+- **Quick taps on a stepper** are no longer lost.
+- **Units:** the form guide, recap, shared recap image and Sculpt Symmetry now follow the chosen units. The plate calculator is still in kg.
+- **Calendar:** rest days count as covered, and period starts show as dots.
+- **Dates** are readable everywhere instead of 2026-12-23.
+
+### Improved
+- **Train:** estimated time left, slimmer hero card, one row for Stretch, Rest and Water, a title that shrinks only when it must, no empty gap above the hero card, and "Loading your day" at start.
+- **Live workout:** the photo shrinks once lifting starts, the next set scrolls into view, and the rest timer says "Set 3 of 4 · name".
+- **Progress and Body:** shorter volume figures, no stubs for empty weeks, "Show all" for long history, vertical scrolling works over charts, unchanged values are neutral, and arm, thigh and neck gains are no longer red.
+- **More:** grouped into Workout, Reminders, Library, App, Data and privacy, and About; duplicate check-in row removed.
+- **Cycle settings:** logging comes first, the last three starts with "Show all", and a confirmation before removing one.
+- **Look and accessibility:** readable text colours in dark and light, consistent card shapes, larger touch targets (mostly 48dp), and sheets that stay below the status bar.
+
+### Under the hood
+- No database schema change. Removed the Haze blur library.
+- New app files: `SculptBottomBar`, `designsystem/icons`, `DateLabels`, `PastDatePickerDialog`, `VolumeLabel`. New colour helpers: `accent.text`, `asText()`, `readableOn()`.
+- Domain: `isFullyLogged`, `volumeKg`, `resolveDayType`, `setsRepsLabel`, `nextUpLabel`, `toggleAllSets`, `estimatedMinutesLeft`, `BodyHealthMetricEvaluation.inUnit`; `SetTargetPlanner.targetFor` takes today's sets; `CyclePatternAnalyzer` uses a Theil–Sen trend per exercise and no longer takes `groupOf`.
+- Tests: new `PartialSetsAndDayTypeTest` and `DayLabelRepositoryTest`; more cases for the cycle pattern, set targets and units; the app walkthrough test follows the new layout.
+- Not checked on a phone yet: opening sets by tapping a card, the reward waiting for the recap, the lock-screen controls and Restore from Backup.
+- Version is still 0.8.0 (versionCode 8).
+
 ## v0.8.0 — "Lock screen and your own rhythm"
 
 ### New

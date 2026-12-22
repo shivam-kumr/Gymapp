@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Height
@@ -41,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.domain.model.BodyEvaluationTone
 import com.sculptflow.domain.model.BodyHealthMetricEvaluation
@@ -258,7 +258,7 @@ internal fun MetabolicTargetsCard(
                     Icon(
                         imageVector = Icons.Rounded.Bolt,
                         contentDescription = null,
-                        tint = accentColor,
+                        tint = accentColor.asText(),
                         modifier = Modifier.size(18.dp)
                     )
                     Column {
@@ -284,7 +284,7 @@ internal fun MetabolicTargetsCard(
                     Text(
                         text = "Profile",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = accentColor,
+                        color = accentColor.asText(),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         maxLines = 1,
                         softWrap = false
@@ -328,7 +328,7 @@ internal fun MetabolicTargetsCard(
             ) {
                 Surface(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = SculptShapes.InnerThumbRadius,
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
                 ) {
                     Column(
@@ -352,7 +352,7 @@ internal fun MetabolicTargetsCard(
                 }
                 Surface(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = SculptShapes.InnerThumbRadius,
                     color = Color(0xFF0EA5E9).copy(alpha = 0.12f)
                 ) {
                     Row(
@@ -399,7 +399,7 @@ private fun MetabolicMiniCell(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = SculptShapes.InnerThumbRadius,
         color = if (highlighted) {
             accentColor.copy(alpha = 0.14f)
         } else {
@@ -417,7 +417,7 @@ private fun MetabolicMiniCell(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (highlighted) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (highlighted) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = value,

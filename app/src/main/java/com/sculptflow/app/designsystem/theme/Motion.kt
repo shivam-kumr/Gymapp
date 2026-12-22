@@ -33,13 +33,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
+/** One radius per role: 20 for cards, 12 for things inside a card, full pills for chips and buttons. */
 object SculptShapes {
     val SheetRadius = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     val CardRadius = RoundedCornerShape(20.dp)
-    val RowRadius = RoundedCornerShape(18.dp)
+    val RowRadius = CardRadius
     val InnerThumbRadius = RoundedCornerShape(12.dp)
     val PillRadius = RoundedCornerShape(999.dp)
-    val BadgeRadius = RoundedCornerShape(8.dp)
 }
 
 object SculptMotion {

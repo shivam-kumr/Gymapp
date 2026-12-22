@@ -57,8 +57,8 @@ fun SculptTheme(
 
     val colorScheme = if (darkTheme) {
         darkColorScheme(
-            primary = animatedAccent.primary,
-            onPrimary = Color.White,
+            primary = animatedAccent.text,
+            onPrimary = readableOn(animatedAccent.text),
             primaryContainer = animatedAccent.softContainer,
             onPrimaryContainer = animatedAccent.onSoftContainer,
             background = SculptPalette.CanvasDark,
@@ -76,8 +76,8 @@ fun SculptTheme(
             surfaceDim = SculptPalette.CanvasDark,
             // No tonal tint: Material's default tint would wash every elevated surface purple.
             surfaceTint = Color.Transparent,
-            secondary = animatedAccent.primary,
-            onSecondary = Color.White,
+            secondary = animatedAccent.text,
+            onSecondary = readableOn(animatedAccent.text),
             secondaryContainer = animatedAccent.softContainer,
             onSecondaryContainer = animatedAccent.onSoftContainer,
             tertiary = SculptPalette.GluteRose,
@@ -97,8 +97,8 @@ fun SculptTheme(
         )
     } else {
         lightColorScheme(
-            primary = animatedAccent.primary,
-            onPrimary = Color.White,
+            primary = animatedAccent.text,
+            onPrimary = readableOn(animatedAccent.text),
             primaryContainer = animatedAccent.softContainer,
             onPrimaryContainer = animatedAccent.onSoftContainer,
             background = SculptPalette.CanvasLight,
@@ -116,8 +116,8 @@ fun SculptTheme(
             surfaceDim = Color(0xFFE6E9EF),
             // No tonal tint: Material's default tint would wash every elevated surface purple.
             surfaceTint = Color.Transparent,
-            secondary = animatedAccent.primary,
-            onSecondary = Color.White,
+            secondary = animatedAccent.text,
+            onSecondary = readableOn(animatedAccent.text),
             secondaryContainer = animatedAccent.softContainer,
             onSecondaryContainer = animatedAccent.onSoftContainer,
             tertiary = SculptPalette.GluteRose,

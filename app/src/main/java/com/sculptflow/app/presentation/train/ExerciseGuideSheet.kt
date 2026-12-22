@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.domain.model.WeightUnit
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.rounded.ViewAgenda
 import com.sculptflow.app.designsystem.components.ExerciseDemoLoop
 import android.content.Intent
@@ -33,7 +35,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
@@ -102,6 +103,7 @@ import kotlin.math.roundToInt
 fun ExerciseGuideSheet(
     exercise: Exercise,
     existingLog: ExerciseLogEntry?,
+    weightUnit: WeightUnit = WeightUnit.KG,
     previousHint: PreviousPerformanceHint? = null,
     selectedDateLabel: String? = null,
     onDismiss: () -> Unit,
@@ -155,6 +157,7 @@ fun ExerciseGuideSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         shape = SculptShapes.SheetRadius,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -239,13 +242,13 @@ fun ExerciseGuideSheet(
                             Icon(
                                 imageVector = if (isPlayingLoop) Icons.Rounded.ViewAgenda else Icons.Rounded.PlayArrow,
                                 contentDescription = null,
-                                tint = if (isPlayingLoop) Color.White else accent.primary,
+                                tint = if (isPlayingLoop) accent.onPrimary else accent.text,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 text = if (isPlayingLoop) "Side by side" else "Play demo",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (isPlayingLoop) Color.White else accent.onSoftContainer,
+                                color = if (isPlayingLoop) accent.onPrimary else accent.onSoftContainer,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -300,7 +303,7 @@ fun ExerciseGuideSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .sculptPressScale(videoCardInteraction, 0.97f)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(SculptShapes.CardRadius)
                         .clickable(interactionSource = videoCardInteraction, indication = null) {
                             if (exercise.youtubeUrl.isNotBlank()) {
                                 runCatching {
@@ -310,7 +313,7 @@ fun ExerciseGuideSheet(
                                 }
                             }
                         },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = SculptShapes.CardRadius,
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
@@ -345,13 +348,13 @@ fun ExerciseGuideSheet(
                                 Icon(
                                     imageVector = Icons.Rounded.PlayArrow,
                                     contentDescription = "Watch video demo",
-                                    tint = Color.White,
+                                    tint = accent.onPrimary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     text = "Watch Form Video",
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White,
+                                    color = accent.onPrimary,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -383,7 +386,7 @@ fun ExerciseGuideSheet(
                             Icon(
                                 imageVector = Icons.Rounded.SwapHoriz,
                                 contentDescription = null,
-                                tint = accent.primary,
+                                tint = accent.text,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
@@ -437,7 +440,7 @@ fun ExerciseGuideSheet(
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.Undo,
                                             contentDescription = null,
-                                            tint = accent.primary,
+                                            tint = accent.text,
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Text(
@@ -445,7 +448,7 @@ fun ExerciseGuideSheet(
                                             style = MaterialTheme.typography.labelMedium.copy(
                                                 fontWeight = FontWeight.SemiBold
                                             ),
-                                            color = accent.primary,
+                                            color = accent.text,
                                             maxLines = 1,
                                             softWrap = false
                                         )
@@ -470,7 +473,7 @@ fun ExerciseGuideSheet(
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = FontWeight.SemiBold
                                         ),
-                                        color = accent.primary,
+                                        color = accent.text,
                                         maxLines = 1,
                                         softWrap = false,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -498,7 +501,7 @@ fun ExerciseGuideSheet(
                                     Surface(
                                         modifier = Modifier
                                             .sculptPressScale(altInteraction, 0.95f)
-                                            .clip(RoundedCornerShape(14.dp))
+                                            .clip(SculptShapes.CardRadius)
                                             .clickable(
                                                 interactionSource = altInteraction,
                                                 indication = null
@@ -506,7 +509,7 @@ fun ExerciseGuideSheet(
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 onSwapExercise(originalId, alt)
                                             },
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = SculptShapes.CardRadius,
                                         color = MaterialTheme.colorScheme.surface,
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                     ) {
@@ -536,7 +539,7 @@ fun ExerciseGuideSheet(
                                                 Text(
                                                     text = "Use Today • ${alt.muscleGroup.label}",
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = accent.primary,
+                                                    color = accent.text,
                                                     maxLines = 1,
                                                     softWrap = false
                                                 )
@@ -596,7 +599,7 @@ fun ExerciseGuideSheet(
                             Text(
                                 text = "HOW TO PERFORM",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = accent.primary
+                                color = accent.text
                             )
                             if (exercise.guidance.isNotBlank()) {
                                 Text(
@@ -619,7 +622,7 @@ fun ExerciseGuideSheet(
                     onClick = onAddToRoutine,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accent.primary,
-                        contentColor = Color.White
+                        contentColor = accent.onPrimary
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -642,7 +645,7 @@ fun ExerciseGuideSheet(
                     Text(
                         text = "Already added in: ${addedInDays.joinToString(", ") { it.label }}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = accent.primary
+                        color = accent.text
                     )
                 }
             } else if (!exercise.isPrePostStretch) {
@@ -710,7 +713,7 @@ fun ExerciseGuideSheet(
                             Text(
                                 text = "HOW TO PERFORM",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = accent.primary
+                                color = accent.text
                             )
                             if (exercise.guidance.isNotBlank()) {
                                 Text(
@@ -733,7 +736,7 @@ fun ExerciseGuideSheet(
                     onClick = onAddToRoutine,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accent.primary,
-                        contentColor = Color.White
+                        contentColor = accent.onPrimary
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -756,7 +759,7 @@ fun ExerciseGuideSheet(
                     Text(
                         text = "Already added in: ${addedInDays.joinToString(", ") { it.label }}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = accent.primary
+                        color = accent.text
                     )
                 }
             } else if (!exercise.isPrePostStretch) {
@@ -781,7 +784,7 @@ fun ExerciseGuideSheet(
                             ) { mins ->
                                 Text(
                                     text = "$mins min",
-                                    style = TabularDisplayStyle.copy(color = accent.primary),
+                                    style = TabularDisplayStyle.copy(color = accent.text),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -809,24 +812,39 @@ fun ExerciseGuideSheet(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "WEIGHT",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            RollingNumericContent(
+                                targetState = weightKg,
+                                label = "liftWeightKg",
+                                ascendingByComparison = { o, n -> n >= o }
+                            ) { kg ->
                                 Text(
-                                    text = "WEIGHT (KG)",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = "${weightUnit.formatValue(kg)} ${weightUnit.suffix}",
+                                    style = TabularDisplayStyle.copy(color = accent.text),
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
-                                previousHint?.let { hint ->
-                                    Text(
-                                        text = hint.formatLabel(),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
                             }
+                        }
+
+                        if (previousHint != null || weightKg > 0.0) {
                             Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                Text(
+                                    text = previousHint?.let { "Last: ${it.shortLabel(weightUnit)}" }.orEmpty(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 previousHint?.let { hint ->
                                     if (hint.weightKg != null || !hint.repsLabel.isNullOrBlank()) {
                                         Surface(
@@ -869,7 +887,7 @@ fun ExerciseGuideSheet(
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontWeight = FontWeight.Bold
                                             ),
-                                            color = accent.primary,
+                                            color = accent.text,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                             maxLines = 1,
                                             softWrap = false
@@ -884,25 +902,6 @@ fun ExerciseGuideSheet(
                                         Text("BW", maxLines = 1, softWrap = false)
                                     }
                                 }
-                                RollingNumericContent(
-                                    targetState = weightKg,
-                                    label = "liftWeightKg",
-                                    ascendingByComparison = { o, n -> n >= o }
-                                ) { kg ->
-                                    val formattedKg = if (kg <= 0.0) {
-                                        "0 kg"
-                                    } else if (kg % 1.0 == 0.0) {
-                                        "${kg.toInt()} kg"
-                                    } else {
-                                        "%.1f kg".format(kg)
-                                    }
-                                    Text(
-                                        text = formattedKg,
-                                        style = TabularDisplayStyle.copy(color = accent.primary),
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
                             }
                         }
 
@@ -910,19 +909,19 @@ fun ExerciseGuideSheet(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            listOf(
-                                -2.5 to "-2.5",
-                                -1.0 to "-1",
-                                1.0 to "+1",
-                                2.5 to "+2.5"
-                            ).forEach { (delta, lbl) ->
+                            // Steps in her own unit, so pounds stay on whole and half pounds.
+                            (if (weightUnit == WeightUnit.KG) {
+                                listOf(-2.5 to "-2.5", -1.0 to "-1", 1.0 to "+1", 2.5 to "+2.5")
+                            } else {
+                                listOf(-5.0 to "-5", -2.5 to "-2.5", 2.5 to "+2.5", 5.0 to "+5")
+                            }).forEach { (delta, lbl) ->
                                 SheetStepButton(
                                     label = lbl,
                                     modifier = Modifier.weight(1f),
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        val next = ((weightKg + delta) * 10.0).roundToInt() / 10.0
-                                        weightKg = next.coerceIn(0.0, 400.0)
+                                        val next = ((weightUnit.fromKg(weightKg) + delta) * 10.0).roundToInt() / 10.0
+                                        weightKg = weightUnit.toKg(next).coerceIn(0.0, 400.0)
                                     }
                                 )
                             }
@@ -1045,7 +1044,7 @@ fun ExerciseGuideSheet(
                             Text(
                                 text = "HOW TO PERFORM",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = accent.primary
+                                color = accent.text
                             )
                             if (exercise.guidance.isNotBlank()) {
                                 Text(
@@ -1089,7 +1088,7 @@ fun ExerciseGuideSheet(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accent.primary,
-                        contentColor = Color.White
+                        contentColor = accent.onPrimary
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1117,7 +1116,7 @@ fun ExerciseGuideSheet(
                         Text(
                             text = "STRETCH CUES",
                             style = MaterialTheme.typography.labelMedium,
-                            color = accent.primary
+                            color = accent.text
                         )
                         if (exercise.guidance.isNotBlank()) {
                             Text(
@@ -1182,7 +1181,7 @@ private fun PosePreviewCard(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = SculptShapes.CardRadius,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
@@ -1245,9 +1244,9 @@ private fun SheetStepButton(
         modifier = modifier
             .sculptPressScale(interaction, 0.92f)
             .height(44.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SculptShapes.InnerThumbRadius)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
+        shape = SculptShapes.InnerThumbRadius,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {

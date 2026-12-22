@@ -1,7 +1,11 @@
 package com.sculptflow.app.designsystem.theme
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import com.sculptflow.domain.model.WorkoutDayType
 
 object SculptPalette {
@@ -57,9 +61,44 @@ object SculptPalette {
 data class SplitAccent(
     val primary: Color,
     val softContainer: Color,
-    val onSoftContainer: Color,
-    val onPrimary: Color = Color.White
-)
+    val onSoftContainer: Color
+) {
+    /** The accent for words and icons. [primary] is for fills: as text it is too dim on dark cards. */
+    val text: Color get() = onSoftContainer
+
+    /** Words and icons on top of a [primary] fill: white, or dark ink on the light accents. */
+    val onPrimary: Color get() = readableOn(primary)
+}
+
+private const val MIN_WHITE_ON_FILL = 3.5f
+private const val MIN_TEXT_CONTRAST = 4.5f
+
+private fun contrastRatio(a: Color, b: Color): Float {
+    val la = a.luminance() + 0.05f
+    val lb = b.luminance() + 0.05f
+    return maxOf(la, lb) / minOf(la, lb)
+}
+
+/** White when it can be read on [fill], otherwise dark ink (Cardio, Peach and Freeze fills). */
+fun readableOn(fill: Color): Color =
+    if (contrastRatio(Color.White, fill.copy(alpha = 1f)) >= MIN_WHITE_ON_FILL) Color.White else SculptPalette.InkPrimaryLight
+
+/** Nudges a fill colour towards white (dark mode) or black (light mode) until it reads as text. */
+fun Color.asTextOn(darkTheme: Boolean): Color {
+    val surface = if (darkTheme) SculptPalette.SurfaceMutedDark else SculptPalette.CanvasLight
+    val towards = if (darkTheme) Color.White else Color.Black
+    var result = this
+    var step = 0
+    while (contrastRatio(result, surface) < MIN_TEXT_CONTRAST && step < 14) {
+        step += 1
+        result = lerp(this, towards, step * 0.06f)
+    }
+    return result
+}
+
+@Composable
+@ReadOnlyComposable
+fun Color.asText(): Color = asTextOn(LocalDarkTheme.current)
 
 fun WorkoutDayType.accentColors(darkTheme: Boolean): SplitAccent = when (this) {
     WorkoutDayType.STRETCH -> SplitAccent(

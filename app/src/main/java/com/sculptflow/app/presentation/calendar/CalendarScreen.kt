@@ -1,5 +1,10 @@
 package com.sculptflow.app.presentation.calendar
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.sculptflow.app.presentation.components.prettyDateLabel
+import com.sculptflow.domain.model.setsRepsLabel
+import com.sculptflow.domain.model.MuscleGroup
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
@@ -44,7 +49,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -93,6 +97,8 @@ import androidx.compose.ui.unit.sp
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
 import com.sculptflow.app.designsystem.components.MuscleFilterPill
 import com.sculptflow.app.designsystem.components.rememberBottomNavClearance
+import com.sculptflow.app.designsystem.theme.readableOn
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
@@ -181,7 +187,7 @@ fun CalendarScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.AcUnit,
                                     contentDescription = null,
-                                    tint = FreezeBlue,
+                                    tint = FreezeBlue.asText(),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
@@ -193,7 +199,7 @@ fun CalendarScreen(
                                 )
                             }
                             Text(
-                                text = "Use 1 of your ${freezeSummary.freezesRemaining} monthly Streak Freezes for $yesterdayIso, or mark it as a Rest Day.",
+                                text = "Use 1 of your ${freezeSummary.freezesRemaining} monthly Streak Freezes for ${prettyDateLabel(yesterdayIso)}, or mark it as a Rest Day.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -205,11 +211,11 @@ fun CalendarScreen(
                                     onClick = { onEvent(CalendarEvent.ApplyStreakFreeze(yesterdayIso)) },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = FreezeBlue,
-                                        contentColor = Color.White
+                                        contentColor = readableOn(FreezeBlue)
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(44.dp),
+                                        .height(48.dp),
                                     contentPadding = PaddingValues(horizontal = 10.dp)
                                 ) {
                                     Text("Use Freeze", maxLines = 1, softWrap = false)
@@ -218,7 +224,7 @@ fun CalendarScreen(
                                     onClick = { onEvent(CalendarEvent.MarkRestDay(yesterdayIso)) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(44.dp),
+                                        .height(48.dp),
                                     contentPadding = PaddingValues(horizontal = 10.dp)
                                 ) {
                                     Text("Mark Rest Day", maxLines = 1, softWrap = false)
@@ -251,7 +257,7 @@ fun CalendarScreen(
                         ) {
                             val flameColor = Color(0xFFF97316)
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = SculptShapes.InnerThumbRadius,
                                 color = flameColor.copy(alpha = if (darkTheme) 0.22f else 0.14f),
                                 modifier = Modifier.size(34.dp)
                             ) {
@@ -266,17 +272,17 @@ fun CalendarScreen(
                             }
                             Column {
                                 Text(
-                                    text = "${state.stats.currentStreakDays}d Streak",
+                                    text = "${state.stats.currentStreakDays}-day streak",
                                     style = TabularDisplayStyle.copy(
                                         fontSize = 15.5.sp,
                                         lineHeight = 19.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     ),
-                                    color = SculptPalette.CardioPrimary,
+                                    color = SculptPalette.CardioPrimary.asText(),
                                     maxLines = 2
                                 )
                                 Text(
-                                    text = "${state.stats.totalGymDays} gym days · ${state.stats.pullCount}/${state.stats.pushCount}/${state.stats.legsAndPeachCount}",
+                                    text = "${state.stats.totalGymDays} gym days",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2
@@ -296,7 +302,7 @@ fun CalendarScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = SculptShapes.InnerThumbRadius,
                                 color = RestLavender.copy(alpha = if (darkTheme) 0.22f else 0.14f),
                                 modifier = Modifier.size(34.dp)
                             ) {
@@ -304,20 +310,20 @@ fun CalendarScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.Bedtime,
                                         contentDescription = null,
-                                        tint = RestLavender,
+                                        tint = RestLavender.asText(),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
                             Column {
                                 Text(
-                                    text = "${state.stats.restDayCount} Rest Days",
+                                    text = if (state.stats.restDayCount == 1) "1 rest day" else "${state.stats.restDayCount} rest days",
                                     style = TabularDisplayStyle.copy(
                                         fontSize = 15.5.sp,
                                         lineHeight = 19.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     ),
-                                    color = RestLavender,
+                                    color = RestLavender.asText(),
                                     maxLines = 2
                                 )
                                 Text(
@@ -328,6 +334,15 @@ fun CalendarScreen(
                                 )
                             }
                         }
+                    }
+
+                    if (state.stats.totalGymDays > 0) {
+                        Text(
+                            text = "Pull ${state.stats.pullCount}  ·  Push ${state.stats.pushCount}  ·  " +
+                                "Legs & Peach ${state.stats.legsAndPeachCount}",
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
 
                     HorizontalDivider(
@@ -391,7 +406,7 @@ fun CalendarScreen(
                                         imageVector = Icons.Rounded.AcUnit,
                                         contentDescription = null,
                                         tint = if (isAvailable) {
-                                            FreezeBlue
+                                            FreezeBlue.asText()
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                                         },
@@ -419,7 +434,7 @@ fun CalendarScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "This Week",
+                            text = "This week, Mon to Sun",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
@@ -427,7 +442,7 @@ fun CalendarScreen(
                         Text(
                             text = "${state.thisWeekActiveCount}/7 days covered",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = accent.primary
+                            color = accent.text
                         )
                     }
 
@@ -456,7 +471,7 @@ fun CalendarScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .sculptPressScale(dotInteraction, 0.90f)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(SculptShapes.InnerThumbRadius)
                                     .clickable(
                                         interactionSource = dotInteraction,
                                         indication = null
@@ -468,7 +483,7 @@ fun CalendarScreen(
                                 Text(
                                     text = day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (isToday) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (isToday) accent.text else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Box(
                                     modifier = Modifier
@@ -491,7 +506,7 @@ fun CalendarScreen(
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = if (targetDotColor != Color.Transparent) Color.White
+                                        color = if (targetDotColor != Color.Transparent) readableOn(targetDotColor)
                                         else MaterialTheme.colorScheme.onSurface
                                     )
                                 }
@@ -637,14 +652,14 @@ fun CalendarScreen(
                                                     .weight(1f)
                                                     .aspectRatio(1f)
                                                     .sculptPressScale(cellInteraction, 0.90f)
-                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clip(SculptShapes.InnerThumbRadius)
                                                     .background(animatedCellColor)
                                                     .then(
                                                         if (borderStrokeColor != Color.Transparent) {
                                                             Modifier.border(
                                                                 width = if (isToday) 2.dp else 1.2.dp,
                                                                 color = borderStrokeColor,
-                                                                shape = RoundedCornerShape(12.dp)
+                                                                shape = SculptShapes.InnerThumbRadius
                                                             )
                                                         } else {
                                                             Modifier
@@ -669,20 +684,30 @@ fun CalendarScreen(
                                                         }
                                                     ),
                                                     color = if (isDarkFill) {
-                                                        Color.White
+                                                        readableOn(targetCellColor)
                                                     } else {
                                                         MaterialTheme.colorScheme.onSurface
                                                     }
                                                 )
-                                                if (log?.cyclePhaseTag != null) {
+                                                val isPeriodStart = cellIso in state.periodStartDates
+                                                if (isPeriodStart || log?.cyclePhaseTag != null) {
                                                     Box(
                                                         modifier = Modifier
+                                                            .then(
+                                                                if (isPeriodStart) {
+                                                                    Modifier.semantics {
+                                                                        contentDescription = "Period started"
+                                                                    }
+                                                                } else {
+                                                                    Modifier
+                                                                }
+                                                            )
                                                             .align(Alignment.BottomCenter)
                                                             .padding(bottom = 4.dp)
                                                             .size(5.dp)
                                                             .clip(CircleShape)
                                                             .background(
-                                                                if (isDarkFill) Color.White else CycleRose
+                                                                if (isDarkFill) readableOn(targetCellColor) else CycleRose
                                                             )
                                                     )
                                                 }
@@ -706,7 +731,9 @@ fun CalendarScreen(
                         CalendarLegendItem(color = accent.primary, label = "Workout")
                         CalendarLegendItem(color = FreezeBlue, label = "Freeze")
                         CalendarLegendItem(color = RestLavender, label = "Rest")
-                        CalendarLegendItem(color = CycleRose, label = "Cycle")
+                        if (state.showsCycleMarks) {
+                            CalendarLegendItem(color = CycleRose, label = "Cycle")
+                        }
                     }
                 }
             }
@@ -717,6 +744,8 @@ fun CalendarScreen(
         CalendarDayActionSheet(
             dateIso = state.selectedDateIso,
             log = state.selectedDayLog,
+            isPeriodStart = state.selectedDateIso in state.periodStartDates,
+            weightUnit = state.weightUnit,
             freezesRemaining = freezeSummary.freezesRemaining,
             frozenDates = freezeSummary.frozenDates,
             onDismiss = { onEvent(CalendarEvent.CloseDateSheet) },
@@ -793,6 +822,8 @@ private fun CalendarSplitFilterChips(
 private fun CalendarDayActionSheet(
     dateIso: String,
     log: DailyWorkoutLog?,
+    isPeriodStart: Boolean,
+    weightUnit: WeightUnit,
     freezesRemaining: Int,
     frozenDates: Set<String>,
     onDismiss: () -> Unit,
@@ -816,6 +847,7 @@ private fun CalendarDayActionSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         shape = SculptShapes.SheetRadius,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -833,10 +865,14 @@ private fun CalendarDayActionSheet(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
+            if (isPeriodStart) {
+                CalendarLegendItem(color = CycleRose, label = "Period started this day")
+            }
+
             when {
                 log?.isStreakFrozen == true -> {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = SculptShapes.CardRadius,
                         color = FreezeBlue.copy(alpha = 0.14f),
                         border = BorderStroke(1.dp, FreezeBlue.copy(alpha = 0.45f))
                     ) {
@@ -847,7 +883,7 @@ private fun CalendarDayActionSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.AcUnit, contentDescription = null, tint = FreezeBlue)
+                            Icon(Icons.Rounded.AcUnit, contentDescription = null, tint = FreezeBlue.asText())
                             Text(
                                 text = "Streak Freeze active — your continuous streak was protected on this day.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -858,7 +894,7 @@ private fun CalendarDayActionSheet(
                 }
                 log?.isRestDay == true -> {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = SculptShapes.CardRadius,
                         color = RestLavender.copy(alpha = 0.14f),
                         border = BorderStroke(1.dp, RestLavender.copy(alpha = 0.45f))
                     ) {
@@ -869,7 +905,7 @@ private fun CalendarDayActionSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.Hotel, contentDescription = null, tint = RestLavender)
+                            Icon(Icons.Rounded.Hotel, contentDescription = null, tint = RestLavender.asText())
                             Text(
                                 text = "Marked as Rest Day — intentional recovery logged.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -882,7 +918,7 @@ private fun CalendarDayActionSheet(
                     Text(
                         text = "${log.dayType.label} • ${log.completedCount} completed",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = accent.primary
+                        color = accent.text
                     )
                     log.completedExercises.forEach { entry ->
                         Row(
@@ -898,18 +934,22 @@ private fun CalendarDayActionSheet(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.width(12.dp))
-                            val metric = buildString {
-                                entry.weightKg?.takeIf { it > 0 }?.let {
-                                    append(if (it % 1.0 == 0.0) "${it.toInt()}kg " else "${it}kg ")
-                                }
-                                entry.completedSets?.let { append("${it}×") }
-                                append(entry.completedReps ?: "")
-                            }.ifBlank { "Done" }
+                            val isTimed = entry.muscleGroup == MuscleGroup.CARDIO
+                            val metric = listOfNotNull(
+                                entry.weightKg?.takeIf { it > 0 }
+                                    ?.let { "${weightUnit.formatValue(it)} ${weightUnit.suffix}" },
+                                (if (isTimed) entry.completedReps else setsRepsLabel(entry.completedSets, entry.completedReps))
+                                    ?.takeIf { it.isNotBlank() }
+                            ).joinToString("\n").ifBlank { "Done" }
                             Text(
                                 text = metric,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = accent.primary,
-                                maxLines = 1,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = accent.text,
+                                textAlign = TextAlign.End,
+                                maxLines = 2,
                                 softWrap = false
                             )
                         }
@@ -933,7 +973,7 @@ private fun CalendarDayActionSheet(
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accent.primary,
-                    contentColor = Color.White
+                    contentColor = accent.onPrimary
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -960,7 +1000,7 @@ private fun CalendarDayActionSheet(
                     onClick = onMarkRestDay,
                     modifier = Modifier
                         .weight(1f)
-                        .height(46.dp),
+                        .height(48.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp)
                 ) {
                     Icon(Icons.Rounded.Hotel, contentDescription = null, modifier = Modifier.size(17.dp))
@@ -977,13 +1017,13 @@ private fun CalendarDayActionSheet(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(46.dp),
+                        .height(48.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.AcUnit,
                         contentDescription = null,
-                        tint = if (canApplyFreeze) FreezeBlue else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (canApplyFreeze) FreezeBlue.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(17.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
@@ -1010,7 +1050,7 @@ private fun CalendarDayActionSheet(
                         Icon(
                             imageVector = Icons.Rounded.Favorite,
                             contentDescription = null,
-                            tint = CycleRose,
+                            tint = CycleRose.asText(),
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
@@ -1023,9 +1063,9 @@ private fun CalendarDayActionSheet(
                         Text(
                             text = "Clear",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = CycleRose,
+                            color = CycleRose.asText(),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(SculptShapes.PillRadius)
                                 .clickable { onSetCyclePhase(null) }
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
@@ -1038,14 +1078,14 @@ private fun CalendarDayActionSheet(
                     items(CycleEnergyTag.entries) { tag ->
                         val selected = log?.cyclePhaseTag == tag
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
+                            shape = SculptShapes.PillRadius,
                             color = if (selected) CycleRose else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
                             border = BorderStroke(
                                 width = 1.dp,
                                 color = if (selected) CycleRose else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
                             ),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(SculptShapes.PillRadius)
                                 .clickable {
                                     onSetCyclePhase(if (selected) null else tag)
                                 }
@@ -1064,7 +1104,7 @@ private fun CalendarDayActionSheet(
 
                 log?.cyclePhaseTag?.let { activeTag ->
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = SculptShapes.InnerThumbRadius,
                         color = CycleRose.copy(alpha = 0.12f),
                         border = BorderStroke(1.dp, CycleRose.copy(alpha = 0.35f))
                     ) {
@@ -1116,6 +1156,7 @@ internal fun MonthlyWrappedModal(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         shape = SculptShapes.SheetRadius,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -1143,7 +1184,7 @@ internal fun MonthlyWrappedModal(
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
                             contentDescription = null,
-                            tint = accentColor,
+                            tint = accentColor.asText(),
                             modifier = Modifier
                                 .padding(8.dp)
                                 .size(18.dp)
@@ -1199,7 +1240,7 @@ internal fun MonthlyWrappedModal(
             }
 
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = SculptShapes.CardRadius,
                 color = softAccentColor,
                 border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f))
             ) {
@@ -1216,7 +1257,7 @@ internal fun MonthlyWrappedModal(
                         Icon(
                             imageVector = Icons.Rounded.Timeline,
                             contentDescription = null,
-                            tint = accentColor,
+                            tint = accentColor.asText(),
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
@@ -1228,7 +1269,7 @@ internal fun MonthlyWrappedModal(
                     Text(
                         text = "${weightUnit.fromKg(wrapped.totalVolumeKg).toInt()} ${weightUnit.suffix}",
                         style = TabularDisplayStyle.copy(fontSize = 26.sp, fontWeight = FontWeight.ExtraBold),
-                        color = accentColor
+                        color = accentColor.asText()
                     )
                     Text(
                         text = wrapped.tonnageAnalogy,
@@ -1239,7 +1280,7 @@ internal fun MonthlyWrappedModal(
             }
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = SculptShapes.CardRadius,
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
             ) {
@@ -1286,7 +1327,7 @@ private fun WrappedMetricTile(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = SculptShapes.CardRadius,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
     ) {
@@ -1299,7 +1340,7 @@ private fun WrappedMetricTile(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = accentColor,
+                tint = accentColor.asText(),
                 modifier = Modifier.size(16.dp)
             )
             Text(

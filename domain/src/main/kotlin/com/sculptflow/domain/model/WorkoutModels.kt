@@ -172,7 +172,75 @@ data class ExerciseLogEntry(
     val setsDetail: List<WorkoutSetEntry> = emptyList(),
     /** How the exercise felt today (Easy / Right / Hard), or null when she didn't rate it. */
     val effort: EffortRating? = null
-)
+) {
+    /**
+     * The whole exercise is done: every planned set is ticked, or it was ticked as a whole.
+     * [isCompleted] only says that something was logged, so 2 of 4 sets still count for volume
+     * and records without the exercise reading as finished.
+     */
+    val isFullyLogged: Boolean
+        get() = isCompleted && setsDetail.all { it.isCompleted }
+
+    /**
+     * Weight moved in this exercise, from the sets that were really ticked. Falls back to
+     * sets x average reps x weight for entries saved without per-set detail.
+     */
+    fun volumeKg(defaultSets: Int, defaultReps: Int): Double {
+        if (muscleGroup == MuscleGroup.CARDIO) return 0.0
+        val reps = averageReps(completedReps) ?: defaultReps
+        val weight = weightKg ?: 0.0
+        val ticked = setsDetail.filter { it.isCompleted }
+        return if (ticked.isNotEmpty()) {
+            ticked.sumOf { (it.weightKg ?: weight) * (it.reps ?: reps) }
+        } else {
+            (completedSets ?: defaultSets) * reps * weight
+        }
+    }
+}
+
+/** Average of the numbers in a reps label such as "12,10,8", or null when there are none. */
+fun averageReps(label: String?): Int? =
+    label?.let { raw -> Regex("\\d+").findAll(raw).mapNotNull { it.value.toIntOrNull() }.toList() }
+        ?.takeIf { it.isNotEmpty() }
+        ?.average()
+        ?.toInt()
+
+/** "11" when every set matched, otherwise "12, 10, 8". */
+fun compactReps(label: String?): String {
+    val values = label.orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    return if (values.distinct().size == 1) values.first() else values.joinToString(", ")
+}
+
+/** Readable sets and reps: "3 × 11" when every set matched, otherwise "12, 10, 8 reps". */
+fun setsRepsLabel(sets: Int?, reps: String?): String {
+    val values = reps.orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    return when {
+        values.isEmpty() -> sets?.let { if (it == 1) "1 set" else "$it sets" }.orEmpty()
+        values.distinct().size > 1 -> "${values.joinToString(", ")} reps"
+        else -> "${sets ?: values.size} × ${values.first()}"
+    }
+}
+
+private fun WorkoutDayType.mergedSplit(): WorkoutDayType = when (this) {
+    WorkoutDayType.PEACH_A, WorkoutDayType.PEACH_B -> WorkoutDayType.LEGS
+    else -> this
+}
+
+/**
+ * Which split a day belongs to. With nothing logged yet it follows the tab she picked. Once there
+ * is work logged, one extra exercise from another split never renames the day: the label only
+ * moves when the other split has more exercises logged.
+ */
+fun resolveDayType(
+    current: WorkoutDayType,
+    requested: WorkoutDayType,
+    loggedTypes: List<WorkoutDayType>
+): WorkoutDayType {
+    if (loggedTypes.isEmpty() || current.mergedSplit() == requested.mergedSplit()) return requested
+    val forRequested = loggedTypes.count { it.mergedSplit() == requested.mergedSplit() }
+    val forCurrent = loggedTypes.count { it.mergedSplit() == current.mergedSplit() }
+    return if (forRequested > forCurrent) requested else current
+}
 
 enum class CycleEnergyTag(val label: String, val guidance: String) {
     PERIOD("Period", "Honor lower energy & expect normal +0.5-1.5 kg scale water shifts."),

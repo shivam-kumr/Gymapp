@@ -41,7 +41,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -102,6 +101,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
+import com.sculptflow.app.designsystem.theme.readableOn
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.SculptMotion
@@ -235,7 +236,7 @@ fun CurvedMetricDialSlider(
                 horizontalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(SculptShapes.CardRadius)
                     .let { m ->
                         if (allowManualTyping) {
                             m.clickable {
@@ -264,7 +265,7 @@ fun CurvedMetricDialSlider(
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold
                         ),
-                        color = accentColor,
+                        color = accentColor.asText(),
                         modifier = Modifier.padding(bottom = 7.dp),
                         maxLines = 1
                     )
@@ -329,7 +330,7 @@ fun CurvedMetricDialSlider(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accentColor,
-                        contentColor = Color.White
+                        contentColor = readableOn(accentColor)
                     ),
                     modifier = Modifier.height(48.dp)
                 ) {
@@ -343,7 +344,7 @@ fun CurvedMetricDialSlider(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(152.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .clip(SculptShapes.CardRadius)
                 .pointerInput(minValue, maxValue, step, pxPerStep) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -720,7 +721,7 @@ fun FittrVerticalHeightPicker(
                         Text(
                             text = "ft",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = accentColor,
+                            color = accentColor.asText(),
                             modifier = Modifier.padding(bottom = 6.dp)
                         )
                         Spacer(modifier = Modifier.width(2.dp))
@@ -736,7 +737,7 @@ fun FittrVerticalHeightPicker(
                         Text(
                             text = "in",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = accentColor,
+                            color = accentColor.asText(),
                             modifier = Modifier.padding(bottom = 6.dp)
                         )
                     }
@@ -757,7 +758,7 @@ fun FittrVerticalHeightPicker(
                         Text(
                             text = "cm",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = accentColor,
+                            color = accentColor.asText(),
                             modifier = Modifier.padding(bottom = 6.dp)
                         )
                     }
@@ -797,9 +798,9 @@ fun FittrVerticalHeightPicker(
                 modifier = Modifier
                     .width(142.dp)
                     .height(250.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(SculptShapes.CardRadius)
                     .background(rulerBgTint)
-                    .border(0.9.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                    .border(0.9.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f), SculptShapes.CardRadius)
                     .pointerInput(pxPerCm) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
@@ -1038,7 +1039,7 @@ fun AnyDateCalendarCard(
                     Icon(
                         imageVector = Icons.Rounded.CalendarMonth,
                         contentDescription = "Pick any date",
-                        tint = accentColor,
+                        tint = accentColor.asText(),
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1219,7 +1220,7 @@ private fun InlineMonthGridPicker(
                     Text(
                         text = "Jump to Today",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = accentColor
+                        color = accentColor.asText()
                     )
                 }
             }
@@ -1265,9 +1266,9 @@ private fun InlineMonthGridPicker(
                             label = "calDayBg"
                         )
                         val fgColor = when {
-                            isSelected -> Color.White
+                            isSelected -> readableOn(accentColor)
                             isFuture -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f)
-                            isTodayCell -> accentColor
+                            isTodayCell -> accentColor.asText()
                             else -> MaterialTheme.colorScheme.onSurface
                         }
 
@@ -1300,7 +1301,7 @@ private fun InlineMonthGridPicker(
                                             .size(5.dp)
                                             .clip(CircleShape)
                                             .background(
-                                                if (isSelected) Color.White else SculptPalette.SuccessGreen
+                                                if (isSelected) readableOn(accentColor) else SculptPalette.SuccessGreen
                                             )
                                     )
                                 }
@@ -1335,7 +1336,7 @@ fun MeasurementGuideDialog(
                     Icon(
                         imageVector = Icons.Rounded.Info,
                         contentDescription = null,
-                        tint = accentColor
+                        tint = accentColor.asText()
                     )
                 }
             }
@@ -1352,7 +1353,7 @@ fun MeasurementGuideDialog(
                     Text(
                         text = "PLACEMENT",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = accentColor
+                        color = accentColor.asText()
                     )
                     Text(
                         text = guide.howToMeasure,
@@ -1364,7 +1365,7 @@ fun MeasurementGuideDialog(
                     Text(
                         text = "CONSISTENCY TIP",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = SculptPalette.SuccessGreen
+                        color = SculptPalette.SuccessGreen.asText()
                     )
                     Text(
                         text = guide.consistencyTip,
@@ -1376,7 +1377,7 @@ fun MeasurementGuideDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Got it", color = accentColor, fontWeight = FontWeight.Bold)
+                Text("Got it", color = accentColor.asText(), fontWeight = FontWeight.Bold)
             }
         }
     )

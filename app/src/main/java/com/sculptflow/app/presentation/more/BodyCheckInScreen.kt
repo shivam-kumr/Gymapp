@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.more
 
+import kotlin.math.abs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -130,11 +131,12 @@ fun BodyCheckInScreen(
     // Canonical metric values in kg / cm held for the currently selected date
     val enabledMetrics = remember {
         mutableStateMapOf<BodyMetricType, Boolean>().apply {
-            BodyMetricType.entries.forEach { type ->
-                this[type] = (type == (initialMetric ?: BodyMetricType.WEIGHT))
-            }
+            BodyMetricType.entries.forEach { type -> this[type] = false }
         }
     }
+    // Values she set for a day without a check-in. Nothing is logged until she moves a dial or
+    // switches a metric on, so a starting value can never be saved as if it were hers.
+    val touchedMetrics = remember { mutableStateMapOf<BodyMetricType, Boolean>() }
     val canonicalValues = remember {
         mutableStateMapOf<BodyMetricType, Double>().apply {
             BodyMetricType.entries.forEach { type ->
@@ -206,6 +208,7 @@ fun BodyCheckInScreen(
     LaunchedEffect(selectedDateIso, state.bodyEntries) {
         val existingOnDate = entriesByDate[selectedDateIso]
         if (existingOnDate != null) {
+            touchedMetrics.clear()
             BodyMetricType.entries.forEach { type ->
                 val v = existingOnDate.valueFor(type)
                 enabledMetrics[type] = v != null
@@ -219,12 +222,14 @@ fun BodyCheckInScreen(
             }
             notesInput = existingOnDate.notes
         } else {
-            val activeMetricType = (activeTab as? CheckInPickerTab.Metric)?.type ?: BodyMetricType.WEIGHT
             BodyMetricType.entries.forEach { type ->
-                enabledMetrics[type] = (type == activeMetricType)
-                canonicalValues[type] = state.latestBodyEntry?.valueFor(type)
-                    ?: canonicalValues[type]
-                    ?: type.defaultSeedValue
+                val touched = touchedMetrics[type] == true
+                enabledMetrics[type] = touched
+                if (!touched) {
+                    canonicalValues[type] = state.latestBodyEntry?.valueFor(type)
+                        ?: canonicalValues[type]
+                        ?: type.defaultSeedValue
+                }
             }
             notesInput = ""
         }
@@ -264,7 +269,7 @@ fun BodyCheckInScreen(
                 }
                 Text(
                     text = "Body Check-In",
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -298,7 +303,7 @@ fun BodyCheckInScreen(
                     Icon(
                         imageVector = Icons.Rounded.Straighten,
                         contentDescription = "Toggle units",
-                        tint = accent.primary,
+                        tint = accent.text,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
@@ -389,8 +394,18 @@ fun BodyCheckInScreen(
             haptic = haptic,
             reducedMotion = reducedMotion,
             onEvent = onEvent,
-            onSetMetricEnabled = { type, checked -> enabledMetrics[type] = checked },
-            onSetMetricValue = { type, canonical -> canonicalValues[type] = canonical },
+            onSetMetricEnabled = { type, checked ->
+                enabledMetrics[type] = checked
+                if (entriesByDate[selectedDateIso] == null) touchedMetrics[type] = checked
+            },
+            onSetMetricValue = { type, canonical ->
+                val changed = abs(canonical - (canonicalValues[type] ?: Double.NaN)).let { it.isNaN() || it > 0.04 }
+                canonicalValues[type] = canonical
+                if (changed) {
+                    enabledMetrics[type] = true
+                    if (entriesByDate[selectedDateIso] == null) touchedMetrics[type] = true
+                }
+            },
             onOpenGuide = { type -> activeGuideType = type },
             onToggleGoalEditor = { initialText ->
                 goalFieldText = initialText
@@ -537,7 +552,7 @@ fun BodyCheckInScreen(
                         enabled = stickyActiveTypes.isNotEmpty() || photoUriDraft != null || hasModifiedHeightProfile,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = accent.primary,
-                            contentColor = Color.White
+                            contentColor = accent.onPrimary
                         ),
                         modifier = Modifier
                             .fillMaxWidth()

@@ -5,53 +5,25 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ShowChart
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -61,8 +33,6 @@ import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,16 +41,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -90,15 +55,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.sculptflow.app.designsystem.components.AmbientAuraBackground
-import com.sculptflow.app.designsystem.components.LocalHazeState
-import com.sculptflow.app.designsystem.theme.LocalDarkTheme
+import com.sculptflow.app.designsystem.components.SculptBottomBar
+import com.sculptflow.app.designsystem.components.SculptBottomBarDefaults
+import com.sculptflow.app.designsystem.components.SculptTab
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
-import com.sculptflow.app.designsystem.theme.LocalSplitAccent
 import com.sculptflow.app.designsystem.theme.SculptMotion
 import com.sculptflow.app.designsystem.theme.SculptPalette
-import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.app.designsystem.theme.SculptTheme
-import com.sculptflow.app.designsystem.theme.sculptPressScale
 import com.sculptflow.app.di.AppContainer
 import com.sculptflow.app.platform.GymReminderScheduler
 import com.sculptflow.app.platform.RestTimerService
@@ -124,11 +87,6 @@ import com.sculptflow.app.presentation.train.TrainViewModel
 import com.sculptflow.domain.model.AppThemeMode
 import com.sculptflow.domain.model.BodyMetricType
 import com.sculptflow.domain.model.BoyfriendPerk
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.serialization.Serializable
 import com.sculptflow.domain.usecase.PersonalRecordHit
 import com.sculptflow.app.presentation.train.LiveWorkoutScreen
@@ -211,8 +169,8 @@ private fun SculptFlowRoot(container: AppContainer) {
     val context = LocalContext.current
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
-    val hazeState = rememberHazeState()
     var pendingCelebrationPerk by remember { mutableStateOf<BoyfriendPerk?>(null) }
+    var heldPerk by remember { mutableStateOf<BoyfriendPerk?>(null) }
     var pendingRecord by remember { mutableStateOf<PersonalRecordHit?>(null) }
     // null = still checking; first open only shows the welcome to people with no workouts yet.
     var showWelcome by remember { mutableStateOf<Boolean?>(null) }
@@ -301,11 +259,26 @@ private fun SculptFlowRoot(container: AppContainer) {
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed && effect.undoExercise != null) {
-                        trainViewModel.onEvent(TrainEvent.ToggleExercise(effect.undoExercise))
+                        trainViewModel.onEvent(
+                            if (effect.undoSets.isEmpty()) {
+                                TrainEvent.ToggleExercise(effect.undoExercise)
+                            } else {
+                                TrainEvent.SaveExerciseSets(
+                                    exercise = effect.undoExercise,
+                                    sets = effect.undoSets,
+                                    startRestIfNewlyCompleted = false
+                                )
+                            }
+                        )
                     }
                 }
                 is TrainEffect.OpenScratchCard -> {
-                    pendingCelebrationPerk = effect.perk
+                    // Never cover a running workout with a full-screen reward: keep it for the end.
+                    if (container.liveWorkout.session.value != null) {
+                        heldPerk = effect.perk
+                    } else {
+                        pendingCelebrationPerk = effect.perk
+                    }
                 }
                 is TrainEffect.PersonalRecord -> {
                     pendingRecord = effect.hit
@@ -384,6 +357,19 @@ private fun SculptFlowRoot(container: AppContainer) {
         }
     }
 
+    // A reward earned mid-workout shows once the workout is over and its recap has been closed.
+    val isRecapOpen by remember(trainViewModel) {
+        trainViewModel.uiState.map { it.activeRecap != null }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
+    LaunchedEffect(liveSession == null, isRecapOpen, heldPerk) {
+        val perk = heldPerk ?: return@LaunchedEffect
+        if (liveSession != null || isRecapOpen) return@LaunchedEffect
+        // Finishing opens the recap a moment later; let it go first.
+        delay(900L)
+        heldPerk = null
+        pendingCelebrationPerk = perk
+    }
+
     LaunchedEffect(Unit) {
         libraryViewModel.messages.collect { message ->
             snackbarHostState.currentSnackbarData?.dismiss()
@@ -418,299 +404,293 @@ private fun SculptFlowRoot(container: AppContainer) {
             else -> null
         }
 
-        CompositionLocalProvider(LocalHazeState provides hazeState) {
-            AmbientAuraBackground(
-                activeDayType = trainDayType,
-                overridePrimaryAccent = activeRoutePrimary,
-                overrideSecondaryAccent = activeRouteSecondary
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    // Content extends edge-to-edge under the compact fixed Liquid Glass bottom bar
-                    NavHost(
-                        navController = navController,
-                        startDestination = TrainRoute,
-                        enterTransition = {
-                            val from = routeOrder(initialState.destination.route)
-                            val to = routeOrder(targetState.destination.route)
-                            SculptMotion.navEnter(forward = to >= from, reducedMotion = reducedMotion)
-                        },
+        AmbientAuraBackground(
+            activeDayType = trainDayType,
+            overridePrimaryAccent = activeRoutePrimary,
+            overrideSecondaryAccent = activeRouteSecondary
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Content extends edge-to-edge under the floating tab bar
+                NavHost(
+                    navController = navController,
+                    startDestination = TrainRoute,
+                    enterTransition = {
+                        val from = routeOrder(initialState.destination.route)
+                        val to = routeOrder(targetState.destination.route)
+                        SculptMotion.navEnter(forward = to >= from, reducedMotion = reducedMotion)
+                    },
+                    exitTransition = {
+                        val from = routeOrder(initialState.destination.route)
+                        val to = routeOrder(targetState.destination.route)
+                        SculptMotion.navExit(forward = to >= from, reducedMotion = reducedMotion)
+                    },
+                    popEnterTransition = {
+                        SculptMotion.navPopEnter(reducedMotion = reducedMotion)
+                    },
+                    popExitTransition = {
+                        SculptMotion.navPopExit(reducedMotion = reducedMotion)
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                ) {
+                    composable<TrainRoute>(
                         exitTransition = {
-                            val from = routeOrder(initialState.destination.route)
-                            val to = routeOrder(targetState.destination.route)
-                            SculptMotion.navExit(forward = to >= from, reducedMotion = reducedMotion)
+                            if (targetState.destination.hasRoute<LiveWorkoutRoute>()) {
+                                SculptMotion.modalBackdropExit(reducedMotion)
+                            } else {
+                                val from = routeOrder(initialState.destination.route)
+                                val to = routeOrder(targetState.destination.route)
+                                SculptMotion.navExit(forward = to >= from, reducedMotion = reducedMotion)
+                            }
                         },
                         popEnterTransition = {
-                            SculptMotion.navPopEnter(reducedMotion = reducedMotion)
-                        },
-                        popExitTransition = {
-                            SculptMotion.navPopExit(reducedMotion = reducedMotion)
-                        },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .hazeSource(state = hazeState)
-                            .statusBarsPadding()
+                            if (initialState.destination.hasRoute<LiveWorkoutRoute>()) {
+                                SculptMotion.modalBackdropPopEnter(reducedMotion)
+                            } else {
+                                SculptMotion.navPopEnter(reducedMotion)
+                            }
+                        }
                     ) {
-                        composable<TrainRoute>(
-                            exitTransition = {
-                                if (targetState.destination.hasRoute<LiveWorkoutRoute>()) {
-                                    SculptMotion.modalBackdropExit(reducedMotion)
-                                } else {
-                                    val from = routeOrder(initialState.destination.route)
-                                    val to = routeOrder(targetState.destination.route)
-                                    SculptMotion.navExit(forward = to >= from, reducedMotion = reducedMotion)
-                                }
+                        val trainState by trainViewModel.uiState.collectAsStateWithLifecycle()
+                        TrainScreen(
+                            state = trainState,
+                            onEvent = trainViewModel::onEvent,
+                            liveStartedAtMs = liveSession
+                                ?.takeIf { it.dateIso == trainState.selectedDateIso }
+                                ?.startedAtMs,
+                            onOpenUnlockedPerk = { perk ->
+                                if (heldPerk?.id == perk.id) heldPerk = null
+                                pendingCelebrationPerk = perk
                             },
-                            popEnterTransition = {
-                                if (initialState.destination.hasRoute<LiveWorkoutRoute>()) {
-                                    SculptMotion.modalBackdropPopEnter(reducedMotion)
-                                } else {
-                                    SculptMotion.navPopEnter(reducedMotion)
+                            onStartLiveWorkout = {
+                                trainViewModel.markLiveSessionStarted()
+                                navController.navigate(LiveWorkoutRoute) { launchSingleTop = true }
+                            },
+                            onOpenAddExercises = { dayType ->
+                                libraryViewModel.onEvent(LibraryEvent.SetTargetRoutineDay(dayType))
+                                navController.navigate(LibraryRoute) {
+                                    launchSingleTop = true
                                 }
                             }
-                        ) {
-                            val trainState by trainViewModel.uiState.collectAsStateWithLifecycle()
-                            TrainScreen(
-                                state = trainState,
-                                onEvent = trainViewModel::onEvent,
-                                onOpenUnlockedPerk = { perk -> pendingCelebrationPerk = perk },
-                                onStartLiveWorkout = {
-                                    trainViewModel.markLiveSessionStarted()
-                                    navController.navigate(LiveWorkoutRoute) { launchSingleTop = true }
-                                },
-                                onOpenAddExercises = { dayType ->
-                                    libraryViewModel.onEvent(LibraryEvent.SetTargetRoutineDay(dayType))
-                                    navController.navigate(LibraryRoute) {
-                                        launchSingleTop = true
-                                    }
-                                }
-                            )
-                        }
-                        composable<LiveWorkoutRoute>(
-                            enterTransition = { SculptMotion.modalEnter(reducedMotion) },
-                            exitTransition = { SculptMotion.modalExit(reducedMotion) },
-                            popEnterTransition = { SculptMotion.modalEnter(reducedMotion) },
-                            popExitTransition = { SculptMotion.modalExit(reducedMotion) }
-                        ) {
-                            val trainState by trainViewModel.uiState.collectAsStateWithLifecycle()
-                            val liveStart by trainViewModel.liveSessionStart.collectAsStateWithLifecycle()
-                            val view = LocalView.current
-                            DisposableEffect(view) {
-                                // Keep the screen on for the whole live session.
-                                view.keepScreenOn = true
-                                onDispose { view.keepScreenOn = false }
-                            }
-                            LiveWorkoutScreen(
-                                state = trainState,
-                                sessionStartedAtMs = liveStart
-                                    ?.takeIf { it.first == trainState.selectedDateIso }
-                                    ?.second,
-                                onEvent = trainViewModel::onEvent,
-                                onMinimize = { navController.popBackStack() },
-                                onFinish = {
-                                    if (trainState.completedExerciseCount > 0) {
-                                        trainViewModel.onEvent(TrainEvent.OpenRecap)
-                                    }
-                                    // The in-app recap is the summary; this clears the notification.
-                                    trainViewModel.onEvent(TrainEvent.FinishLiveWorkout)
-                                    navController.popBackStack()
-                                }
-                            )
-                        }
-                        composable<CalendarRoute> {
-                            CalendarScreen(
-                                state = calendarState,
-                                onEvent = calendarViewModel::onEvent,
-                                onQuickStartDateInTrain = { dateIso, dayType ->
-                                    trainViewModel.onEvent(TrainEvent.SelectDate(dateIso))
-                                    if (dayType != null) {
-                                        trainViewModel.onEvent(TrainEvent.SelectDayType(dayType))
-                                    }
-                                    navController.navigate(TrainRoute) {
-                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                            )
-                        }
-                        composable<ProgressRoute> {
-                            ProgressScreen(
-                                state = progressState,
-                                onEvent = progressViewModel::onEvent,
-                                onOpenBodyCheckIn = { metric, openHeight ->
-                                    checkInInitialMetric = metric
-                                    checkInOpenHeight = openHeight
-                                    navController.navigate(BodyCheckInRoute) {
-                                        launchSingleTop = true
-                                    }
-                                }
-                            )
-                        }
-                        composable<MoreRoute> {
-                            MoreScreen(
-                                state = moreState,
-                                onEvent = moreViewModel::onEvent,
-                                onExportBackup = { moreViewModel.exportBackupJson() },
-                                onImportBackup = { raw -> moreViewModel.restoreBackupJson(raw) },
-                                onNotify = { msg -> moreViewModel.notifyMessage(msg) },
-                                onOpenBodyCheckIn = {
-                                    checkInInitialMetric = BodyMetricType.WEIGHT
-                                    checkInOpenHeight = false
-                                    navController.navigate(BodyCheckInRoute) {
-                                        launchSingleTop = true
-                                    }
-                                },
-                                onOpenFormLibrary = {
-                                    libraryViewModel.onEvent(LibraryEvent.SetTargetRoutineDay(null))
-                                    navController.navigate(LibraryRoute)
-                                }
-                            )
-                        }
-                        composable<BodyCheckInRoute> {
-                            BodyCheckInScreen(
-                                state = moreState,
-                                initialMetric = checkInInitialMetric,
-                                openHeightTab = checkInOpenHeight,
-                                onEvent = moreViewModel::onEvent,
-                                onBack = { navController.popBackStack() }
-                            )
-                        }
-                        composable<LibraryRoute> {
-                            LibraryScreen(
-                                state = libraryState,
-                                onEvent = libraryViewModel::onEvent,
-                                weightUnit = moreState.weightUnit,
-                                onBack = { navController.popBackStack() }
-                            )
-                        }
-                    }
-
-                    val isFullScreenSubRoute =
-                        currentDestination?.hasRoute<BodyCheckInRoute>() == true ||
-                        currentDestination?.hasRoute<LibraryRoute>() == true ||
-                        currentDestination?.hasRoute<LiveWorkoutRoute>() == true
-
-                    val isBodyCheckIn = currentDestination?.hasRoute<BodyCheckInRoute>() == true
-                    val snackbarBottom = when {
-                        isBodyCheckIn -> 86.dp
-                        isFullScreenSubRoute -> 20.dp
-                        else -> 72.dp
-                    }
-                    SnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(
-                                bottom = snackbarBottom,
-                                start = 16.dp,
-                                end = 16.dp
-                            )
-                    )
-
-                    pendingCelebrationPerk?.let { perk ->
-                        val livePerk = progressState.perks.firstOrNull { it.id == perk.id } ?: perk
-                        ScratchCardModal(
-                            perk = livePerk,
-                            onMarkScratched = { id ->
-                                progressViewModel.onEvent(ProgressEvent.MarkPerkScratched(id))
-                            },
-                            onToggleClaimed = { id ->
-                                progressViewModel.onEvent(ProgressEvent.TogglePerkClaimed(id))
-                            },
-                            onDismiss = { pendingCelebrationPerk = null }
                         )
                     }
-
-                    PersonalRecordCelebration(
-                        hit = pendingRecord,
-                        weightUnit = progressState.weightUnit,
-                        onDismiss = { pendingRecord = null }
-                    )
-
-                    // Floating Studio Liquid Glass Navigation Capsule (slides out on full-screen sub-routes)
-                    AnimatedVisibility(
-                        visible = !isFullScreenSubRoute,
-                        enter = if (reducedMotion) {
-                            fadeIn(tween(SculptMotion.DURATION_INSTANT_MS))
-                        } else {
-                            slideInVertically(SculptMotion.fastTween(false)) { it } +
-                                fadeIn(SculptMotion.fastTween(false))
-                        },
-                        exit = if (reducedMotion) {
-                            fadeOut(tween(SculptMotion.DURATION_INSTANT_MS))
-                        } else {
-                            slideOutVertically(SculptMotion.fastExitTween(false)) { it } +
-                                fadeOut(SculptMotion.fastExitTween(false))
-                        },
-                        modifier = Modifier.align(Alignment.BottomCenter)
+                    composable<LiveWorkoutRoute>(
+                        enterTransition = { SculptMotion.modalEnter(reducedMotion) },
+                        exitTransition = { SculptMotion.modalExit(reducedMotion) },
+                        popEnterTransition = { SculptMotion.modalEnter(reducedMotion) },
+                        popExitTransition = { SculptMotion.modalExit(reducedMotion) }
                     ) {
-                        CompactFixedLiquidGlassBar(
-                            isTrainSelected = currentDestination?.hasRoute<TrainRoute>() == true,
-                            isCalendarSelected = currentDestination?.hasRoute<CalendarRoute>() == true,
-                            isProgressSelected = currentDestination?.hasRoute<ProgressRoute>() == true,
-                            isMoreSelected = currentDestination?.hasRoute<MoreRoute>() == true ||
-                                currentDestination?.hasRoute<LibraryRoute>() == true ||
-                                currentDestination?.hasRoute<BodyCheckInRoute>() == true,
-                            liveTimerRemainingSec = { timerSecondsState.value },
-                            readyPerksCount = progressState.readyToScratchCount,
-                            onSelectTrain = {
+                        val trainState by trainViewModel.uiState.collectAsStateWithLifecycle()
+                        val liveStart by trainViewModel.liveSessionStart.collectAsStateWithLifecycle()
+                        val view = LocalView.current
+                        DisposableEffect(view) {
+                            // Keep the screen on for the whole live session.
+                            view.keepScreenOn = true
+                            onDispose { view.keepScreenOn = false }
+                        }
+                        LiveWorkoutScreen(
+                            state = trainState,
+                            sessionStartedAtMs = liveStart
+                                ?.takeIf { it.first == trainState.selectedDateIso }
+                                ?.second,
+                            onEvent = trainViewModel::onEvent,
+                            onMinimize = { navController.popBackStack() },
+                            onFinish = {
+                                if (trainState.hasLoggedWork) {
+                                    trainViewModel.onEvent(TrainEvent.OpenRecap)
+                                }
+                                // The in-app recap is the summary; this clears the notification.
+                                trainViewModel.onEvent(TrainEvent.FinishLiveWorkout)
+                                navController.popBackStack()
+                            }
+                        )
+                    }
+                    composable<CalendarRoute> {
+                        CalendarScreen(
+                            state = calendarState,
+                            onEvent = calendarViewModel::onEvent,
+                            onQuickStartDateInTrain = { dateIso, dayType ->
+                                trainViewModel.onEvent(TrainEvent.SelectDate(dateIso))
+                                if (dayType != null) {
+                                    trainViewModel.onEvent(TrainEvent.SelectDayType(dayType))
+                                }
                                 navController.navigate(TrainRoute) {
                                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                     launchSingleTop = true
                                     restoreState = true
                                 }
-                            },
-                            onSelectCalendar = {
-                                navController.navigate(CalendarRoute) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            }
+                        )
+                    }
+                    composable<ProgressRoute> {
+                        ProgressScreen(
+                            state = progressState,
+                            onEvent = progressViewModel::onEvent,
+                            onOpenBodyCheckIn = { metric, openHeight ->
+                                checkInInitialMetric = metric
+                                checkInOpenHeight = openHeight
+                                navController.navigate(BodyCheckInRoute) {
                                     launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            onSelectProgress = {
-                                navController.navigate(ProgressRoute) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            onSelectMore = {
-                                navController.navigate(MoreRoute) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
                                 }
                             }
                         )
                     }
+                    composable<MoreRoute> {
+                        MoreScreen(
+                            state = moreState,
+                            onEvent = moreViewModel::onEvent,
+                            onExportBackup = { moreViewModel.exportBackupJson() },
+                            onImportBackup = { raw -> moreViewModel.restoreBackupJson(raw) },
+                            onNotify = { msg -> moreViewModel.notifyMessage(msg) },
+                            onOpenBodyCheckIn = {
+                                checkInInitialMetric = BodyMetricType.WEIGHT
+                                checkInOpenHeight = false
+                                navController.navigate(BodyCheckInRoute) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenFormLibrary = {
+                                libraryViewModel.onEvent(LibraryEvent.SetTargetRoutineDay(null))
+                                navController.navigate(LibraryRoute)
+                            }
+                        )
+                    }
+                    composable<BodyCheckInRoute> {
+                        BodyCheckInScreen(
+                            state = moreState,
+                            initialMetric = checkInInitialMetric,
+                            openHeightTab = checkInOpenHeight,
+                            onEvent = moreViewModel::onEvent,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable<LibraryRoute> {
+                        LibraryScreen(
+                            state = libraryState,
+                            onEvent = libraryViewModel::onEvent,
+                            weightUnit = moreState.weightUnit,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                }
 
-                    AnimatedVisibility(
-                        visible = showWelcome == true,
-                        enter = fadeIn(SculptMotion.fastTween(reducedMotion)),
-                        exit = if (reducedMotion) {
-                            fadeOut(tween(SculptMotion.DURATION_INSTANT_MS))
-                        } else {
-                            fadeOut(SculptMotion.exitTween(false)) +
-                                scaleOut(SculptMotion.exitTween(false), targetScale = 1.03f)
-                        }
+                val isFullScreenSubRoute =
+                    currentDestination?.hasRoute<BodyCheckInRoute>() == true ||
+                    currentDestination?.hasRoute<LibraryRoute>() == true ||
+                    currentDestination?.hasRoute<LiveWorkoutRoute>() == true
+
+                val isBodyCheckIn = currentDestination?.hasRoute<BodyCheckInRoute>() == true
+                val snackbarBottom = when {
+                    isBodyCheckIn -> 86.dp
+                    isFullScreenSubRoute -> 20.dp
+                    else -> SculptBottomBarDefaults.TotalHeight + 8.dp
+                }
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(
+                            bottom = snackbarBottom,
+                            start = 16.dp,
+                            end = 16.dp
+                        )
+                )
+
+                pendingCelebrationPerk?.let { perk ->
+                    val livePerk = progressState.perks.firstOrNull { it.id == perk.id } ?: perk
+                    ScratchCardModal(
+                        perk = livePerk,
+                        onMarkScratched = { id ->
+                            progressViewModel.onEvent(ProgressEvent.MarkPerkScratched(id))
+                        },
+                        onToggleClaimed = { id ->
+                            progressViewModel.onEvent(ProgressEvent.TogglePerkClaimed(id))
+                        },
+                        onDismiss = { pendingCelebrationPerk = null }
+                    )
+                }
+
+                PersonalRecordCelebration(
+                    hit = pendingRecord,
+                    weightUnit = progressState.weightUnit,
+                    onDismiss = { pendingRecord = null }
+                )
+
+                // Full-screen routes are not tabs, so the bar keeps its last tab while it slides away.
+                val routeTab = when {
+                    currentDestination?.hasRoute<TrainRoute>() == true -> SculptTab.TRAIN
+                    currentDestination?.hasRoute<CalendarRoute>() == true -> SculptTab.CALENDAR
+                    currentDestination?.hasRoute<ProgressRoute>() == true -> SculptTab.PROGRESS
+                    currentDestination?.hasRoute<MoreRoute>() == true -> SculptTab.MORE
+                    else -> null
+                }
+                var selectedTab by remember { mutableStateOf(routeTab ?: SculptTab.TRAIN) }
+                LaunchedEffect(routeTab) { routeTab?.let { selectedTab = it } }
+
+                // Floating tab bar (slides out on full-screen sub-routes)
+                AnimatedVisibility(
+                    visible = !isFullScreenSubRoute,
+                    enter = if (reducedMotion) {
+                        fadeIn(tween(SculptMotion.DURATION_INSTANT_MS))
+                    } else {
+                        slideInVertically(SculptMotion.fastTween(false)) { it } +
+                            fadeIn(SculptMotion.fastTween(false))
+                    },
+                    exit = if (reducedMotion) {
+                        fadeOut(tween(SculptMotion.DURATION_INSTANT_MS))
+                    } else {
+                        slideOutVertically(SculptMotion.fastExitTween(false)) { it } +
+                            fadeOut(SculptMotion.fastExitTween(false))
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                ) {
+                    SculptBottomBar(
+                        selectedTab = selectedTab,
+                        onSelectTab = { tab ->
+                            val route: Any = when (tab) {
+                                SculptTab.TRAIN -> TrainRoute
+                                SculptTab.CALENDAR -> CalendarRoute
+                                SculptTab.PROGRESS -> ProgressRoute
+                                SculptTab.MORE -> MoreRoute
+                            }
+                            navController.navigate(route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        timerRemainingSec = { timerSecondsState.value },
+                        rewardReady = progressState.readyToScratchCount > 0
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = showWelcome == true,
+                    enter = fadeIn(SculptMotion.fastTween(reducedMotion)),
+                    exit = if (reducedMotion) {
+                        fadeOut(tween(SculptMotion.DURATION_INSTANT_MS))
+                    } else {
+                        fadeOut(SculptMotion.exitTween(false)) +
+                            scaleOut(SculptMotion.exitTween(false), targetScale = 1.03f)
+                    }
+                ) {
+                    val finishWelcome = {
+                        container.preferencesStore.markWelcomeSeen()
+                        showWelcome = false
+                    }
+                    BackHandler(onBack = finishWelcome)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(Unit) { detectTapGestures { } }
                     ) {
-                        val finishWelcome = {
-                            container.preferencesStore.markWelcomeSeen()
-                            showWelcome = false
-                        }
-                        BackHandler(onBack = finishWelcome)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .pointerInput(Unit) { detectTapGestures { } }
-                        ) {
-                            WelcomeScreen(
-                                weightUnit = moreState.weightUnit,
-                                onSelectWeightUnit = { unit -> moreViewModel.onEvent(MoreEvent.SetWeightUnit(unit)) },
-                                onDone = finishWelcome
-                            )
-                        }
+                        WelcomeScreen(
+                            weightUnit = moreState.weightUnit,
+                            onSelectWeightUnit = { unit -> moreViewModel.onEvent(MoreEvent.SetWeightUnit(unit)) },
+                            onDone = finishWelcome
+                        )
                     }
                 }
             }
@@ -727,251 +707,4 @@ private fun routeOrder(route: String?): Int = when {
     route?.contains("LibraryRoute") == true -> 5
     route?.contains("LiveWorkoutRoute") == true -> 6
     else -> 0
-}
-
-@Composable
-private fun CompactFixedLiquidGlassBar(
-    isTrainSelected: Boolean,
-    isCalendarSelected: Boolean,
-    isProgressSelected: Boolean,
-    isMoreSelected: Boolean,
-    liveTimerRemainingSec: () -> Int,
-    readyPerksCount: Int,
-    onSelectTrain: () -> Unit,
-    onSelectCalendar: () -> Unit,
-    onSelectProgress: () -> Unit,
-    onSelectMore: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val hazeState = LocalHazeState.current
-    val darkTheme = LocalDarkTheme.current
-
-    val glassTint = if (darkTheme) {
-        SculptPalette.CanvasDark.copy(alpha = 0.88f)
-    } else {
-        SculptPalette.SurfaceLight.copy(alpha = 0.90f)
-    }
-    val topHairline = MaterialTheme.colorScheme.outline.copy(alpha = if (darkTheme) 0.8f else 0.9f)
-
-    val hazeStyle = HazeStyle(
-        backgroundColor = glassTint,
-        tint = HazeTint(glassTint),
-        blurRadius = 22.dp,
-        noiseFactor = 0.0f
-    )
-
-    val remainingSec = liveTimerRemainingSec()
-    val timerBadge = if (remainingSec > 0) {
-        val m = remainingSec / 60
-        val s = remainingSec % 60
-        if (m > 0) "$m:${"%02d".format(s)}" else "${s}s"
-    } else {
-        null
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .let { m ->
-                if (hazeState != null) {
-                    m.hazeEffect(state = hazeState, style = hazeStyle)
-                } else {
-                    m.background(glassTint)
-                }
-            }
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.8.dp)
-                .background(topHairline)
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(58.dp)
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CompactGlassTabItem(
-                label = "Train",
-                icon = Icons.Rounded.FitnessCenter,
-                selected = isTrainSelected,
-                badgeText = timerBadge,
-                showPulseDot = false,
-                onClick = onSelectTrain,
-                modifier = Modifier.weight(1f)
-            )
-            CompactGlassTabItem(
-                label = "Calendar",
-                icon = Icons.Rounded.CalendarMonth,
-                selected = isCalendarSelected,
-                badgeText = null,
-                showPulseDot = false,
-                onClick = onSelectCalendar,
-                modifier = Modifier.weight(1f)
-            )
-            CompactGlassTabItem(
-                label = "Progress",
-                icon = Icons.AutoMirrored.Rounded.ShowChart,
-                selected = isProgressSelected,
-                badgeText = null,
-                showPulseDot = readyPerksCount > 0,
-                onClick = onSelectProgress,
-                modifier = Modifier.weight(1f)
-            )
-            CompactGlassTabItem(
-                label = "More",
-                icon = Icons.Rounded.MoreHoriz,
-                selected = isMoreSelected,
-                badgeText = null,
-                showPulseDot = false,
-                onClick = onSelectMore,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun CompactGlassTabItem(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    badgeText: String?,
-    showPulseDot: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val accent = LocalSplitAccent.current
-    val reducedMotion = LocalReducedMotion.current
-    val interaction = remember { MutableInteractionSource() }
-
-    val fgColor by animateColorAsState(
-        targetValue = if (selected) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = SculptMotion.dayColorSpec(reducedMotion),
-        label = "tabFg"
-    )
-    val activePillColor by animateColorAsState(
-        targetValue = if (selected) accent.primary.copy(alpha = 0.18f) else Color.Transparent,
-        animationSpec = SculptMotion.dayColorSpec(reducedMotion),
-        label = "tabPillBg"
-    )
-    val pillScaleX by animateFloatAsState(
-        targetValue = if (selected) 1f else 0.55f,
-        animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
-        label = "tabPillScaleX"
-    )
-    val iconScale by animateFloatAsState(
-        targetValue = if (selected && !reducedMotion) 1.08f else 1f,
-        animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
-        label = "tabIconPop"
-    )
-
-    val pulseScaleState: State<Float>? = if (showPulseDot && !reducedMotion) {
-        rememberInfiniteTransition(label = "perkDotPulse").animateFloat(
-            initialValue = 0.85f,
-            targetValue = 1.25f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 900),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "perkDotScale"
-        )
-    } else {
-        null
-    }
-
-    Column(
-        modifier = modifier
-            .sculptPressScale(interaction, 0.94f)
-            .height(54.dp)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(bottom = 2.dp)
-                .width(50.dp)
-                .height(28.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer { scaleX = pillScaleX }
-                    .clip(SculptShapes.PillRadius)
-                    .background(activePillColor)
-            )
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = fgColor,
-                modifier = Modifier
-                    .size(21.dp)
-                    .graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
-                    }
-            )
-
-            androidx.compose.animation.AnimatedVisibility(
-                visible = badgeText != null,
-                enter = scaleIn(
-                    animationSpec = if (reducedMotion) tween(0) else SculptMotion.bouncySpring(),
-                    initialScale = 0.5f
-                ) + fadeIn(SculptMotion.fastTween(reducedMotion)),
-                exit = scaleOut(SculptMotion.fastExitTween(reducedMotion), targetScale = 0.6f) +
-                    fadeOut(SculptMotion.fastExitTween(reducedMotion)),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 2.dp, y = (-2).dp)
-            ) {
-                Surface(
-                    shape = SculptShapes.PillRadius,
-                    color = accent.primary
-                ) {
-                    Text(
-                        text = badgeText.orEmpty(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = Color.White,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                    )
-                }
-            }
-            if (badgeText == null && showPulseDot) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = (-6).dp, y = 2.dp)
-                        .size(7.dp)
-                        .graphicsLayer {
-                            val pulseScale = pulseScaleState?.value ?: 1f
-                            scaleX = pulseScale
-                            scaleY = pulseScale
-                        }
-                        .clip(CircleShape)
-                        .background(SculptPalette.GluteRose)
-                )
-            }
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-            ),
-            color = fgColor,
-            maxLines = 1
-        )
-    }
 }

@@ -61,6 +61,11 @@ class LogPlannedSetUseCase(
             }
         }
 
+        // Again after the write, so the set just logged counts towards which split the day is.
+        if (plan.dayType != WorkoutDayType.STRETCH) {
+            workoutLogRepository.setDayTypeForDate(plan.dateIso, plan.dayType)
+        }
+
         val after = workoutLogRepository.observeLogForDate(plan.dateIso).first()
         val exerciseFinished = LiveWorkoutPlanner.isDone(plan, item, after)
         val workoutFinished = LiveWorkoutPlanner.isWorkoutDone(plan, after)

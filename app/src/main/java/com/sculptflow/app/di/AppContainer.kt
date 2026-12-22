@@ -123,8 +123,7 @@ class AppContainer(context: Context) {
     val cycleRepository: CycleRepository = CycleRepositoryImpl(appContext, cycleDatabase.cycleDao())
     val observeCycleInsights = ObserveCycleInsightsUseCase(
         cycleRepository = cycleRepository,
-        workoutLogRepository = workoutLogRepository,
-        groupOf = { id -> exerciseRepository.getExerciseById(id)?.prGroupId ?: id }
+        workoutLogRepository = workoutLogRepository
     )
 
     /**

@@ -17,8 +17,7 @@ import java.time.LocalDate
  */
 class ObserveCycleInsightsUseCase(
     private val cycleRepository: CycleRepository,
-    private val workoutLogRepository: WorkoutLogRepository,
-    private val groupOf: (String) -> String = { it }
+    private val workoutLogRepository: WorkoutLogRepository
 ) {
     operator fun invoke(today: LocalDate): Flow<CycleInsights> = combine(
         cycleRepository.observeSettings(),
@@ -36,7 +35,7 @@ class ObserveCycleInsightsUseCase(
     ): CycleInsights {
         if (!settings.enabled) return CycleInsights(settings = settings)
         val estimate = CyclePhaseEstimator.estimate(starts, today)
-        val pattern = CyclePatternAnalyzer.analyze(logs, starts, today, groupOf)
+        val pattern = CyclePatternAnalyzer.analyze(logs, starts, today)
         return CycleInsights(
             settings = settings,
             periodStarts = starts.sortedByDescending { it.dateIso },

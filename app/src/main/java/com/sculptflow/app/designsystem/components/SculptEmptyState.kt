@@ -105,7 +105,7 @@ fun SculptEmptyState(
                 shape = SculptShapes.PillRadius,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accent.primary,
-                    contentColor = Color.White
+                    contentColor = accent.onPrimary
                 ),
                 contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
                 modifier = Modifier.padding(top = 4.dp)

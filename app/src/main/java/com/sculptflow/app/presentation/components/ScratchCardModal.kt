@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -329,7 +328,7 @@ fun ScratchCardModal(
                             scaleX = badgePopScale.value
                             scaleY = badgePopScale.value
                         },
-                        shape = RoundedCornerShape(999.dp),
+                        shape = SculptShapes.PillRadius,
                         color = Color(0x33F472B6),
                         border = BorderStroke(1.dp, Color(0x66F9A8D4))
                     ) {
@@ -538,7 +537,7 @@ fun ScratchCardModal(
                             }
 
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = SculptShapes.InnerThumbRadius,
                                 color = if (perk.isClaimed) {
                                     SculptPalette.SuccessGreen.copy(alpha = 0.24f)
                                 } else {
@@ -714,6 +713,7 @@ fun ScratchCardModal(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         LinearProgressIndicator(
+                            drawStopIndicator = {},
                             progress = { scratchProgress },
                             modifier = Modifier
                                 .fillMaxWidth(0.75f)

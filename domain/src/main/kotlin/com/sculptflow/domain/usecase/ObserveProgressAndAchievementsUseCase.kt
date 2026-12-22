@@ -459,10 +459,8 @@ class ObserveProgressAndAchievementsUseCase(
             day.completedExercises.forEach { entry ->
                 val ex = catalogMap[entry.exerciseId]
                 if (entry.muscleGroup != MuscleGroup.CARDIO) {
-                    val sets = entry.completedSets ?: ex?.defaultSets ?: 3
-                    val reps = parseAverageReps(entry.completedReps) ?: ex?.defaultReps ?: 10
                     val w = entry.weightKg ?: 0.0
-                    volumeKg += sets * reps * w
+                    volumeKg += entry.volumeKg(ex?.defaultSets ?: 3, ex?.defaultReps ?: 10)
                     if (w > 0.0 && (bestLiftWeight == null || w > bestLiftWeight!!)) {
                         bestLiftWeight = w
                         bestLiftName = entry.exerciseName

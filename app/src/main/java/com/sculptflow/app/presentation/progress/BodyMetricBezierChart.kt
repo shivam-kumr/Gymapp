@@ -6,7 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -140,11 +140,12 @@ internal fun ScrubbableBezierMetricChart(
                 val leftPad = 38.dp.toPx()
                 val rightPad = 14.dp.toPx()
                 val chartW = (size.width - leftPad - rightPad).coerceAtLeast(1f)
-                detectDragGestures(
+                // Sideways only, so scrolling the page over the chart still scrolls the page.
+                detectHorizontalDragGestures(
                     onDragStart = { offset ->
                         onScrubIndexChange(nearestIndexForX(offset.x, leftPad, chartW))
                     },
-                    onDrag = { change, _ ->
+                    onHorizontalDrag = { change, _ ->
                         change.consume()
                         onScrubIndexChange(nearestIndexForX(change.position.x, leftPad, chartW))
                     },

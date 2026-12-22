@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
@@ -47,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.SculptMotion
 import com.sculptflow.app.designsystem.theme.SculptPalette
@@ -125,7 +125,7 @@ internal fun FittrTrendChartCard(
                                 "${selectedMetric.label.uppercase(Locale.getDefault())} (${selectedTimeframe.label})"
                             },
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = if (scrubbedPoint != null) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (scrubbedPoint != null) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         IconButton(onClick = onOpenGuide, modifier = Modifier.size(20.dp)) {
                             Icon(
@@ -154,7 +154,7 @@ internal fun FittrTrendChartCard(
                             Text(
                                 text = unitStr,
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = accentColor,
+                                color = accentColor.asText(),
                                 modifier = Modifier.padding(bottom = 3.dp)
                             )
                         }
@@ -162,7 +162,7 @@ internal fun FittrTrendChartCard(
                         Text(
                             text = "No entries in range",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = accentColor
+                            color = accentColor.asText()
                         )
                     }
 
@@ -181,7 +181,7 @@ internal fun FittrTrendChartCard(
                                     val diffCanon = scrubbedPoint.value - firstVal
                                     val diffDisp = (convertToDisplay(abs(diffCanon)) * 10.0).roundToInt() / 10.0
                                     val sign = if (diffCanon > 0.05) "+" else if (diffCanon < -0.05) "-" else ""
-                                    "Scrubbing point ($sign%.1f $unitStr vs range start)".format(diffDisp)
+                                    "$sign%.1f $unitStr since the start of this range".format(diffDisp)
                                 } else {
                                     "First check-in in selected range"
                                 }
@@ -221,13 +221,20 @@ internal fun FittrTrendChartCard(
                 ) {
                     val deltaCanon = rangeStats.periodDelta
                     if (deltaCanon != null && scrubbedPoint == null) {
-                        val deltaDisp = ((convertToDisplay(deltaCanon) * 10.0).roundToInt() / 10.0)
+                        val firstShown = rangeStats.filteredPoints.firstOrNull()?.value
+                        val lastShown = rangeStats.filteredPoints.lastOrNull()?.value
+                        val deltaDisp = if (firstShown != null && lastShown != null) {
+                            displayedDelta(firstShown, lastShown, ::convertToDisplay)
+                        } else {
+                            (convertToDisplay(deltaCanon) * 10.0).roundToInt() / 10.0
+                        }
                         val deltaSign = if (deltaDisp > 0) "+" else ""
                         val pctStr = rangeStats.periodDeltaPercent?.let { pct ->
                             val pSign = if (pct > 0) "+" else ""
                             " ($pSign%.1f%%)".format(pct)
                         }.orEmpty()
                         val badgeColor = when {
+                            deltaDisp == 0.0 -> MaterialTheme.colorScheme.onSurfaceVariant
                             selectedMetric == BodyMetricType.HIP_GLUTES && deltaDisp >= 0 -> SculptPalette.SuccessGreen
                             selectedMetric != BodyMetricType.HIP_GLUTES && deltaDisp <= 0 -> SculptPalette.SuccessGreen
                             else -> accentColor
@@ -248,16 +255,17 @@ internal fun FittrTrendChartCard(
                                         else -> Icons.AutoMirrored.Rounded.TrendingFlat
                                     },
                                     contentDescription = null,
-                                    tint = badgeColor,
+                                    tint = badgeColor.asText(),
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "$deltaSign%.1f $unitStr$pctStr".format(deltaDisp),
+                                    // pctStr already contains a literal %, so it must stay outside the format string.
+                                    text = "$deltaSign%.1f $unitStr".format(deltaDisp) + pctStr,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold,
                                         fontFeatureSettings = "tnum"
                                     ),
-                                    color = badgeColor
+                                    color = badgeColor.asText()
                                 )
                             }
                         }
@@ -265,7 +273,7 @@ internal fun FittrTrendChartCard(
 
                     rangeStats.goalValue?.let { gCanon ->
                         Surface(
-                            shape = SculptShapes.BadgeRadius,
+                            shape = SculptShapes.PillRadius,
                             color = SculptPalette.CardioSoftLight.copy(alpha = if (darkTheme) 0.18f else 0.7f)
                         ) {
                             Row(
@@ -276,7 +284,7 @@ internal fun FittrTrendChartCard(
                                 Icon(
                                     imageVector = Icons.Rounded.Flag,
                                     contentDescription = null,
-                                    tint = SculptPalette.CardioPrimary,
+                                    tint = SculptPalette.CardioPrimary.asText(),
                                     modifier = Modifier.size(11.dp)
                                 )
                                 Text(
@@ -306,14 +314,14 @@ internal fun FittrTrendChartCard(
                         label = "tfBg"
                     )
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = SculptShapes.PillRadius,
                         color = bg,
                         border = BorderStroke(
                             1.dp,
                             if (sel) accentColor.copy(alpha = 0.65f) else Color.Transparent
                         ),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(SculptShapes.PillRadius)
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSelectTimeframe(tf)
@@ -324,8 +332,8 @@ internal fun FittrTrendChartCard(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
                             ),
-                            color = if (sel) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            color = if (sel) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
                             maxLines = 1,
                             softWrap = false
                         )
@@ -359,20 +367,20 @@ internal fun FittrTrendChartCard(
                                 .clickable { showMovingAvgOverlay = !showMovingAvgOverlay }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ShowChart,
                                     contentDescription = null,
-                                    tint = if (showMovingAvgOverlay) avgColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (showMovingAvgOverlay) avgColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = if (showMovingAvgOverlay) "7D Trend Avg On" else "Show 7D Avg",
+                                    text = if (showMovingAvgOverlay) "7-day average on" else "Show 7-day average",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (showMovingAvgOverlay) avgColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (showMovingAvgOverlay) avgColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -388,7 +396,7 @@ internal fun FittrTrendChartCard(
                             Text(
                                 text = "Cycle rings shown",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                                color = SculptPalette.GluteRose,
+                                color = SculptPalette.GluteRose.asText(),
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                 maxLines = 1,
                                 softWrap = false
@@ -404,7 +412,7 @@ internal fun FittrTrendChartCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(150.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(SculptShapes.CardRadius)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
                         .clickable(onClick = onOpenLog),
                     contentAlignment = Alignment.Center
@@ -501,7 +509,7 @@ internal fun MetricStatMiniCard(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
+        shape = SculptShapes.CardRadius,
         color = if (isHighlighted) {
             accentColor.copy(alpha = 0.12f)
         } else {
@@ -525,7 +533,7 @@ internal fun MetricStatMiniCard(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp
                 ),
-                color = if (isHighlighted) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (isHighlighted) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
             Row(

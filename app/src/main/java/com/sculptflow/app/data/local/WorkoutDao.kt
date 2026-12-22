@@ -87,6 +87,10 @@ interface WorkoutDao {
     @Upsert
     suspend fun upsertExerciseLog(entry: ExerciseLogEntity)
 
+    /** The split of every exercise with something logged that day. */
+    @Query("SELECT dayType FROM exercise_logs WHERE dateIso = :dateIso AND isCompleted = 1")
+    suspend fun getLoggedDayTypes(dateIso: String): List<String>
+
     @Query("SELECT * FROM exercise_logs WHERE isCompleted = 1 AND weightKg IS NOT NULL AND weightKg > 0 ORDER BY weightKg DESC, loggedAtEpochMs DESC")
     fun observeCompletedLogsWithWeight(): Flow<List<ExerciseLogEntity>>
 

@@ -1,5 +1,6 @@
 package com.sculptflow.app.designsystem.components
 
+import com.sculptflow.app.designsystem.theme.SculptShapes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -144,7 +145,7 @@ fun ExerciseDemoLoop(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(10.dp)
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(SculptShapes.PillRadius)
                     .background(Color.Black.copy(alpha = 0.42f))
                     .padding(horizontal = 9.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,

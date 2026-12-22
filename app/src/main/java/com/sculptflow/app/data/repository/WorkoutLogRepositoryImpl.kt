@@ -1,5 +1,7 @@
 package com.sculptflow.app.data.repository
 
+import com.sculptflow.domain.model.resolveDayType
+import com.sculptflow.domain.model.parseSetsCsv
 import com.sculptflow.app.data.catalog.ExerciseSwapCatalog
 import com.sculptflow.app.data.catalog.RoutineCatalogSeed
 import com.sculptflow.app.data.local.ExerciseLogEntity
@@ -163,12 +165,18 @@ class WorkoutLogRepositoryImpl(
                     )
                 )
             } else if (existing.dayType != dayType.name) {
-                dao.upsertSession(
-                    existing.copy(
-                        dayType = dayType.name,
-                        updatedAtEpochMs = System.currentTimeMillis()
+                val current = runCatching { WorkoutDayType.valueOf(existing.dayType) }.getOrDefault(dayType)
+                val logged = dao.getLoggedDayTypes(dateIso)
+                    .mapNotNull { raw -> runCatching { WorkoutDayType.valueOf(raw) }.getOrNull() }
+                val resolved = resolveDayType(current, dayType, logged)
+                if (resolved.name != existing.dayType) {
+                    dao.upsertSession(
+                        existing.copy(
+                            dayType = resolved.name,
+                            updatedAtEpochMs = System.currentTimeMillis()
+                        )
                     )
-                )
+                }
             }
         }
     }
@@ -264,6 +272,7 @@ class WorkoutLogRepositoryImpl(
             ensureWorkoutSessionActive(dateIso, exercise.dayType)
             val logId = entryId(dateIso, exercise.id)
             val existing = dao.getExerciseLogById(logId)
+            val setCount = completedSets ?: existing?.completedSets ?: exercise.defaultSets
             val updated = ExerciseLogEntity(
                 id = logId,
                 dateIso = dateIso,
@@ -273,15 +282,47 @@ class WorkoutLogRepositoryImpl(
                 muscleGroup = exercise.muscleGroup.name,
                 isCompleted = true,
                 weightKg = weightKg,
-                completedSets = completedSets ?: existing?.completedSets ?: exercise.defaultSets,
+                completedSets = setCount,
                 completedReps = completedReps ?: existing?.completedReps ?: exercise.defaultReps.toString(),
                 notes = notes,
                 loggedAtEpochMs = System.currentTimeMillis(),
-                setsCsv = existing?.setsCsv.orEmpty(),
+                setsCsv = completedSetsCsv(existing, weightKg, setCount, completedReps, exercise.defaultReps),
                 effort = existing?.effort.orEmpty()
             )
             dao.upsertExerciseLog(updated)
         }
+    }
+
+    /**
+     * "Save & Mark Complete" for an exercise that already has per-set detail: every set ends up
+     * ticked. Sets she already ticked keep their numbers unless she changed the weight or reps here.
+     */
+    private fun completedSetsCsv(
+        existing: ExerciseLogEntity?,
+        weightKg: Double?,
+        setCount: Int,
+        repsLabel: String?,
+        defaultReps: Int
+    ): String {
+        val old = parseSetsCsv(existing?.setsCsv.orEmpty())
+        if (existing == null || old.isEmpty()) return ""
+        val edited = weightKg != existing.weightKg || (repsLabel != null && repsLabel != existing.completedReps)
+        val reps = repsLabel.orEmpty().split(",").mapNotNull { it.trim().toIntOrNull() }
+        return serializeSetsCsv(
+            (1..setCount.coerceIn(1, 10)).map { number ->
+                val before = old.getOrNull(number - 1)
+                if (before != null && before.isCompleted && !edited) {
+                    before
+                } else {
+                    WorkoutSetEntry(
+                        setNumber = number,
+                        weightKg = weightKg ?: before?.weightKg,
+                        reps = reps.getOrNull(number - 1) ?: reps.lastOrNull() ?: before?.reps ?: defaultReps,
+                        isCompleted = true
+                    )
+                }
+            }
+        )
     }
 
     override suspend fun updateExerciseSets(

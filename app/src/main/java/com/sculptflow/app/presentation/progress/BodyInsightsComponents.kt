@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.domain.model.inUnit
+import com.sculptflow.app.designsystem.theme.readableOn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.automirrored.rounded.ViewList
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sculptflow.domain.model.BodyMetricEntry
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
+import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.app.designsystem.theme.sculptPressScale
 import com.sculptflow.app.presentation.components.MeasurementGuideDialog
@@ -126,20 +128,20 @@ fun BodyInsightsSection(
                 shadowElevation = 2.dp
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = readableOn(accentColor),
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = "Log",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White,
+                        color = readableOn(accentColor),
                         maxLines = 1,
                         softWrap = false
                     )
@@ -174,8 +176,8 @@ fun BodyInsightsSection(
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                         ),
-                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        color = if (isSelected) readableOn(accentColor) else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         maxLines = 1,
                         softWrap = false
                     )
@@ -209,7 +211,7 @@ fun BodyInsightsSection(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ShowChart,
                         contentDescription = null,
-                        tint = if (!showListView) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (!showListView) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -218,7 +220,7 @@ fun BodyInsightsSection(
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = if (!showListView) FontWeight.Bold else FontWeight.Medium
                         ),
-                        color = if (!showListView) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (!showListView) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -245,7 +247,7 @@ fun BodyInsightsSection(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ViewList,
                         contentDescription = null,
-                        tint = if (showListView) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (showListView) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -254,7 +256,7 @@ fun BodyInsightsSection(
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = if (showListView) FontWeight.Bold else FontWeight.Medium
                         ),
-                        color = if (showListView) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (showListView) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -348,7 +350,7 @@ fun BodyInsightsSection(
             )
             healthEvaluations.forEach { eval ->
                 HealthEvaluationInsightCard(
-                    evaluation = eval,
+                    evaluation = eval.inUnit(lengthUnit),
                     darkTheme = darkTheme
                 )
             }
@@ -363,14 +365,14 @@ fun BodyInsightsSection(
                 ) {
                     Surface(
                         modifier = Modifier.size(42.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = SculptShapes.InnerThumbRadius,
                         color = accentColor.copy(alpha = 0.14f)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.Height,
                                 contentDescription = null,
-                                tint = accentColor
+                                tint = accentColor.asText()
                             )
                         }
                     }
@@ -399,7 +401,7 @@ fun BodyInsightsSection(
                         Text(
                             text = "Set Height",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = accentColor,
+                            color = accentColor.asText(),
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             maxLines = 1,
                             softWrap = false

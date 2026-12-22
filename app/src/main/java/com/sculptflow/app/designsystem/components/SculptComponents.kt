@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -147,7 +146,7 @@ fun SplitPillSwitcher(
                         label = "splitPillBg"
                     )
                     val pillFg by animateColorAsState(
-                        targetValue = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        targetValue = if (selected) tabAccent.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                         animationSpec = SculptMotion.dayColorSpec(reducedMotion),
                         label = "splitPillFg"
                     )
@@ -195,7 +194,7 @@ fun SplitPillSwitcher(
             label = "cardioPillBg"
         )
         val cardioFg by animateColorAsState(
-            targetValue = if (isCardioSelected) Color.White else cardioAccent.primary,
+            targetValue = if (isCardioSelected) cardioAccent.onPrimary else cardioAccent.text,
             animationSpec = SculptMotion.dayColorSpec(reducedMotion),
             label = "cardioPillFg"
         )
@@ -254,6 +253,7 @@ fun FittrWingDatePill(
     onPickDate: () -> Unit,
     onNextDay: () -> Unit,
     canGoNext: Boolean = true,
+    showIcon: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val accent = LocalSplitAccent.current
@@ -271,7 +271,7 @@ fun FittrWingDatePill(
     val nextInteraction = remember { MutableInteractionSource() }
 
     Surface(
-        modifier = modifier.height(38.dp),
+        modifier = modifier.height(44.dp),
         shape = SculptShapes.PillRadius,
         color = containerColor,
         border = BorderStroke(0.9.dp, borderColor)
@@ -281,8 +281,8 @@ fun FittrWingDatePill(
         ) {
             Box(
                 modifier = Modifier
-                    .width(34.dp)
-                    .height(38.dp)
+                    .width(36.dp)
+                    .height(44.dp)
                     .sculptPressScale(prevInteraction, 0.88f)
                     .semantics { contentDescription = "Previous day" }
                     .clickable(interactionSource = prevInteraction, indication = null, onClick = onPreviousDay),
@@ -304,7 +304,7 @@ fun FittrWingDatePill(
             Row(
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .height(38.dp)
+                    .height(44.dp)
                     .sculptPressScale(pickInteraction, 0.96f)
                     .semantics { contentDescription = "Pick any date" }
                     .clickable(interactionSource = pickInteraction, indication = null, onClick = onPickDate)
@@ -312,12 +312,14 @@ fun FittrWingDatePill(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.CalendarToday,
-                    contentDescription = null,
-                    tint = if (isAccentHighlight) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp)
-                )
+                if (showIcon) {
+                    Icon(
+                        imageVector = Icons.Rounded.CalendarToday,
+                        contentDescription = null,
+                        tint = if (isAccentHighlight) accent.text else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
                 AnimatedContent(
                     targetState = label,
                     transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
@@ -329,7 +331,7 @@ fun FittrWingDatePill(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = if (isAccentHighlight) accent.primary else MaterialTheme.colorScheme.onSurface,
+                        color = if (isAccentHighlight) accent.text else MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -343,8 +345,8 @@ fun FittrWingDatePill(
             )
             Box(
                 modifier = Modifier
-                    .width(34.dp)
-                    .height(38.dp)
+                    .width(36.dp)
+                    .height(44.dp)
                     .sculptPressScale(nextInteraction, 0.88f)
                     .semantics { contentDescription = "Next day" }
                     .clickable(
@@ -490,7 +492,7 @@ fun MuscleFilterPill(
         label = "chipBg"
     )
     val fgColor by animateColorAsState(
-        targetValue = if (selected) accent.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = if (selected) accent.text else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = SculptMotion.fastTween(reducedMotion),
         label = "chipFg"
     )
@@ -504,9 +506,9 @@ fun MuscleFilterPill(
         modifier = modifier
             .sculptPressScale(interaction, 0.95f)
             .defaultMinSize(minHeight = 34.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(SculptShapes.PillRadius)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
+        shape = SculptShapes.PillRadius,
         color = bgColor,
         border = BorderStroke(if (selected) 1.2.dp else 0.9.dp, borderColor)
     ) {
@@ -586,7 +588,7 @@ fun ExerciseRowCard(
         MaterialTheme.colorScheme.outline
     }
 
-    val shape = RoundedCornerShape(18.dp)
+    val shape = SculptShapes.CardRadius
 
     Box(
         modifier = modifier
@@ -684,7 +686,7 @@ fun ExerciseRowCard(
                         Text(
                             text = "· $formatted",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = accent.primary
+                            color = accent.text
                         )
                     }
                     if (exercise.muscleGroup != MuscleGroup.CARDIO && !logEntry?.completedReps.isNullOrBlank()) {
@@ -698,7 +700,7 @@ fun ExerciseRowCard(
                         Text(
                             text = "· ${logEntry?.completedReps}",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = accent.primary
+                            color = accent.text
                         )
                     }
                 }
@@ -780,7 +782,7 @@ fun ExerciseRowCard(
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = "Completed",
-                            tint = Color.White,
+                            tint = accent.onPrimary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -795,7 +797,7 @@ fun MustPerformBadge(darkTheme: Boolean) {
     val bg = if (darkTheme) SculptPalette.MustBadgeBgDark else SculptPalette.MustBadgeBgLight
     val fg = if (darkTheme) SculptPalette.MustBadgeFgDark else SculptPalette.MustBadgeFgLight
     Surface(
-        shape = SculptShapes.BadgeRadius,
+        shape = SculptShapes.PillRadius,
         color = bg
     ) {
         Row(
@@ -827,7 +829,7 @@ fun MethodologyBadge(
     contentColor: Color
 ) {
     Surface(
-        shape = SculptShapes.BadgeRadius,
+        shape = SculptShapes.PillRadius,
         color = containerColor
     ) {
             Text(
@@ -869,10 +871,10 @@ fun SculptSwitch(
 }
 
 /**
- * Bottom list clearance accounting for Android system navigation bars + 66dp docked bottom bar.
+ * Bottom list clearance accounting for Android system navigation bars + the floating [SculptBottomBar].
  */
 @Composable
 fun rememberBottomNavClearance(extraPadding: Dp = 24.dp): Dp {
     val systemBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    return systemBottom + 66.dp + extraPadding
+    return systemBottom + SculptBottomBarDefaults.TotalHeight + extraPadding
 }

@@ -164,13 +164,13 @@ fun AnimatedWorkoutProgressRing(
                 )
             }
             Text(
-                text = if (isDone) "DONE" else "EXERCISES",
+                text = "DONE",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 8.sp,
                     letterSpacing = 0.1.sp,
                     lineHeight = 10.sp
                 ),
-                color = accent.primary,
+                color = accent.text,
                 maxLines = 1,
                 softWrap = false
             )

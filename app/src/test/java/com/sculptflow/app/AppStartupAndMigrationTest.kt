@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -62,6 +63,11 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithText("More").assertExists()
 
         // Verify 1-Tap Hydration Tracker pill & sheet (#5)
+        // On this small test screen it can land under the floating bar; bring it clear before tapping.
+        composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 120f) }
+        composeRule.mainClock.advanceTimeBy(400L)
+        composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Hydration").performClick()
         composeRule.mainClock.advanceTimeBy(250L)
         composeRule.waitForIdle()
@@ -72,6 +78,10 @@ class AppStartupAndMigrationTest {
         composeRule.mainClock.advanceTimeBy(250L)
         composeRule.waitForIdle()
         composeRule.onNodeWithText("0.5L").assertExists()
+        composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollToIndex) { it(0) }
+        composeRule.mainClock.advanceTimeBy(300L)
+        composeRule.waitForIdle()
 
         // Verify quick date switcher for missed yesterday weights (#15)
         composeRule.onNodeWithText("Today").performClick()
@@ -88,7 +98,7 @@ class AppStartupAndMigrationTest {
         // Open an exercise guide modal on Pull Day, verify ordered sections & save (#12, #13)
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
             .performScrollToNode(hasText("Lat Pulldown (Shoulder Width)"))
-        composeRule.onAllNodesWithText("Lat Pulldown (Shoulder Width)").onFirst().performClick()
+        composeRule.onAllNodes(hasContentDescription("Form guide for Lat Pulldown (Shoulder Width)")).onFirst().performClick()
         composeRule.mainClock.advanceTimeBy(400L)
         composeRule.waitForIdle()
         composeRule.onNodeWithText("HOW TO PERFORM").assertExists()
@@ -116,9 +126,15 @@ class AppStartupAndMigrationTest {
             .performScrollToNode(hasText("Pre-Workout", substring = true))
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Pre-Workout", substring = true, useUnmergedTree = true).assertExists()
+        // On this small test screen the tabs land under the floating bar; bring them clear before tapping.
+        composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 200f) }
+        composeRule.mainClock.advanceTimeBy(400L)
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Post-Workout", substring = true, useUnmergedTree = true).performClick()
         composeRule.mainClock.advanceTimeBy(250L)
         composeRule.waitForIdle()
+        composeRule.onNode(hasText("Train") and isSelected()).assertExists()
 
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
             .performSemanticsAction(SemanticsActions.ScrollToIndex) { it(0) }
@@ -142,7 +158,7 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithText("Body").assertExists()
         composeRule.onNodeWithText("Perks").assertExists()
         composeRule.onNodeWithText("Weekly Volume").assertExists()
-        composeRule.onNodeWithText("Muscles this week").assertExists()
+        composeRule.onNodeWithText("Muscles, last 7 days").assertExists()
         composeRule.onNodeWithText("Wrapped").performClick()
         composeRule.mainClock.advanceTimeBy(300L)
         composeRule.waitForIdle()
@@ -287,8 +303,6 @@ class AppStartupAndMigrationTest {
 
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
             .performScrollToNode(hasText("Exercise Library & Form Guide"))
-        composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
-            .performTouchInput { swipeUp(startY = bottom * 0.7f, endY = top + (bottom - top) * 0.35f) }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Exercise Library & Form Guide").performClick()
         composeRule.mainClock.advanceTimeBy(450L)
