@@ -49,6 +49,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
+import com.sculptflow.domain.model.GoalProgress
+import com.sculptflow.domain.model.RecoverySummary
+import com.sculptflow.domain.usecase.SwapOption
+import com.sculptflow.domain.usecase.SwapSuggester
 
 data class TrainUiState(
     val selectedDateIso: String = LocalDate.now().toString(),
@@ -90,7 +94,15 @@ data class TrainUiState(
     /** Set when the lock-screen notification moved on to another exercise. */
     val liveFocusRequest: LiveWorkoutCoordinator.FocusRequest? = null,
     /** False only for the first moments after a cold start, before the day's log has been read. */
-    val isLoaded: Boolean = false
+    val isLoaded: Boolean = false,
+    /** The exercise the "Machine taken?" sheet is open for, as shown on screen. */
+    val swapSheetExercise: Exercise? = null,
+    /** 2–3 alternatives for it, her usual swap first. */
+    val swapOptions: List<SwapOption> = emptyList(),
+    /** Open strength goals by movement group, for the chip on the live workout. */
+    val goalsByGroup: Map<String, GoalProgress> = emptyMap(),
+    /** Soft line after a short night (Health Connect, today only). Never a rule. */
+    val recoveryNote: String? = null
 ) {
     val activeUnifiedTab: UnifiedSplitTab
         get() = selectedDayType.toUnifiedTab()
@@ -151,8 +163,12 @@ sealed interface TrainEvent {
     ) : TrainEvent
     data class SwapExercise(
         val originalExerciseId: String,
-        val replacementExercise: Exercise?
+        val replacementExercise: Exercise?,
+        /** From the "Machine taken?" sheet: close it and stay on the exercise, no guide. */
+        val fromSwapSheet: Boolean = false
     ) : TrainEvent
+    data class OpenSwapSheet(val exercise: Exercise) : TrainEvent
+    data object CloseSwapSheet : TrainEvent
     data class OpenStretchSheet(val open: Boolean) : TrainEvent
     data class ToggleStretch(val stretchId: String) : TrainEvent
     data class StartTimer(
@@ -203,6 +219,7 @@ class TrainViewModel(
     private val stretchSheetFlow = MutableStateFlow(false)
     private val hydrationSheetFlow = MutableStateFlow(false)
     private val activeRecapFlow = MutableStateFlow<WorkoutCompletionRecap?>(null)
+    private val swapSheetFlow = MutableStateFlow<Exercise?>(null)
 
     // When the live workout was started for a date. The session itself lives in the app-wide
     // LiveWorkoutCoordinator so the lock-screen notification keeps working with the app closed.
@@ -368,12 +385,25 @@ class TrainViewModel(
         val focusRequest: LiveWorkoutCoordinator.FocusRequest?
     )
 
+    private data class TrainExtras(
+        val swapSheet: Exercise?,
+        val goals: List<GoalProgress>,
+        val recovery: RecoverySummary?
+    )
+
+    private val extrasFlow = combine(
+        swapSheetFlow,
+        container.observeGoalProgressLive(),
+        container.healthConnect.recovery
+    ) { sheet, goals, recovery -> TrainExtras(sheet, goals, recovery) }
+
     val uiState: StateFlow<TrainUiState> = combine(
         selectionFlow,
         container.observeAllWorkoutLogs(),
         dayLogFlow,
-        overlayWithAdditionsFlow
-    ) { selection, allLogs, currentDayLog, quad ->
+        overlayWithAdditionsFlow,
+        extrasFlow
+    ) { selection, allLogs, currentDayLog, quad, extras ->
         val overlay = quad.first
         val routineAdditions = quad.second
         val timer = quad.third
@@ -450,6 +480,25 @@ class TrainViewModel(
             emptyList()
         }
 
+        // "Machine taken?": alternatives for the exercise as it was planned, her history first.
+        val swapSheetShown = extras.swapSheet?.let { sheet -> displayedExercises.firstOrNull { it.id == sheet.id } }
+        val swapOptions = if (swapSheetShown != null) {
+            val original = swappedOriginals[swapSheetShown.id] ?: swapSheetShown
+            val repo = container.exerciseRepository
+            SwapSuggester.suggest(
+                original = original,
+                candidates = repo.getSwapAlternatives(original.id),
+                logs = allLogs,
+                groupOf = { id -> repo.getExerciseById(id)?.prGroupId ?: id },
+                originalHint = overlay.hints[original.prGroupId],
+                excludeIds = displayedExercises.mapTo(HashSet()) { it.id },
+                beforeDateIso = selection.dateIso
+            )
+        } else {
+            emptyList()
+        }
+        val isToday = selection.dateIso == LocalDate.now().toString()
+
         TrainUiState(
             selectedDateIso = selection.dateIso,
             selectedDayType = activeDay,
@@ -486,7 +535,13 @@ class TrainViewModel(
             cycleFlexEnabled = quad.cycle.flexEnabled,
             cycleDayNote = quad.cycle.todayNote?.takeIf { selection.dateIso == LocalDate.now().toString() },
             liveFocusRequest = quad.focusRequest,
-            isLoaded = true
+            isLoaded = true,
+            swapSheetExercise = swapSheetShown,
+            swapOptions = swapOptions,
+            goalsByGroup = extras.goals
+                .filter { it.pace != com.sculptflow.domain.model.GoalPace.ACHIEVED }
+                .associateBy { it.goal.prGroupId },
+            recoveryNote = extras.recovery?.note?.takeIf { isToday }
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -616,6 +671,7 @@ class TrainViewModel(
                         )
                     }
                     detectRecordForNewSets(dateIso, event.exercise, current, event.sets)
+                    announceReachedGoals(current.weightUnit)
                     val justFinishedWorkout = isDone && !wasDone && finishesWorkout(current, event.exercise.id)
                     if (event.startRestIfNewlyCompleted) {
                         startAutoRest(current, event.exercise, event.sets, justFinishedWorkout)
@@ -643,9 +699,13 @@ class TrainViewModel(
                         originalExerciseId = event.originalExerciseId,
                         replacementExerciseId = event.replacementExercise?.id
                     )
-                    val nextDisplayed = event.replacementExercise
-                        ?: container.exerciseRepository.getExerciseById(event.originalExerciseId)
-                    activeGuideFlow.value = nextDisplayed
+                    if (event.fromSwapSheet) {
+                        swapSheetFlow.value = null
+                    } else {
+                        val nextDisplayed = event.replacementExercise
+                            ?: container.exerciseRepository.getExerciseById(event.originalExerciseId)
+                        activeGuideFlow.value = nextDisplayed
+                    }
                     val message = if (event.replacementExercise != null) {
                         "Swapped for today: ${event.replacementExercise.name}"
                     } else {
@@ -654,6 +714,8 @@ class TrainViewModel(
                     _effects.emit(TrainEffect.ShowMessage(message))
                 }
             }
+            is TrainEvent.OpenSwapSheet -> swapSheetFlow.value = event.exercise
+            is TrainEvent.CloseSwapSheet -> swapSheetFlow.value = null
             is TrainEvent.OpenStretchSheet -> stretchSheetFlow.value = event.open
             is TrainEvent.ToggleStretch -> {
                 val dateIso = selectedDateFlow.value
@@ -880,6 +942,19 @@ class TrainViewModel(
         }.maxByOrNull { it.estimated1RmKg } ?: return
         newlyDone.forEach { celebratedRecordKeys += keyOf(it) }
         _effects.emit(TrainEffect.PersonalRecord(best))
+    }
+
+    /** A ticked set that reaches a goal's target gets one message, the first time only. */
+    private suspend fun announceReachedGoals(unit: WeightUnit) {
+        val reached = runCatching { container.syncGoalAchievements(LocalDate.now()) }.getOrNull().orEmpty()
+        reached.forEach { progress ->
+            _effects.emit(
+                TrainEffect.ShowMessage(
+                    "Goal reached: ${progress.goal.exerciseName} " +
+                        "${unit.formatValue(progress.goal.targetWeightKg)} ${unit.suffix}"
+                )
+            )
+        }
     }
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {

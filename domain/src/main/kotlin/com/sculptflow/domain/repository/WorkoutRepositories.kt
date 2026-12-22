@@ -12,6 +12,8 @@ import com.sculptflow.domain.model.PerkRecord
 import com.sculptflow.domain.model.PersonalBest
 import com.sculptflow.domain.model.RoutineExerciseAddition
 import com.sculptflow.domain.model.SessionStatus
+import com.sculptflow.domain.model.StrengthGoal
+import com.sculptflow.domain.model.DailyActivity
 import com.sculptflow.domain.model.TrainingTerm
 import com.sculptflow.domain.model.WorkoutDayType
 import kotlinx.coroutines.flow.Flow
@@ -129,4 +131,28 @@ interface CycleRepository {
  */
 interface ExternalCycleSource {
     suspend fun readPeriodStarts(sinceDateIso: String): List<PeriodStart>
+}
+
+/** Strength goals with a finish line. Kept in the main database, so they back up with workouts. */
+interface StrengthGoalRepository {
+    fun observeGoals(): Flow<List<StrengthGoal>>
+    suspend fun getGoalsOnce(): List<StrengthGoal>
+    suspend fun upsertGoal(goal: StrengthGoal)
+    suspend fun deleteGoal(id: String)
+    suspend fun markAchieved(id: String, dateIso: String)
+    /** Used by Restore from Backup. */
+    suspend fun replaceAllGoals(goals: List<StrengthGoal>)
+}
+
+/**
+ * Read-only daily steps and sleep from another app (Health Connect). Nothing is written back, and
+ * nothing is read until she turns it on and grants access.
+ */
+interface HealthActivitySource {
+    /** Health Connect is installed and up to date on this phone. */
+    fun isAvailable(): Boolean
+    /** She has granted read access to both steps and sleep. */
+    suspend fun hasAccess(): Boolean
+    /** One entry per day from [start] to [endInclusive]; a day with no data has nulls. */
+    suspend fun readDailyActivity(start: java.time.LocalDate, endInclusive: java.time.LocalDate): List<DailyActivity>
 }

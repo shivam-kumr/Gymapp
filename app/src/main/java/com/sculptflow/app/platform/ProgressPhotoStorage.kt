@@ -27,6 +27,12 @@ object ProgressPhotoStorage {
             }.getOrNull()
         }
 
+    /** A new, empty file for a photo taken with the in-app camera. */
+    fun newPhotoFile(context: Context, dateIso: String): File {
+        val dir = File(context.filesDir, "progress_photos").apply { mkdirs() }
+        return File(dir, "checkin_${dateIso}_${UUID.randomUUID().toString().take(8)}.jpg")
+    }
+
     fun deletePhotoIfManaged(photoUri: String?) {
         if (photoUri.isNullOrBlank()) return
         runCatching {

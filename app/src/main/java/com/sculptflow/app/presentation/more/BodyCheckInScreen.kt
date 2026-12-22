@@ -339,6 +339,26 @@ fun BodyCheckInScreen(
             }
         }
 
+        // In-app camera with her last photo as a faint guide.
+        var showGhostCamera by remember { mutableStateOf(false) }
+        if (showGhostCamera) {
+            val ghost = remember(entriesByDate, selectedDateIso) {
+                val withPhotos = entriesByDate.values.filter { !it.photoUri.isNullOrBlank() && it.dateIso != selectedDateIso }
+                (withPhotos.filter { it.dateIso < selectedDateIso }.ifEmpty { withPhotos })
+                    .maxByOrNull { it.dateIso }
+                    ?.photoUri
+            }
+            GhostCameraCapture(
+                dateIso = selectedDateIso,
+                ghostPhotoUri = ghost,
+                onCaptured = { saved ->
+                    photoUriDraft = saved
+                    showGhostCamera = false
+                },
+                onDismiss = { showGhostCamera = false }
+            )
+        }
+
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -449,6 +469,7 @@ fun BodyCheckInScreen(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 )
             },
+            onTakePhoto = { showGhostCamera = true },
             onRemovePhoto = {
                 // Only clear the draft. The saved file is deleted after the
                 // check-in is saved, so leaving without saving keeps the photo.

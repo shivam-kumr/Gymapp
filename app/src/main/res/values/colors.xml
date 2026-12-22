@@ -3,4 +3,12 @@
     <!-- Matches SculptPalette.CanvasLight so the window never flashes a different colour at launch. -->
     <color name="sculpt_canvas">#FFF6F7F9</color>
     <color name="sculpt_brand_peach">#FFE86F48</color>
+    <!-- "Today" widget (SculptPalette light surfaces; the night file has the dark ones). -->
+    <color name="widget_surface">#FFFFFFFF</color>
+    <color name="widget_ink">#FF14171F</color>
+    <color name="widget_ink_soft">#FF667085</color>
+    <color name="widget_track">#FFEEF1F5</color>
+    <color name="widget_accent">#FF168074</color>
+    <color name="widget_accent_soft">#FFE2F3F0</color>
+    <color name="widget_accent_text">#FF0E5A51</color>
 </resources>

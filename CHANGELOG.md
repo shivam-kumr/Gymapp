@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.0 — Goals, machine swap, photo overlay, Today widget, Health Connect
+
+Version 0.9.0 also includes the full UI/UX review pass listed under "Unreleased" below.
+
+### New
+- **Goals with a finish line.** Progress › Stats opens with a Goals card. Pick a lift, set a target (steps of 2.5 kg / 5 lb, a suggestion one step past her best), and optionally a date. Each goal shows how far she is, a pace chip (Ahead, On track, Behind, Steady, Reached) and, once there are three sessions over ten days, the date her trend reaches the target. The live workout shows a small goal chip on that lift, and a set that reaches a target is celebrated once. Goals are in backups (old backups restore without goals).
+- **"Machine taken? Swap it."** A Swap pill on every exercise card and a "Machine taken?" link in the live workout open a sheet with three alternatives for the same muscles: the ones she picked before for this lift first, then the ones with her own history, each with last time's weight and a suggested start. Stretches and cardio never swap into strength work.
+- **Progress photo overlay.** Body Check-In has Take photo / From gallery. The camera shows her previous photo as a see-through ghost (adjustable), a 3 or 10 second timer and front/back flip, with Retake / Use photo. Body › Progress photos has Compare, a before/after wipe slider with date pickers.
+- **Today widget.** A new home-screen widget in three sizes: today's split, exercises done as a ring, what's up next, the streak, and one button (Start, Resume, View or Open). Start opens straight into today's workout. Follows dark and light mode and the app's colours; the existing streak widget stays.
+- **Health Connect steps and sleep (opt-in, read only).** More › Data and privacy › Health Connect. When connected, Body shows last night's sleep, today's steps and 7-day averages, and Train adds a soft note on a short night. Nothing is written to Health Connect and nothing leaves the phone; "Turn off" removes access.
+- **Build check on GitHub.** `.github/workflows/android-build.yml` runs the unit tests and builds a debug APK on every push to main and every pull request.
+
+### Data
+- Room database 6 → 7: new `strength_goals` table, additive migration, schema `7.json` committed. Cycle data stays in its own private database.
+- Backup format 5 adds `goals`.
+- Rest timer auto-start is unchanged (off by default).
+
+### Tests
+- New: GoalProjectorTest, SwapSuggesterTest, RecoveryAndWidgetTest (domain), RoomMigration6To7Test, WorkoutBackupCodecGoalsTest (app).
+
 ## Unreleased — full UI/UX review pass
 
 Reviewed on a phone in dark and light mode, with generated training data (7 days to 6 months) as well as an almost empty app.

@@ -103,7 +103,9 @@ fun ExerciseWorkoutCard(
     onStartTimer: (Int, String) -> Unit,
     onOpenGuide: () -> Unit,
     modifier: Modifier = Modifier,
-    swappedFromName: String? = null
+    swappedFromName: String? = null,
+    /** "Machine taken?": opens the swap sheet. Null hides the button. */
+    onOpenSwap: (() -> Unit)? = null
 ) {
     val isCompleted = logEntry?.isFullyLogged == true
     val tickedSets = logEntry?.setsDetail.orEmpty().count { it.isCompleted }
@@ -413,7 +415,8 @@ fun ExerciseWorkoutCard(
                         onStartTimer(secs, "Rest · ${exercise.name}")
                     },
                     onOpenPlateCalculator = { showPlateCalc = true },
-                    onOpenGuide = onOpenGuide
+                    onOpenGuide = onOpenGuide,
+                    onOpenSwap = onOpenSwap
                 )
             }
         }
@@ -447,7 +450,8 @@ private fun InlineHevySetTable(
     onSetsChanged: (List<WorkoutSetEntry>, Boolean) -> Unit,
     onStartRest: () -> Unit,
     onOpenPlateCalculator: () -> Unit,
-    onOpenGuide: () -> Unit
+    onOpenGuide: () -> Unit,
+    onOpenSwap: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
     val prevShort = remember(previousHint, weightUnit) {
@@ -527,6 +531,35 @@ private fun InlineHevySetTable(
                         )
                         Text(
                             text = "Plates",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
+            if (onOpenSwap != null) {
+                Surface(
+                    shape = SculptShapes.PillRadius,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(SculptShapes.PillRadius)
+                        .clickable(onClick = onOpenSwap)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SwapHoriz,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Swap",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurface
                         )

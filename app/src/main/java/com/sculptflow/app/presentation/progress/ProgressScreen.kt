@@ -1,5 +1,8 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.domain.model.GoalProgress
+import com.sculptflow.domain.model.HealthConnectStatus
+
 import com.sculptflow.app.presentation.components.formatVolume
 import com.sculptflow.app.presentation.components.prettyDateLabel
 import com.sculptflow.domain.model.compactReps
@@ -130,6 +133,12 @@ fun ProgressScreen(
     val reducedMotion = LocalReducedMotion.current
     val context = LocalContext.current
     var showWrappedSheet by remember { mutableStateOf(false) }
+    // New steps and last night's sleep when she comes back to the app.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        onEvent(ProgressEvent.RefreshRecovery)
+    }
+    // null = closed. Open with a goal to edit it, or with no goal for a new one.
+    var goalEditor by remember { mutableStateOf<GoalEditorTarget?>(null) }
 
     // Smooth numeric count-ups on stat tiles
     val animatedVolume by animateFloatAsState(
@@ -269,7 +278,9 @@ fun ProgressScreen(
                         reducedMotion = reducedMotion,
                         onInspectStrength = { exId ->
                             onEvent(ProgressEvent.InspectExerciseStrength(exId))
-                        }
+                        },
+                        onAddGoal = { goalEditor = GoalEditorTarget(null) },
+                        onOpenGoal = { goal -> goalEditor = GoalEditorTarget(goal) }
                     )
                     ProgressTab.BODY -> BodyTabContent(
                         state = state,
@@ -311,6 +322,24 @@ fun ProgressScreen(
         )
     }
 
+    goalEditor?.let { target ->
+        GoalEditorSheet(
+            editing = target.editing,
+            lifts = state.goalLifts,
+            searchable = state.goalSearchable,
+            weightUnit = state.weightUnit,
+            onSave = { exercise, targetKg, dateIso, existing ->
+                onEvent(ProgressEvent.SaveGoal(exercise, targetKg, dateIso, existing))
+                goalEditor = null
+            },
+            onDelete = { goal ->
+                onEvent(ProgressEvent.DeleteGoal(goal))
+                goalEditor = null
+            },
+            onDismiss = { goalEditor = null }
+        )
+    }
+
     state.selectedStrengthSeries?.let { series ->
         ExerciseStrengthHistorySheet(
             series = series,
@@ -322,6 +351,8 @@ fun ProgressScreen(
         )
     }
 }
+
+private data class GoalEditorTarget(val editing: GoalProgress?)
 
 @Composable
 private fun ProgressTabSwitcher(
@@ -348,12 +379,21 @@ private fun StatsTabContent(
     softAccentColor: Color,
     onSoftAccentColor: Color,
     reducedMotion: Boolean,
-    onInspectStrength: (String) -> Unit
+    onInspectStrength: (String) -> Unit,
+    onAddGoal: () -> Unit,
+    onOpenGoal: (GoalProgress) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        GoalsCard(
+            goals = state.goals,
+            weightUnit = state.weightUnit,
+            onAddGoal = onAddGoal,
+            onOpenGoal = onOpenGoal
+        )
+
         // WEEKLY TRAINING VOLUME WITH STAGGERED BAR RISE
         LiquidGlassSurface(shape = SculptShapes.CardRadius, elevation = 6.dp) {
             Column(
@@ -666,6 +706,10 @@ private fun BodyTabContent(
     onEvent: (ProgressEvent) -> Unit,
     onOpenBodyCheckIn: (metric: BodyMetricType?, openHeight: Boolean) -> Unit
 ) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    state.recovery?.takeIf { state.healthStatus == HealthConnectStatus.CONNECTED }?.let { summary ->
+        RecoveryCard(summary = summary)
+    }
     BodyInsightsSection(
         selectedMetric = state.selectedMetricType,
         rangeStats = state.selectedRangeStats,
@@ -696,6 +740,7 @@ private fun BodyTabContent(
         onOpenBodyCheckIn = { metric -> onOpenBodyCheckIn(metric, false) },
         onOpenHeightCheckIn = { onOpenBodyCheckIn(null, true) }
     )
+    }
 }
 
 @Composable

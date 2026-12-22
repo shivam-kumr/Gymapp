@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Sculpt &amp; Peach</string>
+    <string name="widget_today_label">Today\'s workout</string>
+    <string name="widget_today_description">Today\'s split, how far along you are, and a Start button that opens straight into your workout.</string>
 </resources>

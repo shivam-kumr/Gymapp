@@ -11,13 +11,15 @@ import androidx.room.RoomDatabase
         ExerciseLogEntity::class,
         BodyMetricEntity::class,
         BoyfriendPerkEntity::class,
-        RoutineAdditionEntity::class
+        RoutineAdditionEntity::class,
+        StrengthGoalEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class GymDatabase : RoomDatabase() {
     abstract fun workoutDao(): WorkoutDao
+    abstract fun goalDao(): GoalDao
 
     companion object {
         val MIGRATION_1_2: androidx.room.migration.Migration =
@@ -119,8 +121,35 @@ abstract class GymDatabase : RoomDatabase() {
                 }
             }
 
+        /** v7: strength goals with a finish line. A new table only; nothing existing changes. */
+        val MIGRATION_6_7: androidx.room.migration.Migration =
+            object : androidx.room.migration.Migration(6, 7) {
+                override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `strength_goals` (
+                            `id` TEXT NOT NULL,
+                            `prGroupId` TEXT NOT NULL,
+                            `exerciseId` TEXT NOT NULL,
+                            `exerciseName` TEXT NOT NULL,
+                            `targetWeightKg` REAL NOT NULL,
+                            `targetDateIso` TEXT,
+                            `createdDateIso` TEXT NOT NULL,
+                            `startWeightKg` REAL,
+                            `achievedDateIso` TEXT,
+                            `createdAtEpochMs` INTEGER NOT NULL,
+                            PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent()
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_strength_goals_prGroupId` ON `strength_goals` (`prGroupId`)"
+                    )
+                }
+            }
+
         val ALL_MIGRATIONS: Array<androidx.room.migration.Migration>
-            get() = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            get() = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
 
         fun create(context: Context): GymDatabase = Room.databaseBuilder(
             context.applicationContext,

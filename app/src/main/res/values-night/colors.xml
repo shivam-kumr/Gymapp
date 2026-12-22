@@ -2,4 +2,11 @@
 <resources>
     <!-- Matches SculptPalette.CanvasDark: no white flash when opening the app in dark mode. -->
     <color name="sculpt_canvas">#FF0D0F12</color>
+    <color name="widget_surface">#FF16191F</color>
+    <color name="widget_ink">#FFF4F6FA</color>
+    <color name="widget_ink_soft">#FF98A2B3</color>
+    <color name="widget_track">#FF20242D</color>
+    <color name="widget_accent">#FF168074</color>
+    <color name="widget_accent_soft">#FF132D2A</color>
+    <color name="widget_accent_text">#FF8BE2D6</color>
 </resources>

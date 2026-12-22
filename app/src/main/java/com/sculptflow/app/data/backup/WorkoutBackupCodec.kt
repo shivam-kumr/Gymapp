@@ -1,5 +1,7 @@
 package com.sculptflow.app.data.backup
 
+import com.sculptflow.domain.model.StrengthGoal
+
 import com.sculptflow.domain.model.BodyMetricEntry
 import com.sculptflow.domain.model.CycleEnergyTag
 import com.sculptflow.domain.model.DailyWorkoutLog
@@ -28,7 +30,23 @@ data class BackupPayload(
     val perks: List<BackupPerkDto> = emptyList(),
     val routineAdditions: List<BackupRoutineAdditionDto> = emptyList(),
     /** Only present when she switched on "Include cycle data in backups". */
-    val cycle: BackupCycleDto? = null
+    val cycle: BackupCycleDto? = null,
+    /** Strength goals, from schema 5 (v0.9.0). */
+    val goals: List<BackupGoalDto> = emptyList()
+)
+
+@Serializable
+data class BackupGoalDto(
+    val id: String,
+    val prGroupId: String,
+    val exerciseId: String,
+    val exerciseName: String,
+    val targetWeightKg: Double,
+    val targetDateIso: String? = null,
+    val createdDateIso: String,
+    val startWeightKg: Double? = null,
+    val achievedDateIso: String? = null,
+    val createdAtEpochMs: Long = 0L
 )
 
 @Serializable
@@ -118,7 +136,10 @@ data class FullBackupBundle(
     /** False for older v1/v2 backups created before routine_additions existed. */
     val includesRoutineAdditions: Boolean = false,
     /** Cycle data, only when the file was exported with it switched on. Null leaves the phone's as is. */
-    val cycle: CycleBackup? = null
+    val cycle: CycleBackup? = null,
+    val goals: List<StrengthGoal> = emptyList(),
+    /** False for backups made before goals existed, so restoring them keeps the phone's goals. */
+    val includesGoals: Boolean = false
 )
 
 data class CycleBackup(
@@ -142,10 +163,11 @@ object WorkoutBackupCodec {
         perkRecords: List<PerkRecord>,
         routineAdditions: List<RoutineExerciseAddition> = emptyList(),
         /** Pass only when she opted in; null keeps her period starts out of the file. */
-        cycle: CycleBackup? = null
+        cycle: CycleBackup? = null,
+        goals: List<StrengthGoal> = emptyList()
     ): String {
         val payload = BackupPayload(
-            schemaVersion = 4,
+            schemaVersion = 5,
             exportedAtEpochMs = System.currentTimeMillis(),
             sessions = logs.map { log ->
                 BackupSessionDto(
@@ -221,6 +243,20 @@ object WorkoutBackupCodec {
                         )
                     }
                 )
+            },
+            goals = goals.map { g ->
+                BackupGoalDto(
+                    id = g.id,
+                    prGroupId = g.prGroupId,
+                    exerciseId = g.exerciseId,
+                    exerciseName = g.exerciseName,
+                    targetWeightKg = g.targetWeightKg,
+                    targetDateIso = g.targetDateIso,
+                    createdDateIso = g.createdDateIso,
+                    startWeightKg = g.startWeightKg,
+                    achievedDateIso = g.achievedDateIso,
+                    createdAtEpochMs = g.createdAtEpochMs
+                )
             }
         )
         return json.encodeToString(payload)
@@ -234,6 +270,7 @@ object WorkoutBackupCodec {
         val topLevelKeys = json.parseToJsonElement(rawJson).jsonObject.keys
         val includesBodyAndPerks = "bodyMetrics" in topLevelKeys || "perks" in topLevelKeys
         val includesRoutineAdditions = "routineAdditions" in topLevelKeys
+        val includesGoals = "goals" in topLevelKeys
         val logs = payload.sessions.map { s ->
             DailyWorkoutLog(
                 dateIso = s.dateIso,
@@ -311,6 +348,23 @@ object WorkoutBackupCodec {
             includesBodyAndPerks = includesBodyAndPerks,
             routineAdditions = additions,
             includesRoutineAdditions = includesRoutineAdditions,
+            goals = payload.goals
+                .filter { it.targetWeightKg > 0.0 && it.id.isNotBlank() }
+                .map { g ->
+                    StrengthGoal(
+                        id = g.id,
+                        prGroupId = g.prGroupId,
+                        exerciseId = g.exerciseId,
+                        exerciseName = g.exerciseName,
+                        targetWeightKg = g.targetWeightKg,
+                        targetDateIso = g.targetDateIso,
+                        createdDateIso = g.createdDateIso,
+                        startWeightKg = g.startWeightKg,
+                        achievedDateIso = g.achievedDateIso,
+                        createdAtEpochMs = g.createdAtEpochMs
+                    )
+                },
+            includesGoals = includesGoals,
             cycle = payload.cycle?.let { c ->
                 CycleBackup(
                     enabled = c.enabled,

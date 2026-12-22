@@ -1,5 +1,11 @@
 package com.sculptflow.app.presentation.more
 
+import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.sculptflow.app.platform.health.HealthConnectManager
+import com.sculptflow.domain.model.HealthConnectStatus
+
 import com.sculptflow.app.designsystem.theme.readableOn
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectableGroup
@@ -41,6 +47,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Backup
@@ -132,6 +139,12 @@ fun MoreScreen(
     var showRestEditor by remember { mutableStateOf(false) }
     var showProfileSheet by remember { mutableStateOf(false) }
     var showCycleSheet by remember { mutableStateOf(false) }
+    var showHealthSheet by remember { mutableStateOf(false) }
+    val healthPermissionLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) { granted -> onEvent(MoreEvent.HealthPermissionResult(granted)) }
+    // Coming back from installing Health Connect (or changing access there) updates the row.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onEvent(MoreEvent.RefreshHealthConnect) }
     val bottomClearance = rememberBottomNavClearance(28.dp)
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -819,6 +832,17 @@ fun MoreScreen(
         item(key = "group_data") {
             SettingsSectionBlock(title = "Data and privacy") {
                 SettingsRowItem(
+                    icon = Icons.Rounded.Favorite,
+                    title = "Health Connect",
+                    subtitle = healthConnectSubtitle(state.healthStatus),
+                    accentColor = accent.primary,
+                    trailingBadge = if (state.healthStatus == HealthConnectStatus.CONNECTED) "On" else null,
+                    onClick = { showHealthSheet = true }
+                )
+
+                SettingsRowHairline()
+
+                SettingsRowItem(
                     icon = Icons.Rounded.Backup,
                     title = "Export Full Backup (JSON)",
                     subtitle = if (state.cycle.settings.includeInBackup) {
@@ -857,6 +881,22 @@ fun MoreScreen(
                 )
             }
         }
+    }
+
+    if (showHealthSheet) {
+        HealthConnectSheet(
+            status = state.healthStatus,
+            onConnect = {
+                showHealthSheet = false
+                runCatching { healthPermissionLauncher.launch(HealthConnectManager.READ_PERMISSIONS) }
+                    .onFailure { onNotify("Health Connect couldn't open. Check it's installed and up to date.") }
+            },
+            onDisconnect = {
+                showHealthSheet = false
+                onEvent(MoreEvent.DisconnectHealthConnect)
+            },
+            onDismiss = { showHealthSheet = false }
+        )
     }
 
     if (showCycleSheet) {
@@ -1130,6 +1170,7 @@ private fun SettingsRowItem(
         title.contains("Restore", ignoreCase = true) -> Color(0xFFF59E0B)
         title.contains("About", ignoreCase = true) -> Color(0xFF10B981)
         title.contains("Cycle", ignoreCase = true) -> SculptPalette.GluteRose
+        title.contains("Health", ignoreCase = true) -> Color(0xFFE11D48)
         else -> accentColor
     }
     Row(

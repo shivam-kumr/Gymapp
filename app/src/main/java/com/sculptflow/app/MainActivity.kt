@@ -66,6 +66,8 @@ import com.sculptflow.app.di.AppContainer
 import com.sculptflow.app.platform.GymReminderScheduler
 import com.sculptflow.app.platform.RestTimerService
 import com.sculptflow.app.platform.SculptWidgetUpdater
+import com.sculptflow.app.platform.widget.TodayWorkoutWidget
+import com.sculptflow.domain.model.WorkoutDayType
 import com.sculptflow.app.presentation.calendar.CalendarScreen
 import com.sculptflow.app.presentation.calendar.CalendarViewModel
 import com.sculptflow.app.presentation.calendar.CalendarEffect
@@ -106,6 +108,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @Serializable data object TrainRoute
@@ -121,7 +124,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as SculptFlowApp).container
-        if (savedInstanceState == null) handleLiveWorkoutIntent(intent)
+        if (savedInstanceState == null) {
+            handleLiveWorkoutIntent(intent)
+            handleWidgetIntent(intent)
+        }
         setContent {
             SculptFlowRoot(container = container)
         }
@@ -130,6 +136,37 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleLiveWorkoutIntent(intent)
+        handleWidgetIntent(intent)
+    }
+
+    /**
+     * The "Today" widget: Start (or Resume) opens straight into the live workout for today; any
+     * other tap opens Train on today.
+     */
+    private fun handleWidgetIntent(intent: Intent?) {
+        val action = intent?.action ?: return
+        if (action != TodayWorkoutWidget.ACTION_START_TODAY && action != TodayWorkoutWidget.ACTION_OPEN_TODAY) return
+        val container = (application as SculptFlowApp).container
+        container.refreshToday()
+        val todayIso = LocalDate.now().toString()
+        if (action == TodayWorkoutWidget.ACTION_START_TODAY) {
+            val running = container.liveWorkout.session.value
+            if (running == null || running.dateIso != todayIso) {
+                val dayType = intent.getStringExtra(EXTRA_DAY_TYPE)
+                    ?.let { raw -> runCatching { WorkoutDayType.valueOf(raw) }.getOrNull() }
+                    ?: WorkoutDayType.PULL
+                container.liveWorkout.start(todayIso, dayType)
+            }
+            container.liveWorkout.requestOpenInApp(exerciseId = null, alignDayType = true)
+        } else {
+            container.openTodayRequests.value = container.openTodayRequests.value + 1
+        }
+        // Handled once: a rotation or process restore must not start it again.
+        intent.action = Intent.ACTION_MAIN
+    }
+
+    companion object {
+        const val EXTRA_DAY_TYPE = "day_type"
     }
 
     /** A tap on the live workout notification (or its Edit button) opens the workout here. */
@@ -328,11 +365,36 @@ private fun SculptFlowRoot(container: AppContainer) {
             if (trainViewModel.uiState.value.selectedDateIso != session.dateIso) {
                 trainViewModel.onEvent(TrainEvent.SelectDate(session.dateIso))
             }
+            if (request.alignDayType && trainViewModel.uiState.value.selectedDayType != session.dayType &&
+                !trainViewModel.uiState.value.hasLoggedWork
+            ) {
+                trainViewModel.onEvent(TrainEvent.SelectDayType(session.dayType))
+            }
             if (navController.currentDestination?.hasRoute<LiveWorkoutRoute>() != true) {
                 navController.navigate(LiveWorkoutRoute) { launchSingleTop = true }
             }
         }
         container.liveWorkout.consumeOpenRequest(request.token)
+    }
+    // The widget's Open: Train on today.
+    val openTodayToken by container.openTodayRequests.collectAsStateWithLifecycle()
+    LaunchedEffect(openTodayToken) {
+        if (openTodayToken == 0L) return@LaunchedEffect
+        navController.currentBackStackEntryFlow.first()
+        val todayIso = LocalDate.now().toString()
+        if (trainViewModel.uiState.value.selectedDateIso != todayIso) {
+            trainViewModel.onEvent(TrainEvent.SelectDate(todayIso))
+        }
+        if (navController.currentDestination?.hasRoute<TrainRoute>() != true &&
+            navController.currentDestination?.hasRoute<LiveWorkoutRoute>() != true
+        ) {
+            navController.navigate(TrainRoute) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+        container.openTodayRequests.value = 0L
     }
     // Finishing from the notification closes the live screen if it is open.
     val liveSession by container.liveWorkout.session.collectAsStateWithLifecycle()

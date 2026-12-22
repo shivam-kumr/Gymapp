@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.domain.model.GoalProgress
+
 import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.domain.model.averageReps
 import com.sculptflow.domain.usecase.SetTarget
@@ -35,6 +37,8 @@ import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -334,7 +338,11 @@ fun LiveWorkoutScreen(
                     onToggleSet = { index -> toggleSet(exercise, index) },
                     onToggleSimple = { onEvent(TrainEvent.ToggleExercise(exercise)) },
                     onStartTimer = { secs, label -> onEvent(TrainEvent.StartTimer(secs, label)) },
-                    onOpenGuide = { onEvent(TrainEvent.OpenGuide(exercise)) }
+                    onOpenGuide = { onEvent(TrainEvent.OpenGuide(exercise)) },
+                    goal = state.goalsByGroup[exercise.prGroupId],
+                    onOpenSwap = if (exercise.isPrePostStretch) null else {
+                        { onEvent(TrainEvent.OpenSwapSheet(exercise)) }
+                    }
                 )
             }
 
@@ -386,6 +394,8 @@ fun LiveWorkoutScreen(
             }
         }
     }
+    MachineSwapSheetHost(state = state, onEvent = onEvent)
+
     state.activeGuideExercise?.let { guideExercise ->
         ExerciseGuideSheet(
             exercise = guideExercise,
@@ -797,6 +807,7 @@ private fun LiveProgressSegments(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LiveExercisePage(
     exercise: Exercise,
@@ -811,7 +822,9 @@ private fun LiveExercisePage(
     onToggleSet: (Int) -> Unit,
     onToggleSimple: () -> Unit,
     onStartTimer: (Int, String) -> Unit,
-    onOpenGuide: () -> Unit
+    onOpenGuide: () -> Unit,
+    goal: GoalProgress? = null,
+    onOpenSwap: (() -> Unit)? = null
 ) {
     val accent = LocalSplitAccent.current
     val haptic = LocalHapticFeedback.current
@@ -870,14 +883,15 @@ private fun LiveExercisePage(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.Center
             ) {
                 if (previousHint != null && isResistance) {
                     Surface(
                         shape = SculptShapes.PillRadius,
-                        color = accent.softContainer
+                        color = accent.softContainer,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     ) {
                         Text(
                             text = "Last time " + previousHint.shortLabel(weightUnit),
@@ -896,6 +910,20 @@ private fun LiveExercisePage(
                         .clickable(onClick = onOpenGuide)
                         .padding(horizontal = 10.dp, vertical = 14.dp)
                 )
+                if (onOpenSwap != null) {
+                    Text(
+                        text = "Machine taken?",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = accent.text,
+                        modifier = Modifier
+                            .clip(SculptShapes.PillRadius)
+                            .clickable(onClick = onOpenSwap)
+                            .padding(horizontal = 10.dp, vertical = 14.dp)
+                    )
+                }
+            }
+            if (goal != null && isResistance) {
+                LiveGoalChip(goal = goal, weightUnit = weightUnit)
             }
         }
 
@@ -1327,4 +1355,50 @@ private fun cleanDecimal(raw: String): String {
         if (out.length >= 6) break
     }
     return out.toString()
+}
+
+/** "Goal 60 kg · 7.5 kg to go" on the exercise she has a goal for, with a slim bar. */
+@Composable
+private fun LiveGoalChip(goal: GoalProgress, weightUnit: WeightUnit) {
+    val accent = LocalSplitAccent.current
+    Surface(shape = SculptShapes.InnerThumbRadius, color = accent.softContainer) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = buildString {
+                    append("Goal ${weightUnit.formatValue(goal.goal.targetWeightKg)} ${weightUnit.suffix}")
+                    goal.remainingKg?.takeIf { it > 0.01 }?.let { left ->
+                        append(" · ${weightUnit.formatValue(left)} ${weightUnit.suffix} to go")
+                    }
+                    goal.goal.targetDateIso?.let { date ->
+                        com.sculptflow.app.presentation.progress.goalDate(date).takeIf { it.isNotBlank() }?.let { append(" · by $it") }
+                    }
+                },
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = accent.onSoftContainer
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(SculptShapes.PillRadius)
+                    .background(accent.onSoftContainer.copy(alpha = 0.18f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(goal.fraction.coerceIn(0.02f, 1f))
+                        .height(4.dp)
+                        .clip(SculptShapes.PillRadius)
+                        .background(accent.primary)
+                )
+            }
+        }
+    }
 }

@@ -19,6 +19,14 @@ import com.sculptflow.app.data.repository.CycleRepositoryImpl
 import com.sculptflow.app.data.repository.ExerciseRepositoryImpl
 import com.sculptflow.app.data.repository.PerksRepositoryImpl
 import com.sculptflow.app.data.repository.WorkoutLogRepositoryImpl
+import com.sculptflow.app.data.repository.StrengthGoalRepositoryImpl
+import com.sculptflow.app.platform.health.HealthConnectManager
+import com.sculptflow.domain.model.GoalProgress
+import com.sculptflow.domain.repository.StrengthGoalRepository
+import com.sculptflow.domain.usecase.DeleteStrengthGoalUseCase
+import com.sculptflow.domain.usecase.ObserveGoalProgressUseCase
+import com.sculptflow.domain.usecase.SaveStrengthGoalUseCase
+import com.sculptflow.domain.usecase.SyncGoalAchievementsUseCase
 import com.sculptflow.app.platform.LiveWorkoutCoordinator
 import com.sculptflow.app.platform.RestTimerController
 import com.sculptflow.domain.model.CycleInsights
@@ -117,6 +125,16 @@ class AppContainer(context: Context) {
     val setExerciseEffort = SetExerciseEffortUseCase(workoutLogRepository)
     val logPlannedSet = LogPlannedSetUseCase(workoutLogRepository)
 
+    // ---- Goals with a finish line ------------------------------------------------------
+    val goalRepository: StrengthGoalRepository = StrengthGoalRepositoryImpl(database.goalDao())
+    val observeGoalProgress = ObserveGoalProgressUseCase(goalRepository, workoutLogRepository, exerciseRepository)
+    val saveStrengthGoal = SaveStrengthGoalUseCase(goalRepository, workoutLogRepository, exerciseRepository)
+    val deleteStrengthGoal = DeleteStrengthGoalUseCase(goalRepository)
+    val syncGoalAchievements = SyncGoalAchievementsUseCase(goalRepository, workoutLogRepository, exerciseRepository)
+
+    // ---- Health Connect (read-only steps and sleep, off by default) ----------------------
+    val healthConnect = HealthConnectManager(appContext)
+
     // ---- Cycle-aware training (opt-in, on-device only) ---------------------------------
     // Kept in its own database + preferences file so Android backup can leave it out entirely.
     private val cycleDatabase: CyclePrivateDatabase = CyclePrivateDatabase.create(context)
@@ -127,10 +145,14 @@ class AppContainer(context: Context) {
     )
 
     /**
-     * Hook for reading period starts from Health Connect. Left null on purpose: wiring it needs the
-     * Health Connect client library, a permissions screen and a privacy-policy activity.
+     * Hook for reading period starts from another app. Still null on purpose: Health Connect is now
+     * linked for steps and sleep only ([healthConnect]); reading periods would need its own,
+     * separately asked permission.
      */
     val externalCycleSource: ExternalCycleSource? = null
+
+    /** Bumped when the home screen widget asks to open Train on today. */
+    val openTodayRequests = MutableStateFlow(0L)
 
     // ---- Live workout on the lock screen -------------------------------------------------
     val liveWorkout: LiveWorkoutCoordinator by lazy { LiveWorkoutCoordinator(this) }
@@ -160,6 +182,10 @@ class AppContainer(context: Context) {
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeProgressLive(): Flow<ProgressSummary> =
         today.flatMapLatest { day -> observeProgressAndAchievements(day) }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeGoalProgressLive(): Flow<List<GoalProgress>> =
+        today.flatMapLatest { day -> observeGoalProgress(day) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeCycleInsightsLive(): Flow<CycleInsights> =

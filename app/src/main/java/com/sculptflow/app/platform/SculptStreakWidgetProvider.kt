@@ -12,6 +12,7 @@ import com.sculptflow.app.R
 import com.sculptflow.app.SculptFlowApp
 import com.sculptflow.app.data.local.PreferencesStore
 import com.sculptflow.app.di.AppContainer
+import com.sculptflow.app.platform.widget.TodayWidgetData
 import com.sculptflow.domain.model.BoyfriendPerksCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -108,6 +109,8 @@ object SculptWidgetUpdater {
                 )
                 SculptStreakWidgetProvider.requestRefresh(context)
             }
+            // The "Today" widget reads the same data; keep it in step.
+            runCatching { TodayWidgetData.refreshWidgets(context) }
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.more
 
+import com.sculptflow.domain.model.HealthConnectStatus
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -46,7 +48,8 @@ data class MoreUiState(
     val bodyEntries: List<BodyMetricEntry> = emptyList(),
     val perks: List<BoyfriendPerk> = emptyList(),
     val stats: AttendanceStats = AttendanceStats(),
-    val cycle: CycleInsights = CycleInsights()
+    val cycle: CycleInsights = CycleInsights(),
+    val healthStatus: HealthConnectStatus = HealthConnectStatus.OFF
 )
 
 sealed interface MoreEvent {
@@ -78,6 +81,10 @@ sealed interface MoreEvent {
     data class LogPeriodStart(val dateIso: String) : MoreEvent
     data class DeletePeriodStart(val dateIso: String) : MoreEvent
     data object DeleteAllCycleData : MoreEvent
+    /** Health Connect's permission screen came back with these grants. */
+    data class HealthPermissionResult(val granted: Set<String>) : MoreEvent
+    data object DisconnectHealthConnect : MoreEvent
+    data object RefreshHealthConnect : MoreEvent
 }
 
 sealed interface MoreEffect {
@@ -96,8 +103,9 @@ class MoreViewModel(
         container.observeBodyMetrics.observeRawEntries(),
         container.observeBoyfriendPerksLive(),
         container.observeAttendanceStatsLive(),
-        container.observeCycleInsightsLive()
-    ) { prefs, bodyEntries, perks, stats, cycle ->
+        combine(container.observeCycleInsightsLive(), container.healthConnect.status) { c, h -> c to h }
+    ) { prefs, bodyEntries, perks, stats, cycleAndHealth ->
+        val (cycle, healthStatus) = cycleAndHealth
         MoreUiState(
             themeMode = prefs.themeMode,
             defaultRestSeconds = prefs.defaultRestSeconds,
@@ -118,7 +126,8 @@ class MoreViewModel(
             bodyEntries = bodyEntries,
             perks = perks,
             stats = stats,
-            cycle = cycle
+            cycle = cycle,
+            healthStatus = healthStatus
         )
     }.stateIn(
         scope = viewModelScope,
@@ -203,6 +212,27 @@ class MoreViewModel(
             is MoreEvent.DeletePeriodStart -> {
                 viewModelScope.launch { container.cycleRepository.deletePeriodStart(event.dateIso) }
             }
+            is MoreEvent.HealthPermissionResult -> {
+                viewModelScope.launch {
+                    container.healthConnect.onPermissionResult(event.granted)
+                    val connected = container.healthConnect.status.value == HealthConnectStatus.CONNECTED
+                    _effects.emit(
+                        MoreEffect.StatusMessage(
+                            if (connected) "Connected. Steps and sleep now show on Progress > Body."
+                            else "Health Connect wasn't connected. Steps and sleep both need to be allowed."
+                        )
+                    )
+                }
+            }
+            is MoreEvent.DisconnectHealthConnect -> {
+                viewModelScope.launch {
+                    container.healthConnect.disconnect()
+                    _effects.emit(MoreEffect.StatusMessage("Health Connect turned off and access removed"))
+                }
+            }
+            is MoreEvent.RefreshHealthConnect -> {
+                viewModelScope.launch { runCatching { container.healthConnect.refresh() } }
+            }
             is MoreEvent.DeleteAllCycleData -> {
                 viewModelScope.launch {
                     container.cycleRepository.deleteAllCycleData()
@@ -227,7 +257,8 @@ class MoreViewModel(
         } else {
             null
         }
-        return WorkoutBackupCodec.encodeFull(logs, bodyMetrics, perks, routineAdditions, cycle)
+        val goals = runCatching { container.goalRepository.getGoalsOnce() }.getOrDefault(emptyList())
+        return WorkoutBackupCodec.encodeFull(logs, bodyMetrics, perks, routineAdditions, cycle, goals)
     }
 
     fun restoreBackupJson(rawJson: String) {
@@ -249,6 +280,10 @@ class MoreViewModel(
                             MoreEffect.StatusMessage("Restore failed, so nothing was changed. Your data is safe.")
                         )
                         return@fold
+                    }
+                    // Goals only change when the file has them (backups from v0.9.0 on).
+                    if (bundle.includesGoals) {
+                        runCatching { container.goalRepository.replaceAllGoals(bundle.goals) }
                     }
                     // Cycle data is only touched when the file carries it; otherwise the phone's stays.
                     bundle.cycle?.let { cycle ->

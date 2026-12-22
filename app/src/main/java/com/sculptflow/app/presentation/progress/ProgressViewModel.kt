@@ -1,5 +1,14 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.domain.model.Exercise
+import com.sculptflow.domain.model.GoalProgress
+import com.sculptflow.domain.model.HealthConnectStatus
+import com.sculptflow.domain.model.MuscleGroup
+import com.sculptflow.domain.model.RecoverySummary
+import com.sculptflow.domain.model.StrengthGoal
+import com.sculptflow.domain.usecase.GoalProjector
+import java.time.LocalDate
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -87,7 +96,16 @@ data class ProgressUiState(
     val perks: List<BoyfriendPerk> = emptyList(),
     val activeScratchPerk: BoyfriendPerk? = null,
     /** Only filled while cycle-aware training is on. */
-    val cycle: CycleInsights = CycleInsights()
+    val cycle: CycleInsights = CycleInsights(),
+    /** Strength goals with their progress, open ones first. */
+    val goals: List<GoalProgress> = emptyList(),
+    /** Lifts she has logged, most recent first, for the goal picker. */
+    val goalLifts: List<GoalLiftOption> = emptyList(),
+    /** Every lift in the catalog, for searching in the goal picker. */
+    val goalSearchable: List<Exercise> = emptyList(),
+    val healthStatus: HealthConnectStatus = HealthConnectStatus.OFF,
+    /** Steps and sleep, only while Health Connect is connected. */
+    val recovery: RecoverySummary? = null
 ) {
     val selectedTrend: BodyMetricTrend?
         get() = bodyTrends.firstOrNull { it.type == selectedMetricType }
@@ -116,6 +134,14 @@ sealed interface ProgressEvent {
     data object DismissScratchCard : ProgressEvent
     data class MarkPerkScratched(val perkId: String) : ProgressEvent
     data class TogglePerkClaimed(val perkId: String) : ProgressEvent
+    data class SaveGoal(
+        val exercise: Exercise,
+        val targetWeightKg: Double,
+        val targetDateIso: String?,
+        val existing: StrengthGoal?
+    ) : ProgressEvent
+    data class DeleteGoal(val goal: StrengthGoal) : ProgressEvent
+    data object RefreshRecovery : ProgressEvent
 }
 
 class ProgressViewModel(
@@ -137,6 +163,50 @@ class ProgressViewModel(
         viewModelScope.launch {
             container.syncBoyfriendPerks()
         }
+        viewModelScope.launch {
+            runCatching { container.healthConnect.refresh() }
+        }
+    }
+
+    /** Lifts for the goal picker: everything except stretches, cardio and mobility work. */
+    private val goalSearchable: List<Exercise> by lazy {
+        val skip = setOf(
+            MuscleGroup.CARDIO, MuscleGroup.YOGA, MuscleGroup.REHAB_MOBILITY,
+            MuscleGroup.STRETCH_SCAPULA, MuscleGroup.STRETCH_BACK, MuscleGroup.STRETCH_HIP
+        )
+        container.exerciseRepository.getCatalogExercises()
+            .filter { !it.isPrePostStretch && it.muscleGroup !in skip }
+            .distinctBy { it.prGroupId }
+            .sortedBy { it.name }
+    }
+
+    private val extrasFlow = combine(
+        container.observeGoalProgressLive(),
+        container.healthConnect.status,
+        container.healthConnect.recovery
+    ) { goals, healthStatus, recovery -> Extras(goals, healthStatus, recovery) }
+
+    private data class Extras(
+        val goals: List<GoalProgress>,
+        val healthStatus: HealthConnectStatus,
+        val recovery: RecoverySummary?
+    )
+
+    private fun goalLiftsFrom(logs: List<DailyWorkoutLog>): List<GoalLiftOption> {
+        val repo = container.exerciseRepository
+        val groupOf: (String) -> String = { id -> repo.getExerciseById(id)?.prGroupId ?: id }
+        val today = LocalDate.now()
+        val byGroup = LinkedHashMap<String, GoalLiftOption>()
+        logs.sortedByDescending { it.dateIso }.forEach { log ->
+            log.entries.forEach entries@{ entry ->
+                if (!entry.isCompleted || entry.muscleGroup == MuscleGroup.CARDIO) return@entries
+                val exercise = repo.getExerciseById(entry.exerciseId) ?: return@entries
+                if (exercise.isPrePostStretch || exercise.prGroupId in byGroup) return@entries
+                val best = GoalProjector.currentBest(logs, exercise.prGroupId, groupOf, today) ?: return@entries
+                byGroup[exercise.prGroupId] = GoalLiftOption(exercise, best, log.dateIso)
+            }
+        }
+        return byGroup.values.toList()
     }
 
     private val workoutMetricsFlow = combine(
@@ -209,8 +279,9 @@ class ProgressViewModel(
         workoutMetricsFlow,
         bodyAndPerksFlow,
         filterSelectionFlow,
-        uiOverlayFlow
-    ) { workout, bodyData, filter, overlay ->
+        uiOverlayFlow,
+        extrasFlow
+    ) { workout, bodyData, filter, overlay, extras ->
         val liveActivePerk = overlay.activeScratchPerk?.let { active ->
             bodyData.perks.firstOrNull { it.id == active.id } ?: active
         }
@@ -296,7 +367,12 @@ class ProgressViewModel(
             perkWalletFilter = overlay.perkFilter,
             perks = bodyData.perks,
             activeScratchPerk = liveActivePerk,
-            cycle = workout.cycle
+            cycle = workout.cycle,
+            goals = extras.goals,
+            goalLifts = goalLiftsFrom(workout.logs),
+            goalSearchable = goalSearchable,
+            healthStatus = extras.healthStatus,
+            recovery = extras.recovery
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -332,6 +408,27 @@ class ProgressViewModel(
             }
             is ProgressEvent.TogglePerkClaimed -> {
                 viewModelScope.launch { container.togglePerkClaimed(event.perkId) }
+            }
+            is ProgressEvent.SaveGoal -> {
+                viewModelScope.launch {
+                    runCatching {
+                        container.saveStrengthGoal(
+                            exercise = event.exercise,
+                            targetWeightKg = event.targetWeightKg,
+                            targetDateIso = event.targetDateIso,
+                            today = LocalDate.now(),
+                            existing = event.existing
+                        )
+                        // A target she has already lifted is marked reached straight away.
+                        container.syncGoalAchievements(LocalDate.now())
+                    }
+                }
+            }
+            is ProgressEvent.DeleteGoal -> {
+                viewModelScope.launch { container.deleteStrengthGoal(event.goal.id) }
+            }
+            is ProgressEvent.RefreshRecovery -> {
+                viewModelScope.launch { runCatching { container.healthConnect.refresh() } }
             }
         }
     }

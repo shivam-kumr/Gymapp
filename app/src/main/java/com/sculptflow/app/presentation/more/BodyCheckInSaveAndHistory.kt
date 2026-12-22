@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddAPhoto
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
@@ -62,6 +64,7 @@ internal fun LazyListScope.bodyCheckInSavePanelItem(
     accent: SplitAccent,
     onSelectTab: (CheckInPickerTab) -> Unit,
     onPickPhoto: () -> Unit,
+    onTakePhoto: () -> Unit,
     onRemovePhoto: () -> Unit,
     onNotesChanged: (String) -> Unit
 ) {
@@ -167,7 +170,13 @@ internal fun LazyListScope.bodyCheckInSavePanelItem(
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(
+                                        text = "Retake",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = accent.text,
+                                        modifier = Modifier.clickable { onTakePhoto() }
+                                    )
                                     Text(
                                         text = "Replace",
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
@@ -189,34 +198,23 @@ internal fun LazyListScope.bodyCheckInSavePanelItem(
                                 }
                             }
                         } else {
-                            Surface(
-                                shape = SculptShapes.InnerThumbRadius,
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outline),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(SculptShapes.InnerThumbRadius)
-                                    .clickable {
-                                        onPickPhoto()
-                                    }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AddAPhoto,
-                                        contentDescription = "Add progress photo",
-                                        tint = accent.text,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = "Add Progress Photo",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                PhotoSourceButton(
+                                    icon = Icons.Rounded.CameraAlt,
+                                    title = "Take photo",
+                                    subtitle = "Last photo as a guide",
+                                    accent = accent,
+                                    onClick = onTakePhoto,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                PhotoSourceButton(
+                                    icon = Icons.Rounded.PhotoLibrary,
+                                    title = "From gallery",
+                                    subtitle = "Pick a saved photo",
+                                    accent = accent,
+                                    onClick = onPickPhoto,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
@@ -416,6 +414,49 @@ private fun CheckInHistoryEntryCard(
                         }
                     }
                 }
+        }
+    }
+}
+
+@Composable
+private fun PhotoSourceButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    accent: SplitAccent,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = SculptShapes.InnerThumbRadius,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outline),
+        modifier = modifier
+            .clip(SculptShapes.InnerThumbRadius)
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accent.text,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
         }
     }
 }

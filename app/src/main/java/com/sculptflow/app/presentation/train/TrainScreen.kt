@@ -52,6 +52,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Add
@@ -437,6 +438,18 @@ fun TrainScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+                    }
+                }
+
+                // Health Connect (opt-in): a soft line after a short night, when no cycle note shows.
+                AnimatedVisibility(
+                    visible = state.recoveryNote != null && state.cycleDayNote == null &&
+                        state.sessionStatus == SessionStatus.WORKOUT,
+                    enter = SculptMotion.expandRevealEnter(reducedMotion),
+                    exit = SculptMotion.expandRevealExit(reducedMotion)
+                ) {
+                    state.recoveryNote?.let { note ->
+                        Box(modifier = Modifier.padding(bottom = 14.dp)) { RecoveryNoteCard(note = note) }
                     }
                 }
 
@@ -850,6 +863,9 @@ fun TrainScreen(
                         onStartTimer = { secs, label -> onEvent(TrainEvent.StartTimer(secs, label)) },
                         onOpenGuide = { onEvent(TrainEvent.OpenGuide(exercise)) },
                         swappedFromName = state.swappedOriginalByDisplayedId[exercise.id]?.name,
+                        onOpenSwap = if (exercise.isPrePostStretch) null else {
+                            { onEvent(TrainEvent.OpenSwapSheet(exercise)) }
+                        },
                         modifier = Modifier.animateItem(
                             fadeInSpec = SculptMotion.fastTween(reducedMotion),
                             fadeOutSpec = SculptMotion.fastExitTween(reducedMotion),
@@ -935,6 +951,8 @@ fun TrainScreen(
             onDismiss = { onEvent(TrainEvent.OpenStretchSheet(false)) }
         )
     }
+
+    MachineSwapSheetHost(state = state, onEvent = onEvent)
 
     state.activeGuideExercise?.let { guideExercise ->
         ExerciseGuideSheet(
@@ -1059,5 +1077,33 @@ private fun FittedTitle(text: String) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+private fun RecoveryNoteCard(note: String) {
+    val accent = LocalSplitAccent.current
+    Surface(
+        shape = SculptShapes.RowRadius,
+        color = accent.softContainer,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Bedtime,
+                contentDescription = null,
+                tint = accent.onSoftContainer,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = note,
+                style = MaterialTheme.typography.bodySmall,
+                color = accent.onSoftContainer
+            )
+        }
     }
 }

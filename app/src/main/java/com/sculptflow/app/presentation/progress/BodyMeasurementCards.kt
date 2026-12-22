@@ -396,6 +396,14 @@ internal fun BodyProgressPhotosCard(
     val photoEntries = remember(rawEntries) {
         rawEntries.filter { !it.photoUri.isNullOrBlank() }.sortedByDescending { it.dateIso }
     }
+    var showCompare by remember { mutableStateOf(false) }
+    if (showCompare) {
+        PhotoCompareSheet(
+            photoEntries = photoEntries,
+            weightUnit = weightUnit,
+            onDismiss = { showCompare = false }
+        )
+    }
 
     LiquidGlassSurface(shape = SculptShapes.CardRadius, elevation = 4.dp) {
         Column(
@@ -425,12 +433,28 @@ internal fun BodyProgressPhotosCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                Text(
-                    text = "+ Add",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = accentColor.asText(),
-                    modifier = Modifier.clickable(onClick = onAddPhoto)
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (photoEntries.size >= 2) {
+                        Text(
+                            text = "Compare",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = accentColor.asText(),
+                            modifier = Modifier
+                                .clip(SculptShapes.PillRadius)
+                                .clickable { showCompare = true }
+                                .padding(horizontal = 8.dp, vertical = 12.dp)
+                        )
+                    }
+                    Text(
+                        text = "+ Add",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = accentColor.asText(),
+                        modifier = Modifier
+                            .clip(SculptShapes.PillRadius)
+                            .clickable(onClick = onAddPhoto)
+                            .padding(horizontal = 8.dp, vertical = 12.dp)
+                    )
+                }
             }
 
             if (photoEntries.isEmpty()) {

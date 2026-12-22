@@ -48,7 +48,12 @@ class LiveWorkoutCoordinator(private val container: AppContainer) {
     data class FocusRequest(val exerciseId: String, val token: Long)
 
     /** Ask the app to open the live workout (from a notification tap), optionally at an exercise. */
-    data class OpenRequest(val exerciseId: String?, val token: Long)
+    data class OpenRequest(
+        val exerciseId: String?,
+        val token: Long,
+        /** From the home screen widget: also switch Train to the session's split. */
+        val alignDayType: Boolean = false
+    )
 
     private val appContext = container.appContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -107,6 +112,12 @@ class LiveWorkoutCoordinator(private val container: AppContainer) {
                 } else {
                     RestTimerService.show(appContext, content)
                 }
+            }
+        }
+        // The "Today" widget shows Resume while a session runs, so redraw it when one starts or ends.
+        scope.launch {
+            _session.collect { _ ->
+                runCatching { com.sculptflow.app.platform.widget.TodayWidgetData.refreshWidgets(appContext) }
             }
         }
         // Any change to the day's log (from the app or the notification) counts as activity.
@@ -290,14 +301,14 @@ class LiveWorkoutCoordinator(private val container: AppContainer) {
     }
 
     /** A notification tap: open the live workout, at [exerciseId] when given. */
-    fun requestOpenInApp(exerciseId: String?) {
+    fun requestOpenInApp(exerciseId: String?, alignDayType: Boolean = false) {
         if (_session.value == null) return
         val token = ++tokenCounter
         if (exerciseId != null) {
             preferredExerciseId.value = exerciseId
             _focusRequests.value = FocusRequest(exerciseId, token)
         }
-        _openRequests.value = OpenRequest(exerciseId, token)
+        _openRequests.value = OpenRequest(exerciseId, token, alignDayType)
     }
 
     fun consumeOpenRequest(token: Long) {
