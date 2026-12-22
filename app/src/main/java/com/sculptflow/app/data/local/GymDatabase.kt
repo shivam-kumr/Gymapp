@@ -13,7 +13,7 @@ import androidx.room.RoomDatabase
         BoyfriendPerkEntity::class,
         RoutineAdditionEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class GymDatabase : RoomDatabase() {
@@ -109,12 +109,25 @@ abstract class GymDatabase : RoomDatabase() {
                 }
             }
 
+        /** v6: one-tap effort rating per exercise per day. Existing rows read as "not rated". */
+        val MIGRATION_5_6: androidx.room.migration.Migration =
+            object : androidx.room.migration.Migration(5, 6) {
+                override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "ALTER TABLE exercise_logs ADD COLUMN effort TEXT NOT NULL DEFAULT ''"
+                    )
+                }
+            }
+
+        val ALL_MIGRATIONS: Array<androidx.room.migration.Migration>
+            get() = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+
         fun create(context: Context): GymDatabase = Room.databaseBuilder(
             context.applicationContext,
             GymDatabase::class.java,
             "sculpt_peach_gym.db"
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(*ALL_MIGRATIONS)
             .build()
     }
 }

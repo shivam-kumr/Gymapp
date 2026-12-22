@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.app.presentation.components.CycleDayNoteCard
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
@@ -120,6 +121,17 @@ fun TrainScreen(
     val accent = LocalSplitAccent.current
     val darkTheme = LocalDarkTheme.current
     val reducedMotion = LocalReducedMotion.current
+    // A swap or added exercise here while a live workout runs updates the lock-screen plan too.
+    androidx.compose.runtime.LaunchedEffect(
+        state.selectedDateIso,
+        state.exercises,
+        state.previousHintsByGroup,
+        state.defaultRestSeconds,
+        state.cycleFlexEnabled,
+        state.weightUnit
+    ) {
+        onEvent(TrainEvent.SyncLivePlan)
+    }
     val today = LocalDate.now()
     val todayIso = today.toString()
     val yesterdayIso = today.minusDays(1).toString()
@@ -426,6 +438,17 @@ fun TrainScreen(
                             )
                         }
                     }
+                }
+            }
+
+            // Cycle-aware training (opt-in): a soft note on likely harder days, never a rule.
+            item(key = "cycle_day_note") {
+                AnimatedVisibility(
+                    visible = state.cycleDayNote != null && state.sessionStatus == SessionStatus.WORKOUT,
+                    enter = SculptMotion.expandRevealEnter(reducedMotion),
+                    exit = SculptMotion.expandRevealExit(reducedMotion)
+                ) {
+                    state.cycleDayNote?.let { note -> CycleDayNoteCard(note = note) }
                 }
             }
 

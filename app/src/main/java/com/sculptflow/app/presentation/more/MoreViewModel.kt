@@ -3,6 +3,7 @@ package com.sculptflow.app.presentation.more
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.sculptflow.app.data.backup.CycleBackup
 import com.sculptflow.app.data.backup.WorkoutBackupCodec
 import com.sculptflow.app.di.AppContainer
 import com.sculptflow.app.platform.GymReminderScheduler
@@ -13,6 +14,7 @@ import com.sculptflow.domain.model.BodyGoalFocus
 import com.sculptflow.domain.model.BodyMetricEntry
 import com.sculptflow.domain.model.BodyMetricType
 import com.sculptflow.domain.model.BoyfriendPerk
+import com.sculptflow.domain.model.CycleInsights
 import com.sculptflow.domain.model.LengthUnit
 import com.sculptflow.domain.model.WeightUnit
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -43,7 +45,8 @@ data class MoreUiState(
     val latestBodyEntry: BodyMetricEntry? = null,
     val bodyEntries: List<BodyMetricEntry> = emptyList(),
     val perks: List<BoyfriendPerk> = emptyList(),
-    val stats: AttendanceStats = AttendanceStats()
+    val stats: AttendanceStats = AttendanceStats(),
+    val cycle: CycleInsights = CycleInsights()
 )
 
 sealed interface MoreEvent {
@@ -70,6 +73,11 @@ sealed interface MoreEvent {
         val goals: Map<BodyMetricType, Double?>
     ) : MoreEvent
     data class DeleteBodyMetric(val id: String) : MoreEvent
+    data class SetCycleAwareEnabled(val enabled: Boolean) : MoreEvent
+    data class SetCycleIncludeInBackup(val include: Boolean) : MoreEvent
+    data class LogPeriodStart(val dateIso: String) : MoreEvent
+    data class DeletePeriodStart(val dateIso: String) : MoreEvent
+    data object DeleteAllCycleData : MoreEvent
 }
 
 sealed interface MoreEffect {
@@ -87,8 +95,9 @@ class MoreViewModel(
         container.preferencesStore.state,
         container.observeBodyMetrics.observeRawEntries(),
         container.observeBoyfriendPerksLive(),
-        container.observeAttendanceStatsLive()
-    ) { prefs, bodyEntries, perks, stats ->
+        container.observeAttendanceStatsLive(),
+        container.observeCycleInsightsLive()
+    ) { prefs, bodyEntries, perks, stats, cycle ->
         MoreUiState(
             themeMode = prefs.themeMode,
             defaultRestSeconds = prefs.defaultRestSeconds,
@@ -108,7 +117,8 @@ class MoreViewModel(
             latestBodyEntry = bodyEntries.firstOrNull(),
             bodyEntries = bodyEntries,
             perks = perks,
-            stats = stats
+            stats = stats,
+            cycle = cycle
         )
     }.stateIn(
         scope = viewModelScope,
@@ -178,6 +188,27 @@ class MoreViewModel(
                     _effects.emit(MoreEffect.StatusMessage("Removed check-in entry"))
                 }
             }
+            is MoreEvent.SetCycleAwareEnabled -> {
+                container.cycleRepository.setEnabled(event.enabled)
+            }
+            is MoreEvent.SetCycleIncludeInBackup -> {
+                container.cycleRepository.setIncludeInBackup(event.include)
+            }
+            is MoreEvent.LogPeriodStart -> {
+                viewModelScope.launch {
+                    container.cycleRepository.logPeriodStart(event.dateIso)
+                    _effects.emit(MoreEffect.StatusMessage("Period start saved on this phone"))
+                }
+            }
+            is MoreEvent.DeletePeriodStart -> {
+                viewModelScope.launch { container.cycleRepository.deletePeriodStart(event.dateIso) }
+            }
+            is MoreEvent.DeleteAllCycleData -> {
+                viewModelScope.launch {
+                    container.cycleRepository.deleteAllCycleData()
+                    _effects.emit(MoreEffect.StatusMessage("Cycle data deleted and turned off"))
+                }
+            }
         }
     }
 
@@ -186,7 +217,17 @@ class MoreViewModel(
         val bodyMetrics = container.bodyMetricsRepository.getAllMetricsOnce()
         val perks = container.perksRepository.getAllPerkRecordsOnce()
         val routineAdditions = container.workoutLogRepository.getRoutineAdditionsOnce()
-        return WorkoutBackupCodec.encodeFull(logs, bodyMetrics, perks, routineAdditions)
+        // Period starts only go into the file when she switched that on explicitly.
+        val cycleSettings = container.cycleRepository.currentSettings()
+        val cycle = if (cycleSettings.includeInBackup) {
+            CycleBackup(
+                enabled = cycleSettings.enabled,
+                periodStarts = container.cycleRepository.getPeriodStartsOnce()
+            )
+        } else {
+            null
+        }
+        return WorkoutBackupCodec.encodeFull(logs, bodyMetrics, perks, routineAdditions, cycle)
     }
 
     fun restoreBackupJson(rawJson: String) {
@@ -208,6 +249,13 @@ class MoreViewModel(
                             MoreEffect.StatusMessage("Restore failed, so nothing was changed. Your data is safe.")
                         )
                         return@fold
+                    }
+                    // Cycle data is only touched when the file carries it; otherwise the phone's stays.
+                    bundle.cycle?.let { cycle ->
+                        runCatching {
+                            container.cycleRepository.replaceAllPeriodStarts(cycle.periodStarts)
+                            if (cycle.enabled) container.cycleRepository.setEnabled(true)
+                        }
                     }
                     runCatching { container.syncBoyfriendPerks() }
                     val message = when {

@@ -11,13 +11,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import java.time.LocalDate
+import com.sculptflow.app.data.local.CyclePrivateDatabase
 import com.sculptflow.app.data.local.GymDatabase
 import com.sculptflow.app.data.local.PreferencesStore
 import com.sculptflow.app.data.repository.BodyMetricsRepositoryImpl
+import com.sculptflow.app.data.repository.CycleRepositoryImpl
 import com.sculptflow.app.data.repository.ExerciseRepositoryImpl
 import com.sculptflow.app.data.repository.PerksRepositoryImpl
 import com.sculptflow.app.data.repository.WorkoutLogRepositoryImpl
+import com.sculptflow.app.platform.LiveWorkoutCoordinator
 import com.sculptflow.app.platform.RestTimerController
+import com.sculptflow.domain.model.CycleInsights
+import com.sculptflow.domain.repository.CycleRepository
+import com.sculptflow.domain.repository.ExternalCycleSource
+import com.sculptflow.domain.usecase.LogPlannedSetUseCase
+import com.sculptflow.domain.usecase.ObserveCycleInsightsUseCase
+import com.sculptflow.domain.usecase.SetExerciseEffortUseCase
 import com.sculptflow.domain.repository.BodyMetricsRepository
 import com.sculptflow.domain.repository.ExerciseRepository
 import com.sculptflow.domain.repository.PerksRepository
@@ -105,6 +114,27 @@ class AppContainer(context: Context) {
     val addExerciseToRoutine = AddExerciseToRoutineUseCase(workoutLogRepository)
     val removeExerciseFromRoutine = RemoveExerciseFromRoutineUseCase(workoutLogRepository)
     val detectPersonalRecord = DetectPersonalRecordUseCase()
+    val setExerciseEffort = SetExerciseEffortUseCase(workoutLogRepository)
+    val logPlannedSet = LogPlannedSetUseCase(workoutLogRepository)
+
+    // ---- Cycle-aware training (opt-in, on-device only) ---------------------------------
+    // Kept in its own database + preferences file so Android backup can leave it out entirely.
+    private val cycleDatabase: CyclePrivateDatabase = CyclePrivateDatabase.create(context)
+    val cycleRepository: CycleRepository = CycleRepositoryImpl(appContext, cycleDatabase.cycleDao())
+    val observeCycleInsights = ObserveCycleInsightsUseCase(
+        cycleRepository = cycleRepository,
+        workoutLogRepository = workoutLogRepository,
+        groupOf = { id -> exerciseRepository.getExerciseById(id)?.prGroupId ?: id }
+    )
+
+    /**
+     * Hook for reading period starts from Health Connect. Left null on purpose: wiring it needs the
+     * Health Connect client library, a permissions screen and a privacy-policy activity.
+     */
+    val externalCycleSource: ExternalCycleSource? = null
+
+    // ---- Live workout on the lock screen -------------------------------------------------
+    val liveWorkout: LiveWorkoutCoordinator by lazy { LiveWorkoutCoordinator(this) }
 
     // ---- Live calendar day -------------------------------------------------------------
     // Streaks, freezes and "today" must roll over at midnight even when the app stays open
@@ -131,4 +161,8 @@ class AppContainer(context: Context) {
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeProgressLive(): Flow<ProgressSummary> =
         today.flatMapLatest { day -> observeProgressAndAchievements(day) }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeCycleInsightsLive(): Flow<CycleInsights> =
+        today.flatMapLatest { day -> observeCycleInsights(day) }
 }

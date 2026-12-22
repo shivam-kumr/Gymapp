@@ -351,7 +351,8 @@ class AppStartupAndMigrationTest {
                 GymDatabase.MIGRATION_1_2,
                 GymDatabase.MIGRATION_2_3,
                 GymDatabase.MIGRATION_3_4,
-                GymDatabase.MIGRATION_4_5
+                GymDatabase.MIGRATION_4_5,
+                GymDatabase.MIGRATION_5_6
             )
             .allowMainThreadQueries()
             .build()
@@ -364,6 +365,8 @@ class AppStartupAndMigrationTest {
             assertEquals("", sessions.first().session.swappedExercisesCsv)
             assertEquals("", sessions.first().session.cyclePhaseTag)
             assertEquals(1, sessions.first().exercises.size)
+            // v6 column arrives empty ("not rated") on rows from the oldest schema too.
+            assertEquals("", sessions.first().exercises.first().effort)
 
             dao.upsertBodyMetric(
                 BodyMetricEntity(

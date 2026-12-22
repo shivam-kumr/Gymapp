@@ -11,6 +11,8 @@
     <application
         android:name=".SculptFlowApp"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -34,7 +36,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Workout rest and cardio countdown timer with lock-screen controls" />
+                android:value="Live workout progress and rest countdown with lock-screen set logging" />
         </service>
 
         <provider

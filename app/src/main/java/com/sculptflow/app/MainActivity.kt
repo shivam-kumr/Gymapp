@@ -54,6 +54,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.view.WindowManager
@@ -100,6 +101,7 @@ import com.sculptflow.app.designsystem.theme.SculptTheme
 import com.sculptflow.app.designsystem.theme.sculptPressScale
 import com.sculptflow.app.di.AppContainer
 import com.sculptflow.app.platform.GymReminderScheduler
+import com.sculptflow.app.platform.RestTimerService
 import com.sculptflow.app.platform.SculptWidgetUpdater
 import com.sculptflow.app.presentation.calendar.CalendarScreen
 import com.sculptflow.app.presentation.calendar.CalendarViewModel
@@ -143,6 +145,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.Duration
 import java.time.LocalDateTime
@@ -160,9 +163,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as SculptFlowApp).container
+        if (savedInstanceState == null) handleLiveWorkoutIntent(intent)
         setContent {
             SculptFlowRoot(container = container)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleLiveWorkoutIntent(intent)
+    }
+
+    /** A tap on the live workout notification (or its Edit button) opens the workout here. */
+    private fun handleLiveWorkoutIntent(intent: Intent?) {
+        if (intent?.action != RestTimerService.ACTION_OPEN_LIVE_WORKOUT) return
+        val container = (application as SculptFlowApp).container
+        container.liveWorkout.requestOpenInApp(intent.getStringExtra(RestTimerService.EXTRA_EXERCISE_ID))
     }
 }
 
@@ -236,7 +252,10 @@ private fun SculptFlowRoot(container: AppContainer) {
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { /* If denied, in-app timer still runs seamlessly */ }
+    ) { granted ->
+        // If denied, the in-app timer and live workout still run; only the notification is skipped.
+        if (granted) container.liveWorkout.refreshNotification()
+    }
 
     DisposableEffect(moreState.keepScreenAwake) {
         val window = (context as? Activity)?.window
@@ -321,6 +340,46 @@ private fun SculptFlowRoot(container: AppContainer) {
                         duration = SnackbarDuration.Short
                     )
                 }
+            }
+        }
+    }
+
+    // Opening the live workout from the notification, at the exercise it was showing.
+    val liveOpenRequest by container.liveWorkout.openRequests.collectAsStateWithLifecycle()
+    LaunchedEffect(liveOpenRequest?.token) {
+        val request = liveOpenRequest ?: return@LaunchedEffect
+        val session = container.liveWorkout.session.value
+        if (session != null) {
+            // Wait until the nav graph is set (the request can arrive before the first frame).
+            navController.currentBackStackEntryFlow.first()
+            if (trainViewModel.uiState.value.selectedDateIso != session.dateIso) {
+                trainViewModel.onEvent(TrainEvent.SelectDate(session.dateIso))
+            }
+            if (navController.currentDestination?.hasRoute<LiveWorkoutRoute>() != true) {
+                navController.navigate(LiveWorkoutRoute) { launchSingleTop = true }
+            }
+        }
+        container.liveWorkout.consumeOpenRequest(request.token)
+    }
+    // Finishing from the notification closes the live screen if it is open.
+    val liveSession by container.liveWorkout.session.collectAsStateWithLifecycle()
+    var hadLiveSession by remember { mutableStateOf(false) }
+    LaunchedEffect(liveSession) {
+        if (liveSession != null) {
+            hadLiveSession = true
+            // The lock-screen workout needs notifications; ask once when the first session starts.
+            if (!askedNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                askedNotificationPermission = true
+                val granted = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else if (hadLiveSession) {
+            hadLiveSession = false
+            if (navController.currentDestination?.hasRoute<LiveWorkoutRoute>() == true) {
+                navController.popBackStack()
             }
         }
     }
@@ -451,6 +510,8 @@ private fun SculptFlowRoot(container: AppContainer) {
                                     if (trainState.completedExerciseCount > 0) {
                                         trainViewModel.onEvent(TrainEvent.OpenRecap)
                                     }
+                                    // The in-app recap is the summary; this clears the notification.
+                                    trainViewModel.onEvent(TrainEvent.FinishLiveWorkout)
                                     navController.popBackStack()
                                 }
                             )

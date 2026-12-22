@@ -1,8 +1,6 @@
 package com.sculptflow.app.platform
 
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -12,7 +10,6 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,7 +67,7 @@ class RestTimerController(
             nextExerciseName = nextExerciseName
         )
 
-        syncForegroundService()
+        // The ongoing notification follows [state]; LiveWorkoutCoordinator renders it.
         launchCountdownLoop()
     }
 
@@ -87,7 +84,6 @@ class RestTimerController(
                 remainingSeconds = nextRemaining,
                 totalSeconds = nextTotal
             )
-            syncForegroundService()
         }
     }
 
@@ -95,7 +91,6 @@ class RestTimerController(
         timerJob?.cancel()
         timerJob = null
         _state.value = RestTimerState()
-        stopForegroundService()
     }
 
     private fun launchCountdownLoop() {
@@ -106,14 +101,10 @@ class RestTimerController(
                 val current = _state.value
                 if (secLeft != current.remainingSeconds) {
                     _state.value = current.copy(remainingSeconds = secLeft)
-                    if (secLeft > 0) {
-                        syncForegroundService()
-                    }
                 }
                 if (secLeft <= 0) {
                     val finishedLabel = current.label
                     _state.value = RestTimerState()
-                    stopForegroundService()
                     signalCompletionFeedback(finishedLabel)
                     _completedEvents.tryEmit("$finishedLabel finished!")
                     break
@@ -121,36 +112,6 @@ class RestTimerController(
                 delay(250L)
             }
         }
-    }
-
-    private fun syncForegroundService() {
-        if (!hasNotificationPermission()) return
-        val current = _state.value
-        if (!current.isRunning) return
-        val intent = Intent(appContext, RestTimerService::class.java).apply {
-            action = RestTimerService.ACTION_SYNC
-            putExtra(RestTimerService.EXTRA_REMAINING_SECONDS, current.remainingSeconds)
-            putExtra(RestTimerService.EXTRA_TOTAL_SECONDS, current.totalSeconds)
-            putExtra(RestTimerService.EXTRA_LABEL, current.label)
-            putExtra(RestTimerService.EXTRA_NEXT_EXERCISE, current.nextExerciseName)
-        }
-        runCatching {
-            ContextCompat.startForegroundService(appContext, intent)
-        }
-    }
-
-    private fun stopForegroundService() {
-        runCatching {
-            appContext.stopService(Intent(appContext, RestTimerService::class.java))
-        }
-    }
-
-    private fun hasNotificationPermission(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
-        return ContextCompat.checkSelfPermission(
-            appContext,
-            android.Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED
     }
 
     private fun signalCompletionFeedback(label: String) {
@@ -192,8 +153,6 @@ class RestTimerController(
             }
         }
 
-        if (hasNotificationPermission()) {
-            RestTimerService.postFinishedNotification(appContext, label)
-        }
+        RestTimerService.postFinishedNotification(appContext, label)
     }
 }

@@ -15,6 +15,7 @@ import com.sculptflow.domain.model.BodyMetricType
 import com.sculptflow.domain.model.BodyTimeframe
 import com.sculptflow.domain.model.BoyfriendPerk
 import com.sculptflow.domain.model.CycleEnergyTag
+import com.sculptflow.domain.model.CycleInsights
 import com.sculptflow.domain.model.DailyWorkoutLog
 import com.sculptflow.domain.model.ExerciseStrengthSeries
 import com.sculptflow.domain.model.LengthUnit
@@ -84,7 +85,9 @@ data class ProgressUiState(
     val monthlyWrapped: MonthlyWrappedSummary? = null,
     val perkWalletFilter: PerkWalletFilter = PerkWalletFilter.ALL,
     val perks: List<BoyfriendPerk> = emptyList(),
-    val activeScratchPerk: BoyfriendPerk? = null
+    val activeScratchPerk: BoyfriendPerk? = null,
+    /** Only filled while cycle-aware training is on. */
+    val cycle: CycleInsights = CycleInsights()
 ) {
     val selectedTrend: BodyMetricTrend?
         get() = bodyTrends.firstOrNull { it.type == selectedMetricType }
@@ -140,9 +143,10 @@ class ProgressViewModel(
         container.observeProgressLive(),
         container.observePersonalBests(),
         container.observeAttendanceStatsLive(),
-        container.observeAllWorkoutLogs()
-    ) { summary, pbs, stats, logs ->
-        WorkoutPack(summary, pbs, stats, logs)
+        container.observeAllWorkoutLogs(),
+        container.observeCycleInsightsLive()
+    ) { summary, pbs, stats, logs, cycle ->
+        WorkoutPack(summary, pbs, stats, logs, cycle)
     }
 
     private val bodyAndPerksFlow = combine(
@@ -176,7 +180,8 @@ class ProgressViewModel(
         val summary: ProgressSummary,
         val pbs: List<PersonalBest>,
         val stats: AttendanceStats,
-        val logs: List<DailyWorkoutLog>
+        val logs: List<DailyWorkoutLog>,
+        val cycle: CycleInsights
     )
 
     private data class FilterSelection(
@@ -290,7 +295,8 @@ class ProgressViewModel(
             monthlyWrapped = wrapped,
             perkWalletFilter = overlay.perkFilter,
             perks = bodyData.perks,
-            activeScratchPerk = liveActivePerk
+            activeScratchPerk = liveActivePerk,
+            cycle = workout.cycle
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,

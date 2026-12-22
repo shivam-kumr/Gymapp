@@ -5,7 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sculptflow.app.di.AppContainer
+import com.sculptflow.app.platform.LiveWorkoutCoordinator
 import com.sculptflow.app.platform.SculptWidgetUpdater
+import com.sculptflow.domain.model.CycleDayNote
+import com.sculptflow.domain.model.CycleInsights
+import com.sculptflow.domain.model.EffortRating
+import com.sculptflow.domain.usecase.LivePlanExercise
+import com.sculptflow.domain.usecase.LiveWorkoutPlan
 import com.sculptflow.domain.model.BoyfriendPerk
 import com.sculptflow.domain.model.BoyfriendPerksCatalog
 import com.sculptflow.domain.model.CycleEnergyTag
@@ -32,6 +38,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +78,13 @@ data class TrainUiState(
     val weightUnit: WeightUnit = WeightUnit.KG,
     val showHydrationSheet: Boolean = false,
     val todayCycleTag: CycleEnergyTag? = null,
-    val activeRecap: WorkoutCompletionRecap? = null
+    val activeRecap: WorkoutCompletionRecap? = null,
+    /** Cycle-aware training is on, so a Hard rating eases that exercise's remaining sets. */
+    val cycleFlexEnabled: Boolean = false,
+    /** Soft note for a likely harder day; only ever shown inside the app. */
+    val cycleDayNote: CycleDayNote? = null,
+    /** Set when the lock-screen notification moved on to another exercise. */
+    val liveFocusRequest: LiveWorkoutCoordinator.FocusRequest? = null
 ) {
     val activeUnifiedTab: UnifiedSplitTab
         get() = selectedDayType.toUnifiedTab()
@@ -142,6 +155,14 @@ sealed interface TrainEvent {
     data class SetCyclePhase(val tag: CycleEnergyTag?) : TrainEvent
     data class AddCustomExercise(val dayType: WorkoutDayType, val exerciseId: String) : TrainEvent
     data class RemoveCustomExercise(val exerciseId: String) : TrainEvent
+    /** One-tap feel rating; null clears it. */
+    data class SetExerciseEffort(val exercise: Exercise, val effort: EffortRating?) : TrainEvent
+    /** The live screen is now showing this exercise. */
+    data class LiveFocusChanged(val exerciseId: String) : TrainEvent
+    /** Finish tapped in the live screen: the in-app recap is the summary, the notification clears. */
+    data object FinishLiveWorkout : TrainEvent
+    /** The exercise list or its targets changed on screen; refresh the live notification's plan. */
+    data object SyncLivePlan : TrainEvent
 }
 
 sealed interface TrainEffect {
@@ -164,15 +185,26 @@ class TrainViewModel(
     private val hydrationSheetFlow = MutableStateFlow(false)
     private val activeRecapFlow = MutableStateFlow<WorkoutCompletionRecap?>(null)
 
-    // When the live workout screen was first opened for a date (in-memory; drives the session clock).
-    private val _liveSessionStart = MutableStateFlow<Pair<String, Long>?>(null)
-    val liveSessionStart: StateFlow<Pair<String, Long>?> = _liveSessionStart.asStateFlow()
+    // When the live workout was started for a date. The session itself lives in the app-wide
+    // LiveWorkoutCoordinator so the lock-screen notification keeps working with the app closed.
+    val liveSessionStart: StateFlow<Pair<String, Long>?> = container.liveWorkout.session
+        .map { session -> session?.let { it.dateIso to it.startedAtMs } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun markLiveSessionStarted() {
-        val dateIso = selectedDateFlow.value
-        if (_liveSessionStart.value?.first != dateIso) {
-            _liveSessionStart.value = dateIso to System.currentTimeMillis()
-        }
+        container.liveWorkout.start(selectedDateFlow.value, uiState.value.selectedDayType)
+        syncLivePlan()
+    }
+
+    /**
+     * Hands the lock-screen notification the exercise order, last-time weights and rests the app is
+     * showing. The screens call this (via [TrainEvent.SyncLivePlan]) only when those inputs change,
+     * so nothing is recomputed every second while the phone is locked.
+     */
+    private fun syncLivePlan() {
+        val current = uiState.value
+        if (!container.liveWorkout.isActiveFor(current.selectedDateIso) || current.exercises.isEmpty()) return
+        container.liveWorkout.updatePlan(buildLivePlan(current), current.weightUnit)
     }
 
     private val _effects = MutableSharedFlow<TrainEffect>(extraBufferCapacity = 8)
@@ -200,6 +232,21 @@ class TrainViewModel(
             }
         }
     }
+
+    private fun buildLivePlan(state: TrainUiState): LiveWorkoutPlan = LiveWorkoutPlan(
+        dateIso = state.selectedDateIso,
+        dayType = state.selectedDayType,
+        exercises = state.exercises.map { exercise ->
+            val hint = state.previousHintsByGroup[exercise.prGroupId]
+            LivePlanExercise(
+                exercise = exercise,
+                previousWeightKg = hint?.weightKg,
+                previousRepsLabel = hint?.repsLabel,
+                restSeconds = exercise.defaultRestSeconds.takeIf { it > 0 } ?: state.defaultRestSeconds
+            )
+        },
+        flexEnabled = state.cycleFlexEnabled
+    )
 
     private val dayLogFlow = selectedDateFlow.flatMapLatest { dateIso ->
         container.observeDailySession(dateIso)
@@ -278,17 +325,29 @@ class TrainViewModel(
         )
     }
 
+    private val cycleAndFocusFlow = combine(
+        container.observeCycleInsightsLive(),
+        container.liveWorkout.focusRequests
+    ) { insights, focus -> insights to focus }
+
     private val overlayWithAdditionsFlow = combine(
         baseOverlayFlow,
         container.observeRoutineAdditions(),
         container.restTimerController.state,
-        activeRecapFlow
-    ) { overlay, additions, timer, activeRecap ->
-        @Suppress("UNCHECKED_CAST")
-        Quad4(overlay, additions, timer, activeRecap)
+        activeRecapFlow,
+        cycleAndFocusFlow
+    ) { overlay, additions, timer, activeRecap, cycleAndFocus ->
+        Quad4(overlay, additions, timer, activeRecap, cycleAndFocus.first, cycleAndFocus.second)
     }
 
-    private data class Quad4<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+    private data class Quad4<A, B, C, D>(
+        val first: A,
+        val second: B,
+        val third: C,
+        val fourth: D,
+        val cycle: CycleInsights,
+        val focusRequest: LiveWorkoutCoordinator.FocusRequest?
+    )
 
     val uiState: StateFlow<TrainUiState> = combine(
         selectionFlow,
@@ -404,7 +463,10 @@ class TrainViewModel(
             weightUnit = overlay.weightUnit,
             showHydrationSheet = overlay.showHydration,
             todayCycleTag = currentDayLog?.cyclePhaseTag,
-            activeRecap = activeRecap
+            activeRecap = activeRecap,
+            cycleFlexEnabled = quad.cycle.flexEnabled,
+            cycleDayNote = quad.cycle.todayNote?.takeIf { selection.dateIso == LocalDate.now().toString() },
+            liveFocusRequest = quad.focusRequest
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -621,6 +683,15 @@ class TrainViewModel(
                     _effects.emit(TrainEffect.ShowMessage("Removed exercise from ${currentDay.label}"))
                 }
             }
+            is TrainEvent.SetExerciseEffort -> {
+                val dateIso = selectedDateFlow.value
+                viewModelScope.launch {
+                    container.setExerciseEffort(dateIso, event.exercise, event.effort)
+                }
+            }
+            is TrainEvent.LiveFocusChanged -> container.liveWorkout.setFocus(event.exerciseId)
+            is TrainEvent.FinishLiveWorkout -> container.liveWorkout.finish(showSummary = false)
+            is TrainEvent.SyncLivePlan -> syncLivePlan()
         }
     }
 

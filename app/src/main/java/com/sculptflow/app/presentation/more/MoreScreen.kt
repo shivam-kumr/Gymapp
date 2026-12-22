@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
@@ -124,6 +125,7 @@ fun MoreScreen(
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
     var showRestEditor by remember { mutableStateOf(false) }
     var showProfileSheet by remember { mutableStateOf(false) }
+    var showCycleSheet by remember { mutableStateOf(false) }
     val bottomClearance = rememberBottomNavClearance(28.dp)
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -841,6 +843,23 @@ fun MoreScreen(
             }
         }
 
+        // GROUP: TRAINING (opt-in cycle-aware training)
+        item(key = "group_training") {
+            SettingsSectionBlock(title = "Training") {
+                SettingsRowItem(
+                    icon = Icons.Rounded.Spa,
+                    title = "Cycle-aware training",
+                    subtitle = if (state.cycle.settings.enabled) {
+                        "On · learns your own pattern, stays on this phone"
+                    } else {
+                        "Off · optional, private to this phone"
+                    },
+                    accentColor = SculptPalette.GluteRose,
+                    onClick = { showCycleSheet = true }
+                )
+            }
+        }
+
         // GROUP 3: LIBRARY, BODY & BACKUP
         item(key = "group_tools") {
             SettingsSectionBlock(title = "Body & Library") {
@@ -864,7 +883,11 @@ fun MoreScreen(
                 SettingsRowItem(
                     icon = Icons.Rounded.Backup,
                     title = "Export Full Backup (JSON)",
-                    subtitle = "Save workouts, body metrics & perks",
+                    subtitle = if (state.cycle.settings.includeInBackup) {
+                        "Save workouts, body metrics, perks & cycle data"
+                    } else {
+                        "Save workouts, body metrics & perks"
+                    },
                     accentColor = accent.primary,
                     onClick = {
                         exportLauncher.launch("sculpt_peach_backup_${LocalDate.now()}.json")
@@ -890,6 +913,14 @@ fun MoreScreen(
                 )
             }
         }
+    }
+
+    if (showCycleSheet) {
+        CycleSettingsSheet(
+            insights = state.cycle,
+            onEvent = onEvent,
+            onDismiss = { showCycleSheet = false }
+        )
     }
 
     if (showProfileSheet) {
@@ -1153,6 +1184,7 @@ private fun SettingsRowItem(
         title.contains("Export", ignoreCase = true) -> Color(0xFF0EA5E9)
         title.contains("Restore", ignoreCase = true) -> Color(0xFFF59E0B)
         title.contains("About", ignoreCase = true) -> Color(0xFF10B981)
+        title.contains("Cycle", ignoreCase = true) -> SculptPalette.GluteRose
         else -> accentColor
     }
     Row(

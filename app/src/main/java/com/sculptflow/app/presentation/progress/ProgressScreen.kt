@@ -418,6 +418,11 @@ private fun StatsTabContent(
             }
         }
 
+        // Her own cycle pattern (only while cycle-aware training is on).
+        if (state.cycle.enabled) {
+            CyclePatternCard(pattern = state.cycle.pattern, reducedMotion = reducedMotion)
+        }
+
         // HEVY MUSCLE ANATOMY DIAGRAM + 6-AXIS BALANCE RADAR + 7-DAY WEEK SQUARES
         WeeklyMuscleAnatomyAndRadarCard(
             summary = state.summary.weeklyMuscleSummary,

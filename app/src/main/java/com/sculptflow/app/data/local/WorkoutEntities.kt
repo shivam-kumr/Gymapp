@@ -45,7 +45,9 @@ data class ExerciseLogEntity(
     val completedReps: String? = null,
     val notes: String = "",
     val loggedAtEpochMs: Long = System.currentTimeMillis(),
-    val setsCsv: String = ""
+    val setsCsv: String = "",
+    /** EffortRating name (EASY / RIGHT / HARD) or empty when not rated. Added in schema v6. */
+    val effort: String = ""
 )
 
 @Entity(

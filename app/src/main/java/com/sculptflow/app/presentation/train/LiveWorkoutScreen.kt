@@ -95,13 +95,19 @@ import com.sculptflow.app.designsystem.theme.SculptMotion
 import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.app.designsystem.theme.sculptPressScale
+import com.sculptflow.app.presentation.components.CycleDayNoteCard
+import com.sculptflow.domain.model.EffortRating
 import com.sculptflow.domain.model.Exercise
 import com.sculptflow.domain.model.ExerciseLogEntry
 import com.sculptflow.domain.model.MuscleGroup
 import com.sculptflow.domain.model.PreviousPerformanceHint
 import com.sculptflow.domain.model.WeightUnit
 import com.sculptflow.domain.model.WorkoutSetEntry
+import com.sculptflow.domain.usecase.LiveWorkoutPlanner
+import com.sculptflow.domain.usecase.SetTargetPlanner
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -153,6 +159,36 @@ fun LiveWorkoutScreen(
     val pagerState = rememberPagerState(initialPage = firstOpen) { exercises.size }
     val currentIndex = pagerState.currentPage.coerceIn(0, exercises.lastIndex)
 
+    // Keep the lock-screen notification on the exercise she's looking at...
+    val currentExercises by rememberUpdatedState(exercises)
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                currentExercises.getOrNull(page)?.let { onEvent(TrainEvent.LiveFocusChanged(it.id)) }
+            }
+    }
+    // Hand the notification the plan whenever what this screen shows changes.
+    LaunchedEffect(
+        state.selectedDateIso,
+        exercises,
+        state.previousHintsByGroup,
+        state.defaultRestSeconds,
+        state.cycleFlexEnabled,
+        state.weightUnit
+    ) {
+        onEvent(TrainEvent.SyncLivePlan)
+    }
+    // ...and follow it here when "Done" on the notification moves on to the next exercise.
+    val focusRequest = state.liveFocusRequest
+    LaunchedEffect(focusRequest?.token) {
+        val targetId = focusRequest?.exerciseId ?: return@LaunchedEffect
+        val index = exercises.indexOfFirst { it.id == targetId }
+        if (index >= 0 && index != pagerState.currentPage) {
+            if (reducedMotion) pagerState.scrollToPage(index) else pagerState.animateScrollToPage(index)
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -178,6 +214,14 @@ fun LiveWorkoutScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
 
+            state.cycleDayNote?.let { note ->
+                CycleDayNoteCard(
+                    note = note,
+                    compact = true,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
+
             HorizontalPager(
                 state = pagerState,
                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -194,6 +238,8 @@ fun LiveWorkoutScreen(
                     logEntry = state.logEntriesByExerciseId[exercise.id],
                     previousHint = state.previousHintsByGroup[exercise.prGroupId],
                     weightUnit = state.weightUnit,
+                    flexEnabled = state.cycleFlexEnabled,
+                    onSetEffort = { effort -> onEvent(TrainEvent.SetExerciseEffort(exercise, effort)) },
                     onSaveSets = { sets, newlyCompleted ->
                         onEvent(TrainEvent.SaveExerciseSets(exercise, sets, newlyCompleted))
                         if (newlyCompleted && !state.autoStartRestTimer &&
@@ -338,11 +384,8 @@ fun LiveWorkoutScreen(
 }
 
 /** An exercise counts as fully logged when every planned set is ticked (or it was ticked as a whole). */
-private fun Exercise.isFullyLogged(entry: ExerciseLogEntry?): Boolean {
-    if (entry == null) return false
-    val detail = entry.setsDetail
-    return if (detail.isNotEmpty()) detail.all { it.isCompleted } else entry.isCompleted
-}
+@Suppress("UnusedReceiverParameter")
+private fun Exercise.isFullyLogged(entry: ExerciseLogEntry?): Boolean = LiveWorkoutPlanner.isFullyLogged(entry)
 
 @Composable
 private fun LiveHeader(
@@ -484,6 +527,8 @@ private fun LiveExercisePage(
     logEntry: ExerciseLogEntry?,
     previousHint: PreviousPerformanceHint?,
     weightUnit: WeightUnit,
+    flexEnabled: Boolean,
+    onSetEffort: (EffortRating?) -> Unit,
     onSaveSets: (List<WorkoutSetEntry>, Boolean) -> Unit,
     onToggleSimple: () -> Unit,
     onStartTimer: (Int, String) -> Unit,
@@ -495,16 +540,19 @@ private fun LiveExercisePage(
 
     val savedSets = logEntry?.setsDetail.orEmpty()
     var sets by remember(exercise.id, savedSets) {
-        mutableStateOf(
-            savedSets.ifEmpty {
-                (1..exercise.defaultSets.coerceIn(1, 8)).map { WorkoutSetEntry(setNumber = it) }
-            }
-        )
+        mutableStateOf(LiveWorkoutPlanner.plannedSets(savedSets, exercise.defaultSets))
     }
-    val ghostWeightKg = previousHint?.weightKg?.takeIf { it > 0.0 }
-    val ghostReps = previousHint?.repsLabel
-        ?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() }
-        ?: exercise.defaultReps.coerceAtLeast(1)
+    // The same planner the lock-screen "Done" uses, so a set ticked here or there logs identically.
+    // With cycle-aware training on, a Hard rating eases what the untouched sets are planned at.
+    val target = SetTargetPlanner.targetFor(
+        previousWeightKg = previousHint?.weightKg,
+        previousRepsLabel = previousHint?.repsLabel,
+        defaultReps = exercise.defaultReps,
+        flexEnabled = flexEnabled,
+        effort = logEntry?.effort
+    )
+    val ghostWeightKg = target.weightKg
+    val ghostReps = target.reps
 
     fun commit(next: List<WorkoutSetEntry>, newlyCompleted: Boolean) {
         sets = next
@@ -607,11 +655,7 @@ private fun LiveExercisePage(
                             val nowDone = !set.isCompleted
                             SculptHaptics.completion(haptic, nowDone)
                             val filled = if (nowDone) {
-                                set.copy(
-                                    weightKg = set.weightKg ?: ghostWeightKg,
-                                    reps = set.reps ?: ghostReps,
-                                    isCompleted = true
-                                )
+                                SetTargetPlanner.fillForCompletion(set, target)
                             } else {
                                 set.copy(isCompleted = false)
                             }
@@ -648,6 +692,21 @@ private fun LiveExercisePage(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Remove set")
                 }
+            }
+
+            AnimatedVisibility(visible = sets.any { it.isCompleted }) {
+                val openSetsUntouched = sets.any { !it.isCompleted && (it.weightKg == null || it.reps == null) }
+                EffortRatingRow(
+                    selected = logEntry?.effort,
+                    easedTargetLabel = if (target.isEased && openSetsUntouched) {
+                        val load = ghostWeightKg?.let { "${weightUnit.formatValue(it)} ${weightUnit.suffix} × $ghostReps" }
+                            ?: "$ghostReps reps"
+                        "Remaining sets eased to $load. Change any of them if you feel good."
+                    } else {
+                        null
+                    },
+                    onSelect = onSetEffort
+                )
             }
 
             Text(

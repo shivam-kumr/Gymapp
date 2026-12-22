@@ -4,6 +4,7 @@ import com.sculptflow.app.data.local.ExerciseLogEntity
 import com.sculptflow.app.data.local.SessionWithExercises
 import com.sculptflow.domain.model.CycleEnergyTag
 import com.sculptflow.domain.model.DailyWorkoutLog
+import com.sculptflow.domain.model.EffortRating
 import com.sculptflow.domain.model.ExerciseLogEntry
 import com.sculptflow.domain.model.MuscleGroup
 import com.sculptflow.domain.model.SessionStatus
@@ -23,7 +24,8 @@ fun ExerciseLogEntity.toDomain(): ExerciseLogEntry = ExerciseLogEntry(
     completedReps = completedReps,
     notes = notes,
     loggedAtEpochMs = loggedAtEpochMs,
-    setsDetail = parseSetsCsv(setsCsv)
+    setsDetail = parseSetsCsv(setsCsv),
+    effort = EffortRating.fromStorage(effort)
 )
 
 fun SessionWithExercises.toDomain(): DailyWorkoutLog {

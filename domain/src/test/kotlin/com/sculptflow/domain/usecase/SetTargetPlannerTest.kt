@@ -1,0 +1,74 @@
+package com.sculptflow.domain.usecase
+
+import com.sculptflow.domain.model.EffortRating
+import com.sculptflow.domain.model.WorkoutSetEntry
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class SetTargetPlannerTest {
+
+    @Test
+    fun `base target uses last time or the default reps`() {
+        val withHistory = SetTargetPlanner.baseTarget(previousWeightKg = 40.0, previousRepsLabel = "10,10,8", defaultReps = 12)
+        assertEquals(40.0, withHistory.weightKg)
+        assertEquals(10, withHistory.reps)
+
+        val fresh = SetTargetPlanner.baseTarget(previousWeightKg = null, previousRepsLabel = null, defaultReps = 12)
+        assertNull(fresh.weightKg)
+        assertEquals(12, fresh.reps)
+    }
+
+    @Test
+    fun `targets only ease when the feature is on and she marked it hard`() {
+        assertFalse(SetTargetPlanner.shouldEase(flexEnabled = false, effort = EffortRating.HARD))
+        assertFalse(SetTargetPlanner.shouldEase(flexEnabled = true, effort = EffortRating.RIGHT))
+        assertFalse(SetTargetPlanner.shouldEase(flexEnabled = true, effort = EffortRating.EASY))
+        assertFalse(SetTargetPlanner.shouldEase(flexEnabled = true, effort = null))
+        assertTrue(SetTargetPlanner.shouldEase(flexEnabled = true, effort = EffortRating.HARD))
+
+        val notEased = SetTargetPlanner.targetFor(40.0, "10", 12, flexEnabled = false, effort = EffortRating.HARD)
+        assertEquals(40.0, notEased.weightKg)
+        assertFalse(notEased.isEased)
+    }
+
+    @Test
+    fun `eased weight is about ten percent lighter rounded down to half a kilo`() {
+        assertEquals(36.0, SetTargetPlanner.ease(SetTarget(40.0, 10)).weightKg)
+        assertEquals(11.0, SetTargetPlanner.ease(SetTarget(12.5, 10)).weightKg)
+        // Small weights still drop by at least one step.
+        assertEquals(2.0, SetTargetPlanner.ease(SetTarget(2.5, 12)).weightKg)
+        val eased = SetTargetPlanner.ease(SetTarget(40.0, 10))
+        assertEquals(10, eased.reps)
+        assertTrue(eased.isEased)
+    }
+
+    @Test
+    fun `bodyweight exercises ease reps instead and never below one`() {
+        val eased = SetTargetPlanner.ease(SetTarget(null, 10))
+        assertNull(eased.weightKg)
+        assertEquals(8, eased.reps)
+        assertEquals(1, SetTargetPlanner.ease(SetTarget(null, 2)).reps)
+    }
+
+    @Test
+    fun `easing twice does not stack`() {
+        val once = SetTargetPlanner.ease(SetTarget(40.0, 10))
+        assertEquals(once, SetTargetPlanner.ease(once))
+    }
+
+    @Test
+    fun `ticking a set never overwrites what she typed`() {
+        val target = SetTarget(36.0, 8, isEased = true)
+        val typed = SetTargetPlanner.fillForCompletion(WorkoutSetEntry(2, weightKg = 42.5, reps = 6), target)
+        assertEquals(42.5, typed.weightKg)
+        assertEquals(6, typed.reps)
+        assertTrue(typed.isCompleted)
+
+        val blank = SetTargetPlanner.fillForCompletion(WorkoutSetEntry(3), target)
+        assertEquals(36.0, blank.weightKg)
+        assertEquals(8, blank.reps)
+    }
+}

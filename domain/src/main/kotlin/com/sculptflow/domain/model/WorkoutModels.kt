@@ -169,7 +169,9 @@ data class ExerciseLogEntry(
     val completedReps: String? = null,
     val notes: String = "",
     val loggedAtEpochMs: Long = 0L,
-    val setsDetail: List<WorkoutSetEntry> = emptyList()
+    val setsDetail: List<WorkoutSetEntry> = emptyList(),
+    /** How the exercise felt today (Easy / Right / Hard), or null when she didn't rate it. */
+    val effort: EffortRating? = null
 )
 
 enum class CycleEnergyTag(val label: String, val guidance: String) {

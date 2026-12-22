@@ -12,6 +12,7 @@ import com.sculptflow.app.data.mapper.toDomain
 import com.sculptflow.domain.model.BodyMetricEntry
 import com.sculptflow.domain.model.CycleEnergyTag
 import com.sculptflow.domain.model.DailyWorkoutLog
+import com.sculptflow.domain.model.EffortRating
 import com.sculptflow.domain.model.Exercise
 import com.sculptflow.domain.model.PerkRecord
 import com.sculptflow.domain.model.PersonalBest
@@ -76,7 +77,8 @@ class WorkoutLogRepositoryImpl(
                     notes = entry.notes,
                     loggedAtEpochMs = entry.loggedAtEpochMs.takeIf { it > 0L }
                         ?: System.currentTimeMillis(),
-                    setsCsv = serializeSetsCsv(entry.setsDetail)
+                    setsCsv = serializeSetsCsv(entry.setsDetail),
+                    effort = entry.effort?.name.orEmpty()
                 )
             }
         }
@@ -275,7 +277,8 @@ class WorkoutLogRepositoryImpl(
                 completedReps = completedReps ?: existing?.completedReps ?: exercise.defaultReps.toString(),
                 notes = notes,
                 loggedAtEpochMs = System.currentTimeMillis(),
-                setsCsv = existing?.setsCsv.orEmpty()
+                setsCsv = existing?.setsCsv.orEmpty(),
+                effort = existing?.effort.orEmpty()
             )
             dao.upsertExerciseLog(updated)
         }
@@ -309,9 +312,20 @@ class WorkoutLogRepositoryImpl(
                 completedReps = summaryReps,
                 notes = resolvedNotes,
                 loggedAtEpochMs = System.currentTimeMillis(),
-                setsCsv = serializeSetsCsv(sets)
+                setsCsv = serializeSetsCsv(sets),
+                effort = existing?.effort.orEmpty()
             )
             dao.upsertExerciseLog(updated)
+        }
+    }
+
+    override suspend fun setExerciseEffort(dateIso: String, exercise: Exercise, effort: EffortRating?) {
+        writeLock.withLock {
+            val existing = dao.getExerciseLogById(entryId(dateIso, exercise.id)) ?: return@withLock
+            val stored = effort?.name.orEmpty()
+            if (existing.effort != stored) {
+                dao.upsertExerciseLog(existing.copy(effort = stored))
+            }
         }
     }
 

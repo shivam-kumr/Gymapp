@@ -3,8 +3,11 @@ package com.sculptflow.app.data.backup
 import com.sculptflow.domain.model.BodyMetricEntry
 import com.sculptflow.domain.model.CycleEnergyTag
 import com.sculptflow.domain.model.DailyWorkoutLog
+import com.sculptflow.domain.model.EffortRating
 import com.sculptflow.domain.model.ExerciseLogEntry
 import com.sculptflow.domain.model.MuscleGroup
+import com.sculptflow.domain.model.PeriodStart
+import com.sculptflow.domain.model.PeriodStartSource
 import com.sculptflow.domain.model.PerkRecord
 import com.sculptflow.domain.model.RoutineExerciseAddition
 import com.sculptflow.domain.model.SessionStatus
@@ -18,12 +21,27 @@ import kotlinx.serialization.json.jsonObject
 
 @Serializable
 data class BackupPayload(
-    val schemaVersion: Int = 3,
+    val schemaVersion: Int = 4,
     val exportedAtEpochMs: Long,
     val sessions: List<BackupSessionDto>,
     val bodyMetrics: List<BackupBodyMetricDto> = emptyList(),
     val perks: List<BackupPerkDto> = emptyList(),
-    val routineAdditions: List<BackupRoutineAdditionDto> = emptyList()
+    val routineAdditions: List<BackupRoutineAdditionDto> = emptyList(),
+    /** Only present when she switched on "Include cycle data in backups". */
+    val cycle: BackupCycleDto? = null
+)
+
+@Serializable
+data class BackupCycleDto(
+    val enabled: Boolean = false,
+    val periodStarts: List<BackupPeriodStartDto> = emptyList()
+)
+
+@Serializable
+data class BackupPeriodStartDto(
+    val dateIso: String,
+    val source: String = "MANUAL",
+    val loggedAtEpochMs: Long = 0L
 )
 
 @Serializable
@@ -61,7 +79,8 @@ data class BackupEntryDto(
     val completedReps: String? = null,
     val notes: String = "",
     val loggedAtEpochMs: Long = 0L,
-    val setsCsv: String = ""
+    val setsCsv: String = "",
+    val effort: String = ""
 )
 
 @Serializable
@@ -97,7 +116,14 @@ data class FullBackupBundle(
     val includesBodyAndPerks: Boolean = true,
     val routineAdditions: List<RoutineExerciseAddition> = emptyList(),
     /** False for older v1/v2 backups created before routine_additions existed. */
-    val includesRoutineAdditions: Boolean = false
+    val includesRoutineAdditions: Boolean = false,
+    /** Cycle data, only when the file was exported with it switched on. Null leaves the phone's as is. */
+    val cycle: CycleBackup? = null
+)
+
+data class CycleBackup(
+    val enabled: Boolean,
+    val periodStarts: List<PeriodStart>
 )
 
 object WorkoutBackupCodec {
@@ -114,10 +140,12 @@ object WorkoutBackupCodec {
         logs: List<DailyWorkoutLog>,
         bodyMetrics: List<BodyMetricEntry>,
         perkRecords: List<PerkRecord>,
-        routineAdditions: List<RoutineExerciseAddition> = emptyList()
+        routineAdditions: List<RoutineExerciseAddition> = emptyList(),
+        /** Pass only when she opted in; null keeps her period starts out of the file. */
+        cycle: CycleBackup? = null
     ): String {
         val payload = BackupPayload(
-            schemaVersion = 3,
+            schemaVersion = 4,
             exportedAtEpochMs = System.currentTimeMillis(),
             sessions = logs.map { log ->
                 BackupSessionDto(
@@ -142,7 +170,8 @@ object WorkoutBackupCodec {
                             completedReps = entry.completedReps,
                             notes = entry.notes,
                             loggedAtEpochMs = entry.loggedAtEpochMs,
-                            setsCsv = serializeSetsCsv(entry.setsDetail)
+                            setsCsv = serializeSetsCsv(entry.setsDetail),
+                            effort = entry.effort?.name.orEmpty()
                         )
                     }
                 )
@@ -179,6 +208,18 @@ object WorkoutBackupCodec {
                     exerciseId = a.exerciseId,
                     orderIndex = a.orderIndex,
                     addedAtEpochMs = a.addedAtEpochMs
+                )
+            },
+            cycle = cycle?.let { c ->
+                BackupCycleDto(
+                    enabled = c.enabled,
+                    periodStarts = c.periodStarts.map { start ->
+                        BackupPeriodStartDto(
+                            dateIso = start.dateIso,
+                            source = start.source.name,
+                            loggedAtEpochMs = start.loggedAtEpochMs
+                        )
+                    }
                 )
             }
         )
@@ -222,7 +263,8 @@ object WorkoutBackupCodec {
                         completedReps = e.completedReps,
                         notes = e.notes,
                         loggedAtEpochMs = e.loggedAtEpochMs,
-                        setsDetail = parseSetsCsv(e.setsCsv)
+                        setsDetail = parseSetsCsv(e.setsCsv),
+                        effort = EffortRating.fromStorage(e.effort)
                     )
                 }
             )
@@ -268,7 +310,21 @@ object WorkoutBackupCodec {
             perkRecords = perks,
             includesBodyAndPerks = includesBodyAndPerks,
             routineAdditions = additions,
-            includesRoutineAdditions = includesRoutineAdditions
+            includesRoutineAdditions = includesRoutineAdditions,
+            cycle = payload.cycle?.let { c ->
+                CycleBackup(
+                    enabled = c.enabled,
+                    periodStarts = c.periodStarts
+                        .filter { runCatching { java.time.LocalDate.parse(it.dateIso) }.isSuccess }
+                        .map { p ->
+                            PeriodStart(
+                                dateIso = p.dateIso,
+                                source = PeriodStartSource.fromStorage(p.source),
+                                loggedAtEpochMs = p.loggedAtEpochMs
+                            )
+                        }
+                )
+            }
         )
     }
 }

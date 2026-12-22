@@ -1,9 +1,13 @@
 package com.sculptflow.domain.repository
 
 import com.sculptflow.domain.model.BodyMetricEntry
+import com.sculptflow.domain.model.CycleSettings
 import com.sculptflow.domain.model.CycleEnergyTag
 import com.sculptflow.domain.model.DailyWorkoutLog
+import com.sculptflow.domain.model.EffortRating
 import com.sculptflow.domain.model.Exercise
+import com.sculptflow.domain.model.PeriodStart
+import com.sculptflow.domain.model.PeriodStartSource
 import com.sculptflow.domain.model.PerkRecord
 import com.sculptflow.domain.model.PersonalBest
 import com.sculptflow.domain.model.RoutineExerciseAddition
@@ -78,6 +82,8 @@ interface WorkoutLogRepository {
     }
     suspend fun toggleStretchCompleted(dateIso: String, stretchId: String)
     suspend fun deleteLogForDate(dateIso: String)
+    /** Saves how an exercise felt today. Does nothing when the exercise has no log for that day. */
+    suspend fun setExerciseEffort(dateIso: String, exercise: Exercise, effort: EffortRating?) {}
     fun observeRoutineAdditions(): Flow<List<RoutineExerciseAddition>> = flowOf(emptyList())
     suspend fun addExerciseToRoutine(dayType: WorkoutDayType, exerciseId: String) {}
     suspend fun removeExerciseFromRoutine(dayType: WorkoutDayType, exerciseId: String) {}
@@ -97,4 +103,30 @@ interface PerksRepository {
     suspend fun markScratched(perkId: String)
     suspend fun toggleClaimed(perkId: String)
     suspend fun updatePerkCustomization(perkId: String, title: String?, subtitle: String?)
+}
+
+/**
+ * Private, on-device cycle data. Implementations must keep it out of Android cloud backup and out
+ * of the JSON export unless [CycleSettings.includeInBackup] is on.
+ */
+interface CycleRepository {
+    fun observeSettings(): Flow<CycleSettings>
+    fun currentSettings(): CycleSettings
+    fun setEnabled(enabled: Boolean)
+    fun setIncludeInBackup(include: Boolean)
+    fun observePeriodStarts(): Flow<List<PeriodStart>>
+    suspend fun getPeriodStartsOnce(): List<PeriodStart>
+    suspend fun logPeriodStart(dateIso: String, source: PeriodStartSource = PeriodStartSource.MANUAL)
+    suspend fun deletePeriodStart(dateIso: String)
+    suspend fun replaceAllPeriodStarts(starts: List<PeriodStart>)
+    /** Removes every period start and turns the feature off. */
+    suspend fun deleteAllCycleData()
+}
+
+/**
+ * Hook for reading period starts from another app (for example Health Connect). Not wired up yet:
+ * when it is, imported starts are saved with their [PeriodStartSource] so she can tell them apart.
+ */
+interface ExternalCycleSource {
+    suspend fun readPeriodStarts(sinceDateIso: String): List<PeriodStart>
 }
