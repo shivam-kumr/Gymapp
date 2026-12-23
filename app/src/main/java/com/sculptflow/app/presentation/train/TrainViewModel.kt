@@ -52,6 +52,7 @@ import kotlin.math.roundToInt
 import com.sculptflow.domain.model.GoalProgress
 import com.sculptflow.domain.model.RecoverySummary
 import com.sculptflow.domain.usecase.SwapOption
+import com.sculptflow.domain.usecase.ExerciseSearch
 import com.sculptflow.domain.usecase.SwapSuggester
 
 data class TrainUiState(
@@ -99,6 +100,10 @@ data class TrainUiState(
     val swapSheetExercise: Exercise? = null,
     /** 2–3 alternatives for it, her usual swap first. */
     val swapOptions: List<SwapOption> = emptyList(),
+    /** The whole exercise list for "Choose from all exercises"; only set while the sheet is open. */
+    val swapSearch: ExerciseSearch? = null,
+    /** Already in today's plan or standing in for something, so it can't be picked as a swap. */
+    val idsInTodaysPlan: Set<String> = emptySet(),
     /** Open strength goals by movement group, for the chip on the live workout. */
     val goalsByGroup: Map<String, GoalProgress> = emptyMap(),
     /** Soft line after a short night (Health Connect, today only). Never a rule. */
@@ -394,6 +399,11 @@ class TrainViewModel(
         val recovery: RecoverySummary?
     )
 
+    /** Built on first use, off the main thread. Stretches have their own tab and are ticked, not logged. */
+    private val swapSearch by lazy {
+        ExerciseSearch(container.exerciseRepository.getCatalogExercises().filter { !it.isPrePostStretch })
+    }
+
     private val extrasFlow = combine(
         swapSheetFlow,
         container.observeGoalProgressLive(),
@@ -470,15 +480,19 @@ class TrainViewModel(
             }
         }
 
+        // The whole day, not just what the muscle filter shows: these can't stand in for anything.
+        val idsInTodaysPlan = allExercisesForDay.mapTo(HashSet()) { it.id }.apply {
+            allExercisesForDay.forEach { planned -> swapMap[planned.id]?.let(::add) }
+        }
+
         val mandatoryStretches = container.exerciseRepository.getMandatoryStretchesForDay(activeDay)
         val entriesMap = currentDayLog?.entries?.associateBy { it.exerciseId }.orEmpty()
 
         val activeGuide = overlay.guide
         val swapAlternatives = if (activeGuide != null && !activeGuide.isPrePostStretch) {
             val lookupId = swappedOriginals[activeGuide.id]?.id ?: activeGuide.id
-            val onScreenIds = displayedExercises.mapTo(HashSet()) { it.id }
             container.exerciseRepository.getSwapAlternatives(lookupId)
-                .filter { it.id != activeGuide.id && it.id !in onScreenIds }
+                .filter { it.id != activeGuide.id && it.id !in idsInTodaysPlan }
                 .take(MAX_GUIDE_SWAPS)
         } else {
             emptyList()
@@ -495,8 +509,9 @@ class TrainViewModel(
                 logs = allLogs,
                 groupOf = { id -> repo.getExerciseById(id)?.prGroupId ?: id },
                 originalHint = overlay.hints[original.prGroupId],
-                excludeIds = displayedExercises.mapTo(HashSet()) { it.id },
-                beforeDateIso = selection.dateIso
+                excludeIds = idsInTodaysPlan,
+                beforeDateIso = selection.dateIso,
+                exerciseById = repo::getExerciseById
             )
         } else {
             emptyList()
@@ -542,6 +557,8 @@ class TrainViewModel(
             isLoaded = true,
             swapSheetExercise = swapSheetShown,
             swapOptions = swapOptions,
+            swapSearch = if (swapSheetShown != null) swapSearch else null,
+            idsInTodaysPlan = idsInTodaysPlan,
             goalsByGroup = extras.goals
                 .filter { it.pace != com.sculptflow.domain.model.GoalPace.ACHIEVED }
                 .associateBy { it.goal.prGroupId },
@@ -695,7 +712,13 @@ class TrainViewModel(
             is TrainEvent.SwapExercise -> {
                 val dateIso = selectedDateFlow.value
                 val current = uiState.value
+                val replacementId = event.replacementExercise?.id
                 viewModelScope.launch {
+                    // One exercise can only be in the day once; its sets are stored under its id.
+                    if (replacementId != null && replacementId in current.idsInTodaysPlan) {
+                        _effects.emit(TrainEffect.ShowMessage("${event.replacementExercise.name} is already in today's plan"))
+                        return@launch
+                    }
                     container.setDayTypeForDate(dateIso, current.selectedDayType)
                     container.swapExerciseForDate(
                         dateIso = dateIso,

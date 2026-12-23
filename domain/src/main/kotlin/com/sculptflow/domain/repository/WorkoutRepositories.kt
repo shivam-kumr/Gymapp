@@ -27,7 +27,7 @@ interface ExerciseRepository {
     fun getAllStretches(): List<Exercise>
     fun getExerciseById(id: String): Exercise?
     /**
-     * Every sensible stand-in, best first: hand-picked swaps, then the same muscle. Not cut to a
+     * Every sensible stand-in, best first: hand-picked swaps, the same movement, then the same muscle. Not cut to a
      * number here, because callers first drop what is already in today's plan.
      */
     fun getSwapAlternatives(exerciseId: String): List<Exercise>

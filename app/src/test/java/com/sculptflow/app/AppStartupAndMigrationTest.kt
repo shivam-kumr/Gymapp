@@ -106,6 +106,11 @@ class AppStartupAndMigrationTest {
         composeRule.onAllNodes(hasContentDescription("Form guide for Lat Pulldown (Shoulder Width)")).onFirst().performClick()
         composeRule.mainClock.advanceTimeBy(400L)
         composeRule.waitForIdle()
+        // The screen state is built on a background thread, which waitForIdle does not see.
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("HOW TO PERFORM", substring = true, useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("HOW TO PERFORM").assertExists()
         composeRule.onNodeWithText("YouTube").assertExists()
         composeRule.onNodeWithText("Save & Mark Complete").performClick()
@@ -136,6 +141,11 @@ class AppStartupAndMigrationTest {
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 200f) }
         composeRule.mainClock.advanceTimeBy(400L)
         composeRule.waitForIdle()
+        // The screen state is built on a background thread, which waitForIdle does not see.
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Post-Workout", substring = true, useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Post-Workout", substring = true, useUnmergedTree = true).performClick()
         composeRule.mainClock.advanceTimeBy(250L)
         composeRule.waitForIdle()

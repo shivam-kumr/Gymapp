@@ -6,9 +6,9 @@ import com.sculptflow.domain.model.SetMethodology
 import com.sculptflow.domain.model.WorkoutDayType
 
 /**
- * Extra gym-friendly swap exercises backed exclusively by verified offline asset folders
- * in app/src/main/assets/exercises/. Paired with [swapIdsByExerciseId] so busy machines
- * can be swapped with 1 tap for "Today Only".
+ * Extra gym-friendly swap exercises, with an offline asset folder where one shows the right
+ * movement and the catalog's picture where none does. Paired with [swapIdsByExerciseId] so busy
+ * machines can be swapped with 1 tap for "Today Only".
  */
 object ExerciseSwapCatalog {
 
@@ -98,7 +98,8 @@ object ExerciseSwapCatalog {
                 "Raise light dumbbells outward leading with pinkies slightly",
                 "Avoid shrugging traps toward ears"
             ),
-            assetFolder = "Side_Lateral_Raise",
+            assetFolder = "",
+            thumbnailUrl = "https://img.youtube.com/vi/5sEjOb5ba_o/0.jpg",
             youtubeUrl = "https://www.youtube.com/watch?v=EA7u4Q_8HQ0",
             youtubeAuthor = "Jeremy Ethier",
             defaultSets = 3,
@@ -121,7 +122,8 @@ object ExerciseSwapCatalog {
                 "Touch weights lightly at mid-chest level",
                 "Press smoothly up without locking out harshly"
             ),
-            assetFolder = "Incline_Dumbbell_Press",
+            assetFolder = "",
+            thumbnailUrl = "https://img.youtube.com/vi/RUbcymdwWsA/0.jpg",
             youtubeUrl = "https://www.youtube.com/watch?v=8fXfwG4ftaQ",
             youtubeAuthor = "Renaissance Periodization",
             defaultSets = 3,
@@ -153,49 +155,209 @@ object ExerciseSwapCatalog {
         )
     )
 
+    /**
+     * Hand-picked stand-ins, best first: the same movement at a different station. None of them is
+     * in the same day's plan (those are dropped from the sheet anyway), so all of them count.
+     */
     val swapIdsByExerciseId: Map<String, List<String>> = mapOf(
-        // Pull Day
-        "pull_lat_pulldown" to listOf("pull_v_grip_pulldown", "swap_assisted_pullups"),
-        "pull_single_arm_db_row" to listOf("pull_seated_row", "pull_v_grip_pulldown"),
-        "pull_v_grip_pulldown" to listOf("pull_lat_pulldown", "swap_assisted_pullups"),
-        "pull_seated_row" to listOf("pull_single_arm_db_row", "pull_lat_pulldown"),
-        "pull_reverse_pec_deck" to listOf("swap_bent_over_rear_delt", "push_db_side_raises"),
-        "pull_bicep_hammer_alt" to listOf("swap_standard_db_bicep_curl"),
-        "pull_back_extensions" to listOf("swap_floor_superman"),
-
         // Push Day
-        "push_db_shoulder_press" to listOf("push_db_side_raises", "swap_flat_db_press_alt"),
-        "push_incline_flat_press" to listOf("swap_flat_db_press_alt", "push_pec_dec_butterfly"),
-        "push_db_side_raises" to listOf("pull_reverse_pec_deck", "push_db_shoulder_press"),
-        "push_pec_dec_butterfly" to listOf("swap_flat_db_press_alt", "push_incline_flat_press"),
-        "push_triceps_pushdown" to listOf("push_single_arm_overhead_ext"),
-        "push_single_arm_overhead_ext" to listOf("push_triceps_pushdown"),
+        "push_db_shoulder_press" to listOf(
+            "fittr_25", // Lever Parallel Grip Shoulder Press
+            "fittr_349", // Smith machine seated overhead barbell press
+            "fittr_207", // Dumbbell Arnold Press (Seated)
+            "fittr_107", // Cable Standing Shoulder Press
+        ),
+        "push_incline_flat_press" to listOf(
+            "fittr_2501", // Machine Chest Press
+            "fittr_344", // Smith machine Incline barbell bench press
+            "fittr_36129", // Isolateral Incline Chest Press
+            "swap_flat_db_press_alt", // Flat Bench Dumbbell Press
+            "fittr_90", // Cable Bench Press
+        ),
+        "push_db_side_raises" to listOf(
+            "fittr_86", // Cable One Arm Lateral Raise
+            "fittr_37520", // Machine Lateral Raise
+            "fittr_197", // Dumbbell Lateral Raise (Seated)
+        ),
+        "push_pec_dec_butterfly" to listOf(
+            "fittr_33545", // Cable Crossover
+            "fittr_14168", // Dumbbell Fly - Flat
+            "fittr_72", // Cable Seated Fly
+            "fittr_2919", // DB floor chest fly
+        ),
+        "push_triceps_pushdown" to listOf(
+            "fittr_190", // Dumbbell Skull Crushers
+            "fittr_18", // Standing Dumbbell Tricep Kickback
+            "fittr_19", // Bench Dip
+            "fittr_2", // Cable Pushdown with Rope Attachment
+        ),
+        "push_single_arm_overhead_ext" to listOf(
+            "fittr_257", // Cable Overhead Tricep Extension With Rope
+            "fittr_222", // Dumbbell Overhead Tricep Extension (Seated)
+            "fittr_190", // Dumbbell Skull Crushers
+            "fittr_18", // Standing Dumbbell Tricep Kickback
+        ),
+
+        // Pull Day
+        "pull_lat_pulldown" to listOf(
+            "swap_assisted_pullups", // Assisted Pull-Ups (Band / Machine)
+            "fittr_111", // Cable One Arm Pulldown
+            "fittr_33092", // Rope Pullover
+            "fittr_108", // Self Assisted Pull Up
+        ),
+        "pull_v_grip_pulldown" to listOf(
+            "fittr_111", // Cable One Arm Pulldown
+            "swap_assisted_pullups", // Assisted Pull-Ups (Band / Machine)
+            "fittr_33092", // Rope Pullover
+            "fittr_108", // Self Assisted Pull Up
+        ),
+        "pull_single_arm_db_row" to listOf(
+            "fittr_5392", // Unilateral Machine Rows
+            "fittr_384", // Unilateral seated cable pulls
+            "fittr_224", // Dumbbell Bent Over Rows
+            "fittr_4436", // T Bar Rows
+        ),
+        "pull_seated_row" to listOf(
+            "fittr_38745", // Low row technogym
+            "fittr_224", // Dumbbell Bent Over Rows
+            "fittr_5392", // Unilateral Machine Rows
+            "fittr_4436", // T Bar Rows
+        ),
+        "pull_reverse_pec_deck" to listOf(
+            "fittr_1767", // Cable Face Pull
+            "swap_bent_over_rear_delt", // Dumbbell Rear-Delt Flyes
+            "fittr_80", // Cable Reverse Fly
+        ),
+        "pull_bicep_hammer_alt" to listOf(
+            "fittr_32120", // Cable Hammer Curl
+            "fittr_11", // Lever Preacher Curl
+            "swap_standard_db_bicep_curl", // Supinated Dumbbell Bicep Curls
+            "fittr_11526", // z bar bicep curl
+        ),
+        "pull_back_extensions" to listOf(
+            "swap_floor_superman", // Floor Superman Back Extensions
+            "fittr_3358", // Cable pull through
+            "fittr_322", // Seated Good Morning
+            "fittr_275", // Dumbbell hyper extensions
+        ),
 
         // Legs & Peach
-        "legs_bodyweight_squats" to listOf("peach_b_reverse_lunges", "legs_leg_press"),
-        "legs_hamstring_curls" to listOf("peach_b_prone_leg_curl", "legs_glute_bridges"),
-        "legs_leg_press" to listOf("legs_bodyweight_squats", "peach_b_reverse_lunges", "legs_leg_extensions"),
-        "legs_leg_extensions" to listOf("legs_bodyweight_squats", "peach_b_reverse_lunges"),
-        "legs_glute_bridges" to listOf("peach_b_vsquat_good_mornings", "peach_a_deficit_rdl"),
-        "legs_abductors_adductors" to listOf("swap_seated_adductors", "legs_glute_bridges"),
-        "legs_calf_raises" to listOf("cardio_elliptical_stairmaster"),
-
-        // Peach legacy & unified
-        "peach_a_tempo_leg_curl" to listOf("peach_b_prone_leg_curl", "legs_hamstring_curls"),
-        "peach_a_deficit_rdl" to listOf("peach_b_paused_stiff_dl", "peach_b_vsquat_good_mornings"),
-        "peach_a_hyper_ss_abductors" to listOf("swap_floor_superman", "swap_seated_adductors"),
-        "peach_a_split_stance_rdl" to listOf("peach_b_paused_stiff_dl", "peach_a_deficit_rdl"),
-        "peach_a_barbell_glute_bridge" to listOf("legs_glute_bridges", "peach_b_vsquat_good_mornings"),
-        "peach_b_prone_leg_curl" to listOf("legs_hamstring_curls", "peach_a_tempo_leg_curl"),
-        "peach_b_paused_stiff_dl" to listOf("peach_a_deficit_rdl", "peach_a_split_stance_rdl"),
-        "peach_b_vsquat_good_mornings" to listOf("peach_a_barbell_glute_bridge", "peach_b_paused_stiff_dl"),
-        "peach_b_standing_single_curl" to listOf("legs_hamstring_curls", "peach_b_prone_leg_curl"),
-        "peach_b_abductors_drop" to listOf("swap_seated_adductors", "legs_glute_bridges"),
-        "peach_b_reverse_lunges" to listOf("legs_bodyweight_squats", "legs_leg_press"),
+        "legs_bodyweight_squats" to listOf(
+            "fittr_185", // Dumbbell Goblet Squats
+            "fittr_1105", // Bodyweight Box Squats
+            "fittr_176", // Bodyweight Sumo Squats
+        ),
+        "legs_leg_press" to listOf(
+            "fittr_293", // Lever Squats
+            "fittr_185", // Dumbbell Goblet Squats
+            "fittr_347", // Smith machine narrow squats
+            "fittr_42939", // Pendulum Squats
+            "fittr_120", // Barbell Hack Squat
+        ),
+        "legs_leg_extensions" to listOf(
+            "fittr_36814", // Cable leg extension
+            "fittr_6877", // Dumbbells leg extension
+            "fittr_4994", // Resistance band leg extension
+        ),
+        "legs_abductors_adductors" to listOf(
+            "swap_seated_adductors", // Inner-Thigh Adductor Machine
+            "fittr_17393", // Side Lying Hip Abduction
+            "fittr_7386", // Lateral Leg Raises: Abduction
+            "fittr_8324", // Side lying Clam
+        ),
+        "legs_calf_raises" to listOf(
+            "fittr_325", // Seated Machine Calf Raises
+            "fittr_218", // Dumbbell Calf Raise
+            "fittr_318", // Seated Calf presses
+            "fittr_359", // Standing cable calf raises (Bilateral support)
+        ),
+        "legs_hamstring_curls" to listOf(
+            "fittr_30697", // Standing cable hamstring curl
+            "fittr_3198", // Dumbbell Lying Leg Curl
+            "fittr_30997", // Standing leg curl machine
+            "fittr_298", // Lying Unilateral Leg curls
+        ),
+        "legs_glute_bridges" to listOf(
+            "fittr_31171", // Hip Thrust Machine
+            "fittr_158", // Dumbbell Bridges
+            "fittr_6010", // Weighted floor Hip thrust
+            "fittr_214", // Single Leg Bridge
+        ),
+        "peach_a_tempo_leg_curl" to listOf(
+            "fittr_30697", // Standing cable hamstring curl
+            "fittr_3198", // Dumbbell Lying Leg Curl
+            "fittr_40037", // Resistance band seated leg curl
+            "fittr_298", // Lying Unilateral Leg curls
+        ),
+        "peach_a_deficit_rdl" to listOf(
+            "fittr_352", // Smith machine stiff leg deadlifts
+            "fittr_17392", // Kettlebell Romanian Deadlift
+            "fittr_375", // Stiff leg Cable deadlifts
+            "fittr_17576", // The Romanian Deadlift
+        ),
+        "peach_a_hyper_ss_abductors" to listOf(
+            "fittr_3358", // Cable pull through
+            "swap_floor_superman", // Floor Superman Back Extensions
+            "fittr_361", // Standing cable hip extensors
+        ),
+        "peach_a_split_stance_rdl" to listOf(
+            "fittr_186", // Dumbbell One Leg Stiff Deadlift
+            "fittr_17392", // Kettlebell Romanian Deadlift
+            "fittr_375", // Stiff leg Cable deadlifts
+        ),
+        "peach_a_barbell_glute_bridge" to listOf(
+            "fittr_31171", // Hip Thrust Machine
+            "fittr_158", // Dumbbell Bridges
+            "fittr_6010", // Weighted floor Hip thrust
+            "fittr_214", // Single Leg Bridge
+        ),
+        "peach_b_prone_leg_curl" to listOf(
+            "fittr_30697", // Standing cable hamstring curl
+            "fittr_3198", // Dumbbell Lying Leg Curl
+            "fittr_1736", // Leg Curl Machine
+            "fittr_30997", // Standing leg curl machine
+        ),
+        "peach_b_paused_stiff_dl" to listOf(
+            "fittr_17392", // Kettlebell Romanian Deadlift
+            "fittr_375", // Stiff leg Cable deadlifts
+            "fittr_352", // Smith machine stiff leg deadlifts
+            "fittr_5493", // Barbell Stiff Leg Deadlift
+        ),
+        "peach_b_vsquat_good_mornings" to listOf(
+            "fittr_47", // Smith Bent Knee Good-morning
+            "fittr_322", // Seated Good Morning
+            "fittr_3358", // Cable pull through
+        ),
+        "peach_b_standing_single_curl" to listOf(
+            "fittr_30697", // Standing cable hamstring curl
+            "fittr_298", // Lying Unilateral Leg curls
+            "fittr_3198", // Dumbbell Lying Leg Curl
+        ),
+        "peach_b_abductors_drop" to listOf(
+            "swap_seated_adductors", // Inner-Thigh Adductor Machine
+            "fittr_17393", // Side Lying Hip Abduction
+            "fittr_7386", // Lateral Leg Raises: Abduction
+            "fittr_8324", // Side lying Clam
+        ),
+        "peach_b_reverse_lunges" to listOf(
+            "fittr_195", // Dumbbell Step Ups
+            "fittr_17453", // Bulgerian Split squats
+            "fittr_346", // Smith machine Lunges
+            "fittr_258", // Cable Reverse Lunges
+        ),
 
         // Cardio
-        "cardio_incline_walk" to listOf("cardio_elliptical_stairmaster", "cardio_bodyweight_hiit"),
-        "cardio_elliptical_stairmaster" to listOf("cardio_incline_walk", "cardio_bodyweight_hiit"),
-        "cardio_bodyweight_hiit" to listOf("cardio_incline_walk", "cardio_elliptical_stairmaster")
+        "cardio_incline_walk" to listOf(
+            "cardio_elliptical_stairmaster", // Elliptical / Stairmaster
+            "cardio_bodyweight_hiit", // Bodyweight HIIT Finisher
+        ),
+        "cardio_elliptical_stairmaster" to listOf(
+            "cardio_incline_walk", // Incline Treadmill Walking
+            "cardio_bodyweight_hiit", // Bodyweight HIIT Finisher
+        ),
+        "cardio_bodyweight_hiit" to listOf(
+            "cardio_incline_walk", // Incline Treadmill Walking
+            "cardio_elliptical_stairmaster", // Elliptical / Stairmaster
+        ),
     )
 }

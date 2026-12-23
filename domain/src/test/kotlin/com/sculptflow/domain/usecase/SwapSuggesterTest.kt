@@ -69,18 +69,40 @@ class SwapSuggesterTest {
         val logs = listOf(
             log("2026-12-01", mapOf("lat_pulldown" to "assisted_pullups"), "assisted_pullups" to 20.0),
             log("2026-12-08", mapOf("lat_pulldown" to "assisted_pullups")),
-            log("2026-12-10", emptyMap(), "seated_row" to 35.0)
+            log("2026-12-10", emptyMap(), "cable_pulldown" to 35.0)
         )
         val options = SwapSuggester.suggest(
             original = latPulldown,
-            candidates = listOf(vGrip, seatedRow, assisted, incline),
+            candidates = listOf(vGrip, ex("cable_pulldown"), assisted, incline),
             logs = logs,
             groupOf = groupOf,
             originalHint = null
         )
-        assertEquals(listOf("assisted_pullups", "seated_row", "v_grip_pulldown"), options.map { it.exercise.id })
+        assertEquals(listOf("assisted_pullups", "cable_pulldown", "v_grip_pulldown"), options.map { it.exercise.id })
         assertTrue(options[0].isUsual)
         assertEquals("2026-12-08", options[0].lastPickedDateIso)
+    }
+
+    @Test
+    fun `her own numbers only count for the same movement`() {
+        val oneArmPulldown = ex("one_arm_pulldown")
+        val logs = listOf(log("2026-12-10", emptyMap(), "seated_row" to 35.0, "one_arm_pulldown" to 15.0))
+        val options = SwapSuggester.suggest(
+            latPulldown, listOf(vGrip, seatedRow, oneArmPulldown), logs, { it }, null
+        )
+        assertEquals(listOf("one_arm_pulldown", "v_grip_pulldown", "seated_row"), options.map { it.exercise.id })
+    }
+
+    @Test
+    fun `something she chose from the full list is offered again`() {
+        val squat = ex("goblet_squat", MuscleGroup.QUADS)
+        val logs = listOf(log("2026-12-10", mapOf("lat_pulldown" to "goblet_squat")))
+        fun suggest(exclude: Set<String>) = SwapSuggester.suggest(
+            latPulldown, listOf(vGrip), logs, groupOf, null, excludeIds = exclude,
+            exerciseById = { id -> squat.takeIf { it.id == id } }
+        ).map { it.exercise.id }
+        assertEquals(listOf("goblet_squat", "v_grip_pulldown"), suggest(emptySet()))
+        assertEquals(listOf("v_grip_pulldown"), suggest(setOf("goblet_squat")))
     }
 
     @Test

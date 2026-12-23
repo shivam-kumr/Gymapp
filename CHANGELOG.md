@@ -2,10 +2,14 @@
 
 ## 0.9.1 — Fixes from the 0.9.0 phone check
 
+### New
+- **Choose any exercise as a swap.** "Machine taken?" has "Choose from all exercises": the whole library (860+) with search and a muscle filter, closest matches first, last weights shown. Search understands "db", "rdl", plurals and "pull down". What is already in today's plan is greyed out. A swap picked this way is suggested again next time.
+
 ### Fixed
 - **Faster start.** The exercise catalog, the More tab and Health Connect are no longer prepared on the main thread at launch. A new `phone` build type (`./gradlew :app:assemblePhone`) is optimised like release but signed with the debug key, so it updates the installed app in place and keeps its data.
 - **A workout started by mistake can be ended.** The live workout shows "End" until something is logged, then "Finish".
-- **Better swaps.** "Machine taken?" always looks past the exercises already in today's plan, never offers stretches or mobility drills for a lift, and lists gym equipment before home props.
+- **Smarter swaps, rebuilt.** Every lift in the plan has hand-picked stand-ins that train the same movement at another station, and none of them is already in that day's plan. Exercises added from the library are matched by movement and station instead of alphabetically by muscle. Her usual swap still comes first; other history only moves an exercise up when it is the same movement. Stretches and mobility drills are never suggested for a lift.
+- **Right pictures** for Flat Bench Dumbbell Press and Dumbbell Rear-Delt Flyes (loaded online, like the other library pictures).
 - **Messages no longer cover "Complete set"** in the live workout.
 - **Streak widget** says "Done" only when the whole plan is done, otherwise "Legs & Peach · 3 of 15".
 - **The live workout notification** is no longer filed under silent notifications. It still makes no sound or vibration. It uses a new channel, so any changes made to the old one start fresh.
