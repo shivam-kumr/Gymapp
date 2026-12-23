@@ -137,7 +137,7 @@ object TodayWidgetPlanner {
     fun streakCaption(plan: TodayWidgetSnapshot, hasWorkoutActivity: Boolean, suggestedLabel: String): String =
         when (plan.state) {
             TodayWidgetSnapshot.State.REST_DAY -> "Rest Day Logged"
-            TodayWidgetSnapshot.State.FROZEN -> "Streak Freeze Active"
+            TodayWidgetSnapshot.State.FROZEN -> "Streak freeze active"
             TodayWidgetSnapshot.State.DONE -> "${plan.dayType.label} Done"
             else -> if (hasWorkoutActivity) {
                 "${plan.dayType.label} · ${plan.doneCount} of ${plan.exerciseCount}"

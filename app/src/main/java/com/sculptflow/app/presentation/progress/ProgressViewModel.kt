@@ -51,7 +51,7 @@ enum class ProgressTab(val label: String) {
 
 enum class PerkWalletFilter(val label: String) {
     ALL("All"),
-    READY("Earned & Unclaimed"),
+    READY("Earned, unclaimed"),
     REDEEMED("Redeemed")
 }
 

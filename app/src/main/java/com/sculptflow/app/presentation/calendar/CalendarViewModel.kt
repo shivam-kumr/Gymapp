@@ -193,15 +193,15 @@ class CalendarViewModel(
             }
             is CalendarEvent.MarkRestDay -> {
                 viewModelScope.launch {
-                    container.setDayStatus(event.dateIso, SessionStatus.REST_DAY, "Recovery / Rest Day")
+                    container.setDayStatus(event.dateIso, SessionStatus.REST_DAY, "Recovery / rest day")
                     SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
                     showDaySheetFlow.value = false
-                    _effects.emit(CalendarEffect.ShowMessage("Marked ${prettyDateLabel(event.dateIso)} as Rest Day"))
+                    _effects.emit(CalendarEffect.ShowMessage("Marked ${prettyDateLabel(event.dateIso)} as rest day"))
                 }
             }
             is CalendarEvent.ApplyStreakFreeze -> {
                 viewModelScope.launch {
-                    when (container.setDayStatus(event.dateIso, SessionStatus.STREAK_FREEZE, "Streak Freeze used")) {
+                    when (container.setDayStatus(event.dateIso, SessionStatus.STREAK_FREEZE, "Streak freeze used")) {
                         SetDayStatusOutcome.Updated -> {
                             showDaySheetFlow.value = false
                             val unlocked = container.syncBoyfriendPerks()
@@ -210,18 +210,18 @@ class CalendarViewModel(
                                 _effects.emit(CalendarEffect.OpenScratchCard(unlocked.first()))
                             } else {
                                 _effects.emit(
-                                    CalendarEffect.ShowMessage("Streak Freeze applied for ${prettyDateLabel(event.dateIso)}")
+                                    CalendarEffect.ShowMessage("Streak freeze applied for ${prettyDateLabel(event.dateIso)}")
                                 )
                             }
                         }
                         SetDayStatusOutcome.MonthlyFreezeLimitReached -> {
                             _effects.emit(
-                                CalendarEffect.ShowMessage("All 3 monthly Streak Freezes are used — resets next month!")
+                                CalendarEffect.ShowMessage("All 3 monthly streak freezes are used — resets next month!")
                             )
                         }
                         SetDayStatusOutcome.FreezeOnlyAllowedInCurrentMonth -> {
                             _effects.emit(
-                                CalendarEffect.ShowMessage("Streak Freezes apply to today or past days in this month.")
+                                CalendarEffect.ShowMessage("Streak freezes apply to today or past days in this month.")
                             )
                         }
                     }

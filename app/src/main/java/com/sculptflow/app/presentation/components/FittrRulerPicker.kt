@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.components
 
+import com.sculptflow.app.designsystem.theme.SculptText
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.animation.AnimatedContent
@@ -1218,7 +1219,7 @@ private fun InlineMonthGridPicker(
             if (selectedDate != today) {
                 TextButton(onClick = onJumpToday) {
                     Text(
-                        text = "Jump to Today",
+                        text = "Jump to today",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = accentColor.asText()
                     )
@@ -1343,15 +1344,15 @@ fun MeasurementGuideDialog(
         },
         title = {
             Text(
-                text = "How to Measure ${guide.type.label}",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                text = "How to measure ${guide.type.label}",
+                style = SculptText.SheetTitle
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "PLACEMENT",
+                        text = "Placement",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = accentColor.asText()
                     )
@@ -1363,7 +1364,7 @@ fun MeasurementGuideDialog(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "CONSISTENCY TIP",
+                        text = "For consistent numbers",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = SculptPalette.SuccessGreen.asText()
                     )

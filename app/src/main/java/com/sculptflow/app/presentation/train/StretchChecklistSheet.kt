@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -87,8 +88,8 @@ fun StretchChecklistSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Pre & Post Stretching",
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                text = "Pre and post stretching",
+                style = SculptText.SheetTitle,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
@@ -103,8 +104,8 @@ fun StretchChecklistSheet(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     listOf(
-                        StretchPhase.PRE_WORKOUT to "Pre-Workout (${preList.count { it.id in completedStretchIds }}/${preList.size})",
-                        StretchPhase.POST_WORKOUT to "Post-Workout (${postList.count { it.id in completedStretchIds }}/${postList.size})"
+                        StretchPhase.PRE_WORKOUT to "Pre-workout (${preList.count { it.id in completedStretchIds }}/${preList.size})",
+                        StretchPhase.POST_WORKOUT to "Post-workout (${postList.count { it.id in completedStretchIds }}/${postList.size})"
                     ).forEach { (phase, label) ->
                         val selected = activePhase == phase
                         val tabInteraction = remember(phase) { MutableInteractionSource() }

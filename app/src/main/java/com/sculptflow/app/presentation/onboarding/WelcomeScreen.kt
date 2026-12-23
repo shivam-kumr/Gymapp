@@ -97,21 +97,21 @@ fun WelcomeScreen(
         ) { page ->
             when (page) {
                 0 -> WelcomePage(
-                    eyebrow = "SCULPT & PEACH",
+                    eyebrow = "Sculpt & Peach",
                     title = "Your split, ready every day",
                     body = "Pull, Push, Legs & Peach, with stretching and rest-day cardio. Open the app and today's workout is already waiting."
                 ) {
                     SplitSwatches()
                 }
                 1 -> WelcomePage(
-                    eyebrow = "BETWEEN SETS",
+                    eyebrow = "Between sets",
                     title = "Log it with one hand",
                     body = "Start a workout to go one exercise at a time. Tick a set with a tap or a swipe, last session's numbers are already there, and the rest timer starts on its own."
                 ) {
                     SetRowPreview()
                 }
                 else -> WelcomePage(
-                    eyebrow = "AFTER THE WORKOUT",
+                    eyebrow = "After the workout",
                     title = "Watch yourself get stronger",
                     body = "Your muscle map, strength trends and personal records live in Progress, and every streak brings the next perk closer."
                 ) {

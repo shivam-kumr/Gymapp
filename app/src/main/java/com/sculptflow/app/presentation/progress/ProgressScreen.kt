@@ -1,5 +1,9 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.app.designsystem.components.SculptActionPill
+import com.sculptflow.app.designsystem.components.SculptChip
+import androidx.compose.foundation.layout.heightIn
+import com.sculptflow.app.designsystem.theme.SculptText
 import com.sculptflow.domain.model.GoalProgress
 import com.sculptflow.domain.model.HealthConnectStatus
 
@@ -172,53 +176,29 @@ fun ProgressScreen(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomClearance),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "progress_header") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = "Progress",
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = SculptText.ScreenTitle,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 if (state.monthlyWrapped != null) {
-                    val wrappedInteraction = remember { MutableInteractionSource() }
-                    Surface(
-                        shape = SculptShapes.PillRadius,
-                        color = accent.softContainer,
-                        border = BorderStroke(1.dp, accent.primary.copy(alpha = 0.35f)),
-                        modifier = Modifier
-                            .sculptPressScale(wrappedInteraction, 0.94f)
-                            .clip(SculptShapes.PillRadius)
-                            .clickable(interactionSource = wrappedInteraction, indication = null) {
-                                showWrappedSheet = true
-                            }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = "Month Wrapped",
-                                tint = accent.text,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = "Wrapped",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = accent.onSoftContainer,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
+                    SculptActionPill(
+                        label = "Wrapped",
+                        icon = Icons.Rounded.AutoAwesome,
+                        iconDescription = "Month Wrapped",
+                        onClick = { showWrappedSheet = true }
+                    )
                 }
             }
         }
@@ -232,19 +212,16 @@ fun ProgressScreen(
                 ProgressStatTile(
                     title = "Volume",
                     value = formatVolume(animatedVolume.toDouble(), state.weightUnit),
-                    accentColor = accent.primary,
                     modifier = Modifier.weight(1f)
                 )
                 ProgressStatTile(
-                    title = "Sets Logged",
+                    title = "Sets logged",
                     value = animatedSets.roundToInt().toString(),
-                    accentColor = Color(0xFF0EA5E9),
                     modifier = Modifier.weight(1f)
                 )
                 ProgressStatTile(
                     title = "Cardio",
                     value = "${animatedCardio.roundToInt()}m",
-                    accentColor = SculptPalette.CardioPrimary,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -403,8 +380,8 @@ private fun StatsTabContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Weekly Volume",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    text = "Weekly volume",
+                    style = SculptText.CardTitle,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 if (state.summary.weeklyVolumeBars.all { it.volumeKg <= 0.0 }) {
@@ -498,8 +475,8 @@ private fun StatsTabContent(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Muscle Focus",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        text = "Muscle focus",
+                        style = SculptText.CardTitle,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     activeMuscles.forEach { (group, count) ->
@@ -540,8 +517,8 @@ private fun StatsTabContent(
         // STRENGTH PROGRESSIONS OR HELPFUL EMPTY STATE
         if (state.summary.progressions.isNotEmpty()) {
             Text(
-                text = "Strength Increases",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                text = "Strength increases",
+                style = SculptText.SectionTitle,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -557,7 +534,7 @@ private fun StatsTabContent(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -570,7 +547,7 @@ private fun StatsTabContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = item.exerciseName,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    style = SculptText.RowTitle,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -604,8 +581,8 @@ private fun StatsTabContent(
 
         if (state.personalBests.isNotEmpty()) {
             Text(
-                text = "Personal Bests",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                text = "Personal bests",
+                style = SculptText.SectionTitle,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -621,7 +598,7 @@ private fun StatsTabContent(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -634,7 +611,7 @@ private fun StatsTabContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = pb.exerciseName,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    style = SculptText.RowTitle,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -682,8 +659,8 @@ private fun StatsTabContent(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "Personal Bests & PRs",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        text = "Personal bests",
+                        style = SculptText.CardTitle,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     SculptEmptyState(
@@ -706,7 +683,7 @@ private fun BodyTabContent(
     onEvent: (ProgressEvent) -> Unit,
     onOpenBodyCheckIn: (metric: BodyMetricType?, openHeight: Boolean) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
     state.recovery?.takeIf { state.healthStatus == HealthConnectStatus.CONNECTED }?.let { summary ->
         RecoveryCard(summary = summary)
     }
@@ -763,8 +740,8 @@ private fun PerksTabContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Boyfriend Perks",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        text = "Boyfriend perks",
+                        style = SculptText.SectionTitle,
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.weight(1f)
                     )
@@ -811,46 +788,11 @@ private fun PerksTabContent(
                 contentPadding = PaddingValues(vertical = 2.dp)
             ) {
                 items(PerkWalletFilter.entries, key = { it.name }) { filter ->
-                    val selected = filter == state.perkWalletFilter
-                    val reducedMotion = LocalReducedMotion.current
-                    val pillInteraction = remember(filter) { MutableInteractionSource() }
-                    val pillBg by animateColorAsState(
-                        targetValue = if (selected) accentColor else MaterialTheme.colorScheme.surface,
-                        animationSpec = SculptMotion.fastTween(reducedMotion),
-                        label = "perkFilterBg"
+                    SculptChip(
+                        label = filter.label,
+                        selected = filter == state.perkWalletFilter,
+                        onClick = { onEvent(ProgressEvent.SelectPerkWalletFilter(filter)) }
                     )
-                    val pillBorder by animateColorAsState(
-                        targetValue = if (selected) accentColor else MaterialTheme.colorScheme.outline,
-                        animationSpec = SculptMotion.fastTween(reducedMotion),
-                        label = "perkFilterBorder"
-                    )
-                    val pillFg by animateColorAsState(
-                        targetValue = if (selected) readableOn(accentColor) else MaterialTheme.colorScheme.onSurface,
-                        animationSpec = SculptMotion.fastTween(reducedMotion),
-                        label = "perkFilterFg"
-                    )
-                    Surface(
-                        shape = SculptShapes.PillRadius,
-                        color = pillBg,
-                        border = BorderStroke(1.dp, pillBorder),
-                        modifier = Modifier
-                            .sculptPressScale(pillInteraction, 0.94f)
-                            .clip(SculptShapes.PillRadius)
-                            .clickable(interactionSource = pillInteraction, indication = null) {
-                                onEvent(ProgressEvent.SelectPerkWalletFilter(filter))
-                            }
-                    ) {
-                        Text(
-                            text = filter.label,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = pillFg,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
                 }
             }
 
@@ -897,8 +839,8 @@ private fun PerksTabContent(
 
         if (state.summary.achievements.isNotEmpty()) {
             Text(
-                text = "Workout Milestones",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                text = "Workout milestones",
+                style = SculptText.SectionTitle,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1024,7 +966,7 @@ private fun BoyfriendPerkCard(
                         }
                     ) {
                         Text(
-                            text = "${perk.streakTargetDays}-Day Streak",
+                            text = "${perk.streakTargetDays}-day streak",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = when {
                                 readyToScratch -> Color.White
@@ -1055,7 +997,7 @@ private fun BoyfriendPerkCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Share,
-                                contentDescription = "Share Ticket",
+                                contentDescription = "Share ticket",
                                 tint = Color(0xFFF472B6),
                                 modifier = Modifier.size(17.dp)
                             )
@@ -1071,7 +1013,7 @@ private fun BoyfriendPerkCard(
 
                 if (readyToScratch) {
                     Text(
-                        text = "Surprise Unlocked!",
+                        text = "Surprise unlocked!",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = Color.White,
                         maxLines = 1,
@@ -1103,7 +1045,7 @@ private fun BoyfriendPerkCard(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = if (perk.isClaimed) "Claimed • Tap to view" else "Ready • Tap to share",
+                            text = if (perk.isClaimed) "Claimed · Tap to view" else "Ready · Tap to share",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = if (perk.isClaimed) SculptPalette.SuccessGreen.asText() else Color(0xFFDB2777),
                             maxLines = 1,
@@ -1112,8 +1054,8 @@ private fun BoyfriendPerkCard(
                     }
                 } else {
                     Text(
-                        text = "Secret Treat Locked",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        text = "Secret treat locked",
+                        style = SculptText.RowTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1129,7 +1071,7 @@ private fun BoyfriendPerkCard(
                         trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                     val progressNote = if (totalGymDays > perk.currentStreakDays) {
-                        "${perk.currentStreakDays}/${perk.streakTargetDays}d streak • ${totalGymDays} total"
+                        "${perk.currentStreakDays}/${perk.streakTargetDays}d streak · ${totalGymDays} total"
                     } else {
                         "${perk.currentStreakDays} / ${perk.streakTargetDays}d streak"
                     }
@@ -1150,34 +1092,19 @@ private fun BoyfriendPerkCard(
 private fun ProgressStatTile(
     title: String,
     value: String,
-    accentColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val darkTheme = LocalDarkTheme.current
-    Surface(
-        modifier = modifier,
-        shape = SculptShapes.RowRadius,
-        color = accentColor.copy(alpha = if (darkTheme) 0.13f else 0.08f)
-            .let { tint ->
-                Color(
-                    red = tint.red * tint.alpha + MaterialTheme.colorScheme.surface.red * (1f - tint.alpha),
-                    green = tint.green * tint.alpha + MaterialTheme.colorScheme.surface.green * (1f - tint.alpha),
-                    blue = tint.blue * tint.alpha + MaterialTheme.colorScheme.surface.blue * (1f - tint.alpha),
-                    alpha = 0.94f
-                )
-            },
-        border = BorderStroke(1.dp, accentColor.copy(alpha = if (darkTheme) 0.34f else 0.28f))
-    ) {
+    LiquidGlassSurface(modifier = modifier, shape = SculptShapes.CardRadius) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
                 text = value,
                 style = TabularDisplayStyle.copy(fontSize = 20.sp, lineHeight = 24.sp),
-                color = accentColor.asText(),
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1202,13 +1129,13 @@ private fun AchievementRow(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             1.dp,
-            if (badge.isUnlocked) accentColor.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline
+            MaterialTheme.colorScheme.outline
         )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -1218,7 +1145,7 @@ private fun AchievementRow(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = badge.title,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        style = SculptText.RowTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1295,7 +1222,7 @@ private fun ExerciseStrengthHistorySheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = series.exerciseName,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = SculptText.SheetTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis

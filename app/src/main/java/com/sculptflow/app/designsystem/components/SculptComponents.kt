@@ -1,5 +1,8 @@
 package com.sculptflow.app.designsystem.components
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -461,12 +464,18 @@ fun <T> FittrUnderlineTabs(
     }
 }
 
+/**
+ * The one selectable chip: filters, ranges, metrics and choices. Selected is always the soft accent
+ * fill with an accent outline. 36dp tall; Compose widens the touch area to 48dp.
+ */
 @Composable
-fun MuscleFilterPill(
+fun SculptChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
+    dotColor: Color? = null
 ) {
     val accent = LocalSplitAccent.current
     val reducedMotion = LocalReducedMotion.current
@@ -491,17 +500,33 @@ fun MuscleFilterPill(
     Surface(
         modifier = modifier
             .sculptPressScale(interaction, 0.95f)
-            .defaultMinSize(minHeight = 32.dp)
-            .clip(SculptShapes.PillRadius)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .selectable(
+                selected = selected,
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
+            .defaultMinSize(minHeight = 36.dp),
         shape = SculptShapes.PillRadius,
         color = bgColor,
-        border = BorderStroke(if (selected) 1.2.dp else 0.9.dp, borderColor)
+        border = BorderStroke(1.dp, borderColor)
     ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
         ) {
+            if (dotColor != null) {
+                Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+            }
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = fgColor,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge.copy(
@@ -509,6 +534,55 @@ fun MuscleFilterPill(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                 ),
                 color = fgColor,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+/** The small action next to a title: Log, Add, Compare, New goal, Profile, Wrapped. */
+@Composable
+fun SculptActionPill(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    iconDescription: String? = null
+) {
+    val accent = LocalSplitAccent.current
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
+        modifier = modifier
+            .sculptPressScale(interaction, 0.94f)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .defaultMinSize(minHeight = 32.dp),
+        shape = SculptShapes.PillRadius,
+        color = accent.softContainer,
+        border = BorderStroke(1.dp, accent.primary.copy(alpha = 0.30f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = iconDescription,
+                    tint = accent.onSoftContainer,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                color = accent.onSoftContainer,
                 maxLines = 1,
                 softWrap = false
             )
@@ -798,7 +872,7 @@ fun MustPerformBadge(darkTheme: Boolean) {
                 modifier = Modifier.size(12.dp)
             )
             Text(
-                text = "Key Lift",
+                text = "Key lift",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = fg,
                 maxLines = 1,

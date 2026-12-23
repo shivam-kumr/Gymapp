@@ -1,10 +1,12 @@
 package com.sculptflow.app.presentation
 
 import com.sculptflow.app.presentation.components.formatLitres
+import com.sculptflow.app.presentation.progress.displayedDelta
 import com.sculptflow.app.presentation.progress.goalDetailLine
 import com.sculptflow.app.presentation.progress.goalWeightLine
 import com.sculptflow.domain.model.GoalPace
 import com.sculptflow.domain.model.GoalProgress
+import com.sculptflow.domain.model.LengthUnit
 import com.sculptflow.domain.model.StrengthGoal
 import com.sculptflow.domain.model.WeightUnit
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -30,10 +32,27 @@ class DisplayTextTest {
     }
 
     @Test
+    fun `a date a little late is not called on time`() {
+        val base = goal(55.0, GoalPace.ON_TRACK)
+        val late = base.copy(
+            goal = base.goal.copy(targetDateIso = "2031-02-17"), projectedDateIso = "2031-02-19"
+        )
+        val line = goalDetailLine(late, WeightUnit.KG)
+        assertEquals("Around Feb 19, 2031 · goal Feb 17, 2031", line)
+        assertEquals(line, goalDetailLine(late.copy(pace = GoalPace.BEHIND), WeightUnit.KG))
+    }
+
+    @Test
+    fun `a change in inches matches the values shown`() {
+        // 73.7 cm shows 29.0 in and 69.5 cm shows 27.4 in; the raw difference would round to -1.7.
+        assertEquals(-1.6, displayedDelta(73.7, 69.5, LengthUnit.IN::fromCm), 0.0001)
+    }
+
+    @Test
     fun `a reached goal never points backwards`() {
         val reached = goal(70.0, GoalPace.ACHIEVED)
         assertEquals("60 kg", goalWeightLine(reached, WeightUnit.KG))
-        assertTrue(goalDetailLine(reached, WeightUnit.KG).endsWith("best so far 70 kg"))
+        assertTrue(goalDetailLine(reached, WeightUnit.KG).endsWith(" · best 70 kg"))
         assertTrue("best" !in goalDetailLine(goal(60.0, GoalPace.ACHIEVED), WeightUnit.KG))
         assertEquals("55 → 60 kg", goalWeightLine(goal(55.0, GoalPace.STEADY), WeightUnit.KG))
         assertEquals("60 kg", goalWeightLine(goal(null, GoalPace.NEEDS_DATA), WeightUnit.KG))

@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -96,7 +97,7 @@ import com.sculptflow.app.designsystem.components.AnimatedWorkoutProgressRing
 import com.sculptflow.app.designsystem.components.FittrUnderlineTabs
 import com.sculptflow.app.designsystem.components.FittrWingDatePill
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
-import com.sculptflow.app.designsystem.components.MuscleFilterPill
+import com.sculptflow.app.designsystem.components.SculptChip
 import com.sculptflow.app.designsystem.components.SplitPillSwitcher
 import com.sculptflow.app.designsystem.components.SculptBottomBarDefaults
 import com.sculptflow.app.designsystem.components.rememberBottomNavClearance
@@ -185,9 +186,9 @@ fun TrainScreen(
                 .fillMaxSize()
                 .statusBarsPadding(),
             contentPadding = PaddingValues(
-                start = 14.dp,
-                end = 14.dp,
-                top = 10.dp,
+                start = 16.dp,
+                end = 16.dp,
+                top = 8.dp,
                 bottom = bottomClearance
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -195,7 +196,9 @@ fun TrainScreen(
             // Single Crisp Title + Streak Flame + Date Pill
             item(key = "header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AnimatedContent(
@@ -407,13 +410,13 @@ fun TrainScreen(
                         modifier = Modifier.padding(bottom = 14.dp),
                         shape = SculptShapes.RowRadius,
                         color = if (isFrozen) {
-                            Color(0xFF0EA5E9).copy(alpha = if (darkTheme) 0.20f else 0.12f)
+                            SculptPalette.InfoBlue.copy(alpha = if (darkTheme) 0.20f else 0.12f)
                         } else {
                             accent.softContainer.copy(alpha = 0.55f)
                         },
                         border = BorderStroke(
                             1.dp,
-                            if (isFrozen) Color(0xFF38BDF8).copy(alpha = 0.45f)
+                            if (isFrozen) SculptPalette.InfoBlue.copy(alpha = 0.45f)
                             else accent.primary.copy(alpha = 0.28f)
                         )
                     ) {
@@ -427,14 +430,14 @@ fun TrainScreen(
                             Icon(
                                 imageVector = if (isFrozen) Icons.Rounded.AcUnit else Icons.Rounded.Hotel,
                                 contentDescription = null,
-                                tint = if (isFrozen) Color(0xFF38BDF8) else accent.text,
+                                tint = if (isFrozen) SculptPalette.InfoBlue else accent.text,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = if (isFrozen) {
-                                    "Streak Freeze active today — logging any exercise turns it back into a gym day."
+                                    "Streak freeze active today — logging any exercise turns it back into a gym day."
                                 } else {
-                                    "Marked as Recovery Rest Day — tap any exercise if you trained instead."
+                                    "Marked as rest day — tap any exercise if you trained instead."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -468,7 +471,7 @@ fun TrainScreen(
                 }
 
                 LiquidGlassSurface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = SculptShapes.CardRadius,
                     elevation = 10.dp,
                     modifier = Modifier.padding(top = 2.dp)
                 ) {
@@ -636,7 +639,7 @@ fun TrainScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start)
                         ) {
                             val stretchGreen = if (darkTheme) Color(0xFF34D399) else Color(0xFF047857)
-                            val waterBlue = Color(0xFF0EA5E9).asText()
+                            val waterBlue = SculptPalette.InfoBlue.asText()
                             Row(
                                 modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -693,7 +696,7 @@ fun TrainScreen(
                                     modifier = Modifier
                                         .size(28.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF0EA5E9).copy(alpha = if (darkTheme) 0.20f else 0.12f)),
+                                        .background(SculptPalette.InfoBlue.copy(alpha = if (darkTheme) 0.20f else 0.12f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -757,14 +760,14 @@ fun TrainScreen(
                         modifier = Modifier.padding(top = 2.dp)
                     ) {
                         item(key = "all_muscles") {
-                            MuscleFilterPill(
+                            SculptChip(
                                 label = "All",
                                 selected = state.selectedMuscleFilter == null,
                                 onClick = { onEvent(TrainEvent.SelectMuscleFilter(null)) }
                             )
                         }
                         items(items = state.availableMuscles, key = { it.name }) { muscle ->
-                            MuscleFilterPill(
+                            SculptChip(
                                 label = muscle.label,
                                 selected = state.selectedMuscleFilter == muscle,
                                 onClick = { onEvent(TrainEvent.SelectMuscleFilter(muscle)) }
@@ -792,9 +795,9 @@ fun TrainScreen(
                         selectedItem = state.selectedStretchPhase,
                         labelOf = { phase ->
                             if (phase == StretchPhase.PRE_WORKOUT) {
-                                "Pre-Workout ($preDone/${preList.size})"
+                                "Pre-workout ($preDone/${preList.size})"
                             } else {
-                                "Post-Workout ($postDone/${postList.size})"
+                                "Post-workout ($postDone/${postList.size})"
                             }
                         },
                         accentColor = accent.primary,
@@ -897,7 +900,7 @@ fun TrainScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Add Exercise from Library",
+                            text = "Add exercise from library",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold
@@ -1046,11 +1049,7 @@ private fun TrainQuickAction(
 /** One-line screen title (24-26sp bold), stepped down only when it can't fit beside the streak and date. */
 @Composable
 private fun FittedTitle(text: String) {
-    val style = MaterialTheme.typography.headlineLarge.copy(
-        fontSize = 25.sp,
-        lineHeight = 30.sp,
-        fontWeight = FontWeight.Bold
-    )
+    val style = SculptText.ScreenTitle
     val measurer = rememberTextMeasurer()
     BoxWithConstraints {
         val room = constraints.maxWidth

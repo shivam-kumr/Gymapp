@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +56,7 @@ internal fun RecoveryCard(summary: RecoverySummary) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "Sleep and steps",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = SculptText.CardTitle,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
@@ -68,7 +69,7 @@ internal fun RecoveryCard(summary: RecoverySummary) {
 
             if (!summary.hasAnyData) {
                 Text(
-                    text = "Nothing in Health Connect for this week yet. Apps like Fit or your watch's app add steps and sleep there.",
+                    text = "No steps or sleep this week yet. They come from Fit or your watch's app.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

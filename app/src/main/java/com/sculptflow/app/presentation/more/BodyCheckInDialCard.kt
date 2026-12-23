@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.more
 
+import com.sculptflow.app.designsystem.components.SculptChip
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -89,115 +91,27 @@ internal fun LazyListScope.bodyCheckInMetricTabsItem(
         item(key = "checkin_metric_tabs") {
             LazyRow(
                 modifier = Modifier.testTag("checkin_metric_tabs"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 2.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(BodyMetricType.entries, key = { it.name }) { type ->
                     val isSelected = (activeTab as? CheckInPickerTab.Metric)?.type == type
                     val isIncluded = enabledMetrics[type] == true
-                    val chipInteraction = remember(type) { MutableInteractionSource() }
-                    val bgColor by animateColorAsState(
-                        targetValue = if (isSelected) accent.primary else MaterialTheme.colorScheme.surface,
-                        animationSpec = SculptMotion.fastTween(reducedMotion),
-                        label = "tabBg"
+                    SculptChip(
+                        label = type.label,
+                        selected = isSelected,
+                        onClick = { onSelectTab(CheckInPickerTab.Metric(type)) },
+                        dotColor = if (isIncluded) SculptPalette.SuccessGreen else null
                     )
-                    Surface(
-                        modifier = Modifier
-                            .sculptPressScale(chipInteraction, 0.94f)
-                            .clip(SculptShapes.PillRadius)
-                            .clickable(interactionSource = chipInteraction, indication = null) {
-                                onSelectTab(CheckInPickerTab.Metric(type))
-                            },
-                        shape = SculptShapes.PillRadius,
-                        color = bgColor,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isSelected) accent.primary else MaterialTheme.colorScheme.outline
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            if (isIncluded) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isSelected) accent.onPrimary else SculptPalette.SuccessGreen
-                                        )
-                                )
-                            }
-                            Text(
-                                text = type.label,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (isSelected) accent.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
                 }
 
                 item(key = "tab_height") {
                     val isSelected = activeTab is CheckInPickerTab.Height
-                    val interaction = remember { MutableInteractionSource() }
-                    val bgColor by animateColorAsState(
-                        targetValue = if (isSelected) accent.primary else MaterialTheme.colorScheme.surface,
-                        animationSpec = SculptMotion.fastTween(reducedMotion),
-                        label = "heightTabBg"
+                    SculptChip(
+                        label = "Height",
+                        selected = isSelected,
+                        onClick = { onSelectTab(CheckInPickerTab.Height) },
+                        dotColor = if (state.userHeightCm != null) SculptPalette.SuccessGreen else null
                     )
-                    Surface(
-                        modifier = Modifier
-                            .sculptPressScale(interaction, 0.94f)
-                            .clip(SculptShapes.PillRadius)
-                            .clickable(interactionSource = interaction, indication = null) {
-                                onSelectTab(CheckInPickerTab.Height)
-                            },
-                        shape = SculptShapes.PillRadius,
-                        color = bgColor,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isSelected) accent.primary else MaterialTheme.colorScheme.outline
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            if (state.userHeightCm != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isSelected) accent.onPrimary else SculptPalette.SuccessGreen
-                                        )
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.Height,
-                                    contentDescription = null,
-                                    tint = if (isSelected) accent.onPrimary else accent.text,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                            Text(
-                                text = "Height",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (isSelected) accent.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -283,9 +197,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                     ) {
                                         Text(
                                             text = type.label,
-                                            style = MaterialTheme.typography.titleLarge.copy(
-                                                fontWeight = FontWeight.Bold
-                                            ),
+                                            style = SculptText.CardTitle,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         IconButton(
@@ -447,7 +359,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                                     ),
                                                     modifier = Modifier.height(48.dp)
                                                 ) {
-                                                    Text("Save Goal", maxLines = 1, softWrap = false)
+                                                    Text("Save goal", maxLines = 1, softWrap = false)
                                                 }
                                             }
                                         }
@@ -476,9 +388,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                     ) {
                                         Text(
                                             text = "Height",
-                                            style = MaterialTheme.typography.titleLarge.copy(
-                                                fontWeight = FontWeight.Bold
-                                            ),
+                                            style = SculptText.CardTitle,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         if (state.userHeightCm != null && !hasModifiedHeightProfile) {
@@ -520,7 +430,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                                 val sel = heightInFeetInches == isFt
                                                 Surface(
                                                     shape = SculptShapes.PillRadius,
-                                                    color = if (sel) accent.primary else Color.Transparent,
+                                                    color = if (sel) MaterialTheme.colorScheme.surface else Color.Transparent,
                                                     modifier = Modifier
                                                         .clip(SculptShapes.PillRadius)
                                                         .clickable {
@@ -537,7 +447,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                                         style = MaterialTheme.typography.labelMedium.copy(
                                                             fontWeight = FontWeight.Bold
                                                         ),
-                                                        color = if (sel) accent.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        color = if (sel) accent.text else MaterialTheme.colorScheme.onSurfaceVariant,
                                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                                         maxLines = 1,
                                                         softWrap = false
@@ -662,24 +572,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                             ) {
                                                 ActivityLevel.entries.forEach { level ->
                                                     val sel = level == activityDraft
-                                                    Surface(
-                                                        shape = SculptShapes.PillRadius,
-                                                        color = if (sel) accent.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                                        modifier = Modifier
-                                                            .clip(SculptShapes.PillRadius)
-                                                            .clickable {
-                                                                onSetActivityDraft(level)
-                                                            }
-                                                    ) {
-                                                        Text(
-                                                            text = level.label,
-                                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
-                                                            ),
-                                                            color = if (sel) accent.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                                        )
-                                                    }
+                                                    SculptChip(label = level.label, selected = sel, onClick = { onSetActivityDraft(level) })
                                                 }
                                             }
                                         }
@@ -696,24 +589,7 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                             ) {
                                                 BodyGoalFocus.entries.forEach { goal ->
                                                     val sel = goal == goalFocusDraft
-                                                    Surface(
-                                                        shape = SculptShapes.PillRadius,
-                                                        color = if (sel) accent.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                                        modifier = Modifier
-                                                            .clip(SculptShapes.PillRadius)
-                                                            .clickable {
-                                                                onSetGoalFocusDraft(goal)
-                                                            }
-                                                    ) {
-                                                        Text(
-                                                            text = goal.label,
-                                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
-                                                            ),
-                                                            color = if (sel) accent.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                                        )
-                                                    }
+                                                    SculptChip(label = goal.label, selected = sel, onClick = { onSetGoalFocusDraft(goal) })
                                                 }
                                             }
                                         }

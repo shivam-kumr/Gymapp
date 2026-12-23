@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.more
 
+import com.sculptflow.app.designsystem.theme.SculptText
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -81,7 +82,7 @@ internal fun HealthConnectSheet(
         ) {
             Text(
                 text = "Steps and sleep",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = SculptText.SheetTitle,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(

@@ -1,5 +1,7 @@
 package com.sculptflow.app
 
+import androidx.compose.ui.graphics.toArgb
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -129,6 +131,16 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             handleLiveWorkoutIntent(intent)
             handleWidgetIntent(intent)
+        }
+        // The window behind the first frame follows the app's own theme, not only the phone's.
+        val dark = when (container.preferencesStore.state.value.themeMode) {
+            AppThemeMode.SYSTEM -> null
+            AppThemeMode.LIGHT -> false
+            AppThemeMode.DARK -> true
+        }
+        if (dark != null) {
+            val canvas = if (dark) SculptPalette.CanvasDark else SculptPalette.CanvasLight
+            window.setBackgroundDrawable(ColorDrawable(canvas.toArgb()))
         }
         setContent {
             SculptFlowRoot(container = container)
@@ -283,7 +295,9 @@ private fun SculptFlowRoot(container: AppContainer) {
         }
     }
 
-    val isDark = when (moreState.themeMode) {
+    // Straight from the saved settings, so the first frame already has the right theme.
+    val savedSettings by container.preferencesStore.state.collectAsStateWithLifecycle()
+    val isDark = when (savedSettings.themeMode) {
         AppThemeMode.SYSTEM -> isSystemInDarkTheme()
         AppThemeMode.LIGHT -> false
         AppThemeMode.DARK -> true

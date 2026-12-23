@@ -128,7 +128,7 @@ data class CyclePattern(
             val detail = when {
                 cyclesLeft > 0 -> {
                     val cycles = if (cyclesLeft == 1) "1 more full cycle" else "$cyclesLeft more full cycles"
-                    "Keep logging your period starts and workouts. After $cycles, this shows how your own numbers move across your cycle."
+                    "Your pattern shows after $cycles."
                 }
                 else ->
                     "You have the cycles logged. A few more weighted workouts spread across your cycle and your pattern shows up here."

@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.app.designsystem.components.SculptChip
+import com.sculptflow.app.designsystem.theme.SculptText
 import com.sculptflow.domain.model.WeightUnit
 import com.sculptflow.app.presentation.components.formatVolume
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -147,7 +149,7 @@ fun WorkoutRecapShareSheet(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "Session Complete",
+                            text = "Session complete",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = SculptPalette.SuccessGreen.asText()
                         )
@@ -213,12 +215,12 @@ fun WorkoutRecapShareSheet(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "New Best Weight Logged Today!",
+                                text = "New best weight today!",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = if (darkTheme) SculptPalette.MustBadgeFgDark else SculptPalette.MustBadgeFgLight
                             )
                             Text(
-                                text = recap.newPrNames.joinToString(" • "),
+                                text = recap.newPrNames.joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -240,7 +242,7 @@ fun WorkoutRecapShareSheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "POST-WORKOUT NOTE",
+                        text = "Post-workout note",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = accent.text
                     )
@@ -263,7 +265,7 @@ fun WorkoutRecapShareSheet(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(52.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CardGiftcard,
@@ -272,7 +274,7 @@ fun WorkoutRecapShareSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Scratch ${firstUnlocked.streakTargetDays}-Day Treat Card!",
+                        text = "Scratch ${firstUnlocked.streakTargetDays}-day treat card",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -314,7 +316,7 @@ fun WorkoutRecapShareSheet(
                         modifier = Modifier.size(17.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Share Recap", maxLines = 1, softWrap = false)
+                    Text("Share recap", maxLines = 1, softWrap = false)
                 }
                 Button(
                     onClick = onDismiss,
@@ -408,8 +410,8 @@ fun BarbellPlateCalculatorSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Barbell Plate Calculator",
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        text = "Barbell plate calculator",
+                        style = SculptText.SheetTitle,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
@@ -419,22 +421,8 @@ fun BarbellPlateCalculatorSheet(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(20.0 to "20kg Bar", 15.0 to "15kg Bar").forEach { (w, lbl) ->
-                        val sel = barWeightKg == w
-                        Surface(
-                            shape = SculptShapes.PillRadius,
-                            color = if (sel) accent.primary else MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier
-                                .clip(SculptShapes.PillRadius)
-                                .clickable { barWeightKg = w }
-                        ) {
-                            Text(
-                                text = lbl,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (sel) accent.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
+                    listOf(20.0 to "20 kg bar", 15.0 to "15 kg bar").forEach { (w, lbl) ->
+                        SculptChip(label = lbl, selected = barWeightKg == w, onClick = { barWeightKg = w })
                     }
                 }
             }
@@ -532,7 +520,7 @@ fun BarbellPlateCalculatorSheet(
 
             if (breakdown.warmupSteps.isNotEmpty()) {
                 Text(
-                    text = "SUGGESTED WARM-UP RAMP",
+                    text = "Suggested warm-up",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -607,7 +595,7 @@ fun HydrationTrackerSheet(
 ) {
     val haptic = LocalHapticFeedback.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val waterBlue = Color(0xFF0EA5E9)
+    val waterBlue = SculptPalette.InfoBlue
     val targetSafe = targetMl.coerceAtLeast(1500)
     val glassesDone = (hydrationMl / 250)
     val glassesTarget = (targetSafe / 250).coerceAtLeast(8)
@@ -638,8 +626,8 @@ fun HydrationTrackerSheet(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = "Daily Hydration",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    text = "Daily hydration",
+                    style = SculptText.SheetTitle,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
@@ -839,7 +827,7 @@ fun IsometricHoldStopwatchCard(
             ) {
                 Column {
                     Text(
-                        text = "HOLD STOPWATCH",
+                        text = "Hold stopwatch",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = accentColor.asText()
                     )
@@ -894,7 +882,7 @@ fun IsometricHoldStopwatchCard(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = if (isRunning) "Pause" else if (remainingSecs == 0) "Restart" else "Start Hold",
+                                text = if (isRunning) "Pause" else if (remainingSecs == 0) "Restart" else "Start hold",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = Color.White
                             )

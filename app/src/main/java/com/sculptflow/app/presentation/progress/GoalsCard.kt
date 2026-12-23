@@ -1,5 +1,9 @@
 package com.sculptflow.app.presentation.progress
 
+import kotlin.math.abs
+import com.sculptflow.app.designsystem.theme.SculptText
+import com.sculptflow.app.designsystem.components.SculptActionPill
+import com.sculptflow.app.designsystem.components.SculptChip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -98,7 +102,9 @@ private val shortDateYear: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM 
 
 internal fun goalDate(dateIso: String?, today: LocalDate = LocalDate.now()): String {
     val date = dateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return ""
-    return date.format(if (date.year == today.year) shortDate else shortDateYear)
+    // Close dates read fine without the year, also just past New Year.
+    val close = date.year == today.year || abs(ChronoUnit.DAYS.between(today, date)) < 300
+    return date.format(if (close) shortDate else shortDateYear)
 }
 
 internal fun WeightUnit.goalWeight(kg: Double): String = "${formatValue(kg)} $suffix"
@@ -110,42 +116,24 @@ internal fun goalWeightLine(p: GoalProgress, unit: WeightUnit): String {
     return "${unit.formatValue(best)} → $target"
 }
 
-/** The one line under a goal's bar, in plain words. */
+/** The few words beside the pace chip. The chip says how it's going, so this only adds the dates. */
 internal fun goalDetailLine(p: GoalProgress, unit: WeightUnit): String {
-    val target = p.goal.targetDateIso
+    val target = p.goal.targetDateIso?.let { "goal ${goalDate(it)}" }
+    val expected = goalDate(p.projectedDateIso)
     return when (p.pace) {
-        GoalPace.ACHIEVED -> buildString {
-            append("Reached on ${goalDate(p.achievedDateIso)}")
-            p.currentBestKg?.takeIf { it > p.goal.targetWeightKg }
-                ?.let { append(" · best so far ${unit.goalWeight(it)}") }
-        }
-        GoalPace.AHEAD -> "About ${goalDate(p.projectedDateIso)} at your pace, ahead of ${goalDate(target)}"
-        GoalPace.ON_TRACK -> if (target != null) {
-            "About ${goalDate(p.projectedDateIso)} at your pace, on time for ${goalDate(target)}"
-        } else {
-            "About ${goalDate(p.projectedDateIso)} at your pace"
-        }
-        GoalPace.BEHIND -> buildString {
-            append("About ${goalDate(p.projectedDateIso)} at your pace")
-            val needed = p.neededKgPerWeek
-            if (needed != null && target != null) {
-                append(". ${goalDate(target)} needs +${unit.formatValue(needed)} ${unit.suffix} a week")
-            }
-        }
-        GoalPace.STEADY -> {
-            val best = p.currentBestKg?.let { unit.goalWeight(it) }
-            if (best != null) {
-                "Holding at $best lately. Go up a step when your last reps feel easy"
-            } else {
-                "Holding steady lately. Go up a step when your last reps feel easy"
-            }
-        }
+        GoalPace.ACHIEVED -> listOfNotNull(
+            goalDate(p.achievedDateIso).ifEmpty { null },
+            p.currentBestKg?.takeIf { it > p.goal.targetWeightKg }?.let { "best ${unit.goalWeight(it)}" }
+        ).joinToString(" · ")
+        GoalPace.AHEAD, GoalPace.ON_TRACK, GoalPace.BEHIND ->
+            listOfNotNull("Around $expected", target).joinToString(" · ")
+        GoalPace.STEADY -> "Try a step up"
         GoalPace.NEEDS_DATA -> {
-            val left = (GoalProjector.MIN_SESSIONS - p.sessionsCounted).coerceAtLeast(1)
-            if (p.sessionsCounted < GoalProjector.MIN_SESSIONS) {
-                "Log this lift $left more ${if (left == 1) "time" else "times"} to see your date"
-            } else {
-                "A couple more weeks of sessions will show your date"
+            val left = GoalProjector.MIN_SESSIONS - p.sessionsCounted
+            when {
+                left > 1 -> "$left more sessions for a date"
+                left == 1 -> "1 more session for a date"
+                else -> "Date in a week or two"
             }
         }
     }
@@ -176,25 +164,14 @@ internal fun GoalsCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Rounded.Flag,
-                    contentDescription = null,
-                    tint = accent.text,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Goals",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = SculptText.CardTitle,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 if (goals.isNotEmpty()) {
-                    TextButton(onClick = onAddGoal, contentPadding = PaddingValues(horizontal = 10.dp)) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("New goal", fontWeight = FontWeight.Bold, color = accent.text)
-                    }
+                    SculptActionPill(label = "New goal", icon = Icons.Rounded.Add, onClick = onAddGoal)
                 }
             }
             if (goals.isEmpty()) {
@@ -240,7 +217,7 @@ private fun GoalRow(progress: GoalProgress, weightUnit: WeightUnit, onClick: () 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = progress.goal.exerciseName,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                style = SculptText.RowTitle,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -373,7 +350,7 @@ internal fun GoalEditorSheet(
                 ) {
                     Text(
                         text = "Which lift?",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        style = SculptText.SheetTitle,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     OutlinedTextField(
@@ -477,7 +454,7 @@ internal fun GoalEditorSheet(
                             )
                             Text(
                                 text = exercise.name,
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                style = SculptText.SheetTitle,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 2
                             )
@@ -551,14 +528,14 @@ internal fun GoalEditorSheet(
                                 "12 weeks" to today.plusWeeks(12).toString()
                             )
                             options.forEach { (label, iso) ->
-                                GoalChip(
+                                SculptChip(
                                     label = label,
                                     selected = targetDate == iso,
                                     onClick = { targetDate = iso }
                                 )
                             }
                             val custom = targetDate != null && options.none { it.second == targetDate }
-                            GoalChip(
+                            SculptChip(
                                 label = if (custom) "By ${goalDate(targetDate)}" else "Pick a date",
                                 selected = custom,
                                 onClick = { showDatePicker = true }
@@ -612,25 +589,6 @@ internal fun GoalEditorSheet(
                 targetDate = date.toString()
                 showDatePicker = false
             }
-        )
-    }
-}
-
-@Composable
-private fun GoalChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val accent = LocalSplitAccent.current
-    Surface(
-        shape = SculptShapes.PillRadius,
-        color = if (selected) accent.primary else MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier
-            .clip(SculptShapes.PillRadius)
-            .clickable(onClick = onClick)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = if (selected) accent.onPrimary else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
         )
     }
 }

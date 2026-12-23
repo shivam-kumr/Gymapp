@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.app.designsystem.components.SculptChip
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -120,9 +121,9 @@ internal fun FittrTrendChartCard(
                     ) {
                         Text(
                             text = if (scrubbedPoint != null) {
-                                formatShortDate(scrubbedPoint.dateIso).uppercase(Locale.getDefault())
+                                formatShortDate(scrubbedPoint.dateIso)
                             } else {
-                                "${selectedMetric.label.uppercase(Locale.getDefault())} (${selectedTimeframe.label})"
+                                "${selectedMetric.label} · ${selectedTimeframe.label}"
                             },
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = if (scrubbedPoint != null) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant
@@ -307,37 +308,14 @@ internal fun FittrTrendChartCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 items(BodyTimeframe.entries, key = { it.name }) { tf ->
-                    val sel = tf == selectedTimeframe
-                    val bg by animateColorAsState(
-                        targetValue = if (sel) accentColor.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        animationSpec = SculptMotion.fastTween(reducedMotion),
-                        label = "tfBg"
+                    SculptChip(
+                        label = tf.label,
+                        selected = tf == selectedTimeframe,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectTimeframe(tf)
+                        }
                     )
-                    Surface(
-                        shape = SculptShapes.PillRadius,
-                        color = bg,
-                        border = BorderStroke(
-                            1.dp,
-                            if (sel) accentColor.copy(alpha = 0.65f) else Color.Transparent
-                        ),
-                        modifier = Modifier
-                            .clip(SculptShapes.PillRadius)
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelectTimeframe(tf)
-                            }
-                    ) {
-                        Text(
-                            text = tf.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = if (sel) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
                 }
             }
 
@@ -350,42 +328,12 @@ internal fun FittrTrendChartCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (rangeStats.movingAverage7DPoints.size >= 2) {
-                        val avgColor = Color(0xFF0EA5E9)
-                        Surface(
-                            shape = SculptShapes.PillRadius,
-                            color = if (showMovingAvgOverlay) {
-                                avgColor.copy(alpha = 0.16f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                            },
-                            border = BorderStroke(
-                                1.dp,
-                                if (showMovingAvgOverlay) avgColor.copy(alpha = 0.65f) else Color.Transparent
-                            ),
-                            modifier = Modifier
-                                .clip(SculptShapes.PillRadius)
-                                .clickable { showMovingAvgOverlay = !showMovingAvgOverlay }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ShowChart,
-                                    contentDescription = null,
-                                    tint = if (showMovingAvgOverlay) avgColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = if (showMovingAvgOverlay) "7-day average on" else "Show 7-day average",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (showMovingAvgOverlay) avgColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
+                        SculptChip(
+                            label = "7-day average",
+                            selected = showMovingAvgOverlay,
+                            onClick = { showMovingAvgOverlay = !showMovingAvgOverlay },
+                            dotColor = SculptPalette.InfoBlue
+                        )
                     }
 
                     if (selectedMetric == BodyMetricType.WEIGHT && cycleTagsByDate.isNotEmpty()) {
@@ -470,7 +418,7 @@ internal fun FittrTrendChartCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 MetricStatMiniCard(
-                    title = "MIN",
+                    title = "Min",
                     valueText = rangeStats.minValue?.let(::formatDisplay) ?: "--",
                     unitStr = unitStr,
                     isHighlighted = false,
@@ -478,7 +426,7 @@ internal fun FittrTrendChartCard(
                     modifier = Modifier.weight(1f)
                 )
                 MetricStatMiniCard(
-                    title = "LATEST",
+                    title = "Latest",
                     valueText = rangeStats.latestValue?.let(::formatDisplay) ?: "--",
                     unitStr = unitStr,
                     isHighlighted = true,
@@ -486,7 +434,7 @@ internal fun FittrTrendChartCard(
                     modifier = Modifier.weight(1f)
                 )
                 MetricStatMiniCard(
-                    title = "MAX",
+                    title = "Max",
                     valueText = rangeStats.maxValue?.let(::formatDisplay) ?: "--",
                     unitStr = unitStr,
                     isHighlighted = false,

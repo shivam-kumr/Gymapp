@@ -1,5 +1,8 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.app.designsystem.components.SculptActionPill
+import com.sculptflow.app.designsystem.components.SculptChip
+import com.sculptflow.app.designsystem.theme.SculptText
 import com.sculptflow.domain.model.inUnit
 import com.sculptflow.app.designsystem.theme.readableOn
 import androidx.compose.foundation.BorderStroke
@@ -99,7 +102,7 @@ fun BodyInsightsSection(
     var showGuideModal by remember { mutableStateOf(false) }
     var showListView by remember { mutableStateOf(false) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // Header row ("Body Check-Ins" + "+ Log" shortcut jumping to More -> Body Check-In)
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -107,81 +110,23 @@ fun BodyInsightsSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Body Check-Ins",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                text = "Body check-ins",
+                style = SculptText.SectionTitle,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.width(8.dp))
-            val logInteraction = remember { MutableInteractionSource() }
-            Surface(
-                modifier = Modifier
-                    .sculptPressScale(logInteraction, 0.94f)
-                    .clip(SculptShapes.PillRadius)
-                    .clickable(interactionSource = logInteraction, indication = null) {
-                        onOpenBodyCheckIn(selectedMetric)
-                    },
-                shape = SculptShapes.PillRadius,
-                color = accentColor,
-                shadowElevation = 2.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        tint = readableOn(accentColor),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "Log",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = readableOn(accentColor),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
+            SculptActionPill(label = "Log", icon = Icons.Rounded.Add, onClick = { onOpenBodyCheckIn(selectedMetric) })
         }
 
         // Metric Selector Chips
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(horizontal = 2.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(BodyMetricType.entries, key = { it.name }) { metric ->
-                val isSelected = metric == selectedMetric
-                val interaction = remember(metric) { MutableInteractionSource() }
-                Surface(
-                    modifier = Modifier
-                        .sculptPressScale(interaction, 0.94f)
-                        .clip(SculptShapes.PillRadius)
-                        .clickable(interactionSource = interaction, indication = null) {
-                            onSelectMetric(metric)
-                        },
-                    shape = SculptShapes.PillRadius,
-                    color = if (isSelected) accentColor else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        1.dp,
-                        if (isSelected) accentColor else MaterialTheme.colorScheme.outline
-                    )
-                ) {
-                    Text(
-                        text = metric.label,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                        ),
-                        color = if (isSelected) readableOn(accentColor) else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+                SculptChip(label = metric.label, selected = metric == selectedMetric, onClick = { onSelectMetric(metric) })
             }
         }
 
@@ -191,77 +136,21 @@ fun BodyInsightsSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = SculptShapes.PillRadius,
-                color = if (!showListView) accentColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    0.9.dp,
-                    if (!showListView) accentColor.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(SculptShapes.PillRadius)
-                    .clickable { showListView = false }
-            ) {
-                Row(
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ShowChart,
-                        contentDescription = null,
-                        tint = if (!showListView) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Graph",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = if (!showListView) FontWeight.Bold else FontWeight.Medium
-                        ),
-                        color = if (!showListView) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
+            SculptChip(
+                label = "Graph",
+                selected = !showListView,
+                onClick = { showListView = false },
+                leadingIcon = Icons.AutoMirrored.Rounded.ShowChart,
+                modifier = Modifier.weight(1f)
+            )
 
-            Surface(
-                shape = SculptShapes.PillRadius,
-                color = if (showListView) accentColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    0.9.dp,
-                    if (showListView) accentColor.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(SculptShapes.PillRadius)
-                    .clickable { showListView = true }
-            ) {
-                Row(
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ViewList,
-                        contentDescription = null,
-                        tint = if (showListView) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "List View",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = if (showListView) FontWeight.Bold else FontWeight.Medium
-                        ),
-                        color = if (showListView) accentColor.asText() else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
+            SculptChip(
+                label = "List",
+                selected = showListView,
+                onClick = { showListView = true },
+                leadingIcon = Icons.AutoMirrored.Rounded.ViewList,
+                modifier = Modifier.weight(1f)
+            )
         }
 
         if (showListView) {
@@ -343,8 +232,8 @@ fun BodyInsightsSection(
         // Health & Body Composition Evaluation Cards (BMI, Waist-to-Height, Waist-to-Hip, Navy BF%, Sculpt Spread)
         if (healthEvaluations.isNotEmpty()) {
             Text(
-                text = "Body Composition Insights",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                text = "Body composition",
+                style = SculptText.SectionTitle,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(top = 4.dp)
             )
@@ -381,8 +270,8 @@ fun BodyInsightsSection(
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
-                            text = "BMI & Ratio Insights",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            text = "BMI and ratios",
+                            style = SculptText.CardTitle,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
@@ -391,22 +280,7 @@ fun BodyInsightsSection(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Surface(
-                        shape = SculptShapes.PillRadius,
-                        color = accentColor.copy(alpha = 0.14f),
-                        modifier = Modifier
-                            .clip(SculptShapes.PillRadius)
-                            .clickable(onClick = onOpenHeightCheckIn)
-                    ) {
-                        Text(
-                            text = "Set Height",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = accentColor.asText(),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+                    SculptActionPill(label = "Set height", onClick = onOpenHeightCheckIn)
                 }
             }
         }

@@ -153,35 +153,35 @@ class ObserveProgressAndAchievementsUseCase(
         val achievements = listOf(
             milestone(
                 id = "first_workout",
-                title = "First Rep Logged",
+                title = "First rep logged",
                 description = "Complete your very first gym session.",
                 current = stats.totalGymDays,
                 target = 1
             ),
             milestone(
                 id = "five_days",
-                title = "Routine Builder",
+                title = "Routine builder",
                 description = "Show up to train on 5 separate days.",
                 current = stats.totalGymDays,
                 target = 5
             ),
             milestone(
                 id = "fifteen_days",
-                title = "Gym Regular",
+                title = "Gym regular",
                 description = "Log 15 total training days.",
                 current = stats.totalGymDays,
                 target = 15
             ),
             milestone(
                 id = "streak_3",
-                title = "Momentum Spark",
+                title = "Momentum spark",
                 description = "Hit a 3-day training streak.",
                 current = stats.longestStreakDays,
                 target = 3
             ),
             milestone(
                 id = "streak_7",
-                title = "Unstoppable Week",
+                title = "Unstoppable week",
                 description = "Reach a 7-day consistency streak.",
                 current = stats.longestStreakDays,
                 target = 7
@@ -202,7 +202,7 @@ class ObserveProgressAndAchievementsUseCase(
             ),
             Achievement(
                 id = "balanced_trio",
-                title = "Balanced Athlete",
+                title = "Balanced athlete",
                 description = "Complete Pull, Push, and Legs & Peach sessions.",
                 progressLabel = if (hasAllThreeSplits) "3 / 3 splits" else "${listOf(WorkoutDayType.PULL in completedSplits, WorkoutDayType.PUSH in completedSplits, (WorkoutDayType.LEGS in completedSplits || WorkoutDayType.PEACH_A in completedSplits || WorkoutDayType.PEACH_B in completedSplits)).count { it }} / 3 splits",
                 progressFraction = listOf(
@@ -214,14 +214,14 @@ class ObserveProgressAndAchievementsUseCase(
             ),
             milestone(
                 id = "pr_breaker",
-                title = "Progressive Overload",
+                title = "Progressive overload",
                 description = "Increase your working weight on an exercise.",
                 current = progressions.size,
                 target = 1
             ),
             milestone(
                 id = "stretch_devotee",
-                title = "Mobility Devotee",
+                title = "Mobility devotee",
                 description = "Complete 10 pre/post-workout stretches.",
                 current = totalStretchesDone,
                 target = 10

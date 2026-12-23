@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.library
 
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.foundation.layout.statusBarsPadding
 import com.sculptflow.app.presentation.components.prettyDateLabel
 import com.sculptflow.domain.model.compactReps
@@ -64,7 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sculptflow.app.designsystem.components.ExerciseAssetImage
 import com.sculptflow.app.designsystem.components.MethodologyBadge
-import com.sculptflow.app.designsystem.components.MuscleFilterPill
+import com.sculptflow.app.designsystem.components.SculptChip
 import com.sculptflow.app.designsystem.components.MustPerformBadge
 import com.sculptflow.app.designsystem.components.rememberBottomNavClearance
 import com.sculptflow.app.designsystem.theme.asText
@@ -115,8 +116,8 @@ fun LibraryScreen(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Form Library",
-                        style = MaterialTheme.typography.headlineLarge,
+                        text = "Form library",
+                        style = SculptText.ScreenTitle,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     val subtitle = if (state.targetRoutineDay != null) {
@@ -189,15 +190,9 @@ fun LibraryScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.EmojiEvents,
-                        contentDescription = null,
-                        tint = SculptPalette.CardioPrimary.asText(),
-                        modifier = Modifier.size(18.dp)
-                    )
                     Text(
-                        text = "Personal Bests",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = "Personal bests",
+                        style = SculptText.SectionTitle,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
@@ -246,7 +241,7 @@ fun LibraryScreen(
         item(key = "library_filters") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(items = LibraryFilter.entries, key = { it.name }) { filter ->
-                    MuscleFilterPill(
+                    SculptChip(
                         label = filter.label,
                         selected = filter == state.selectedFilter,
                         onClick = { onEvent(LibraryEvent.SelectFilter(filter)) }
@@ -409,8 +404,8 @@ fun LibraryScreen(
         // Training Terms & Rest Periods Reference
         item(key = "terms_heading") {
             Text(
-                text = "Training Terms & Rest Guide",
-                style = MaterialTheme.typography.titleLarge,
+                text = "Training terms and rest guide",
+                style = SculptText.SectionTitle,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(top = 8.dp)
             )
@@ -433,7 +428,7 @@ fun LibraryScreen(
                     ) {
                         Text(
                             text = term.title,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            style = SculptText.CardTitle,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         MethodologyBadge(
@@ -525,8 +520,8 @@ private fun SelectTargetRoutineSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Add to Routine",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                text = "Add to routine",
+                style = SculptText.SheetTitle,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(

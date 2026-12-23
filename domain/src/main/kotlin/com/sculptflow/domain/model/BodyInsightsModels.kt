@@ -116,16 +116,16 @@ data class BodyMetricRangeStats(
 )
 
 enum class ActivityLevel(val label: String, val multiplier: Double, val hydrationBonusMl: Int) {
-    SEDENTARY("Desk / Light Steps", 1.2, 0),
-    LIGHT("1-2 Workouts/wk", 1.375, 250),
-    MODERATE("3-5 Workouts/wk", 1.55, 450),
-    ACTIVE("6+ Sessions/wk", 1.725, 650)
+    SEDENTARY("Desk / light steps", 1.2, 0),
+    LIGHT("1-2 workouts a week", 1.375, 250),
+    MODERATE("3-5 workouts a week", 1.55, 450),
+    ACTIVE("6+ sessions a week", 1.725, 650)
 }
 
 enum class BodyGoalFocus(val label: String, val calorieOffset: Int) {
-    MAINTAIN("Maintain & Recomp", 0),
-    LEAN_TONE("Lean & Tone", -280),
-    GLUTE_STRENGTH("Build Glutes & Strength", 220)
+    MAINTAIN("Maintain and recomp", 0),
+    LEAN_TONE("Lean and tone", -280),
+    GLUTE_STRENGTH("Build glutes and strength", 220)
 }
 
 data class BodyMetabolicTargets(
@@ -192,7 +192,7 @@ object BodyMeasurementGuides {
         BodyMetricType.NECK to BodyMeasurementGuideInfo(
             type = BodyMetricType.NECK,
             howToMeasure = "Measure right below the larynx (Adam's apple) with tape sloped slightly downward toward the front while standing relaxed.",
-            consistencyTip = "Optional metric used together with Waist and Hips for US Navy Body Fat % estimation."
+            consistencyTip = "Optional metric used together with Waist and Hips for the body fat estimate."
         )
     )
 

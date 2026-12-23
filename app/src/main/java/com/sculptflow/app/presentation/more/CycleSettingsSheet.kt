@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.more
 
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
@@ -97,7 +98,7 @@ fun CycleSettingsSheet(
         ) {
             Text(
                 text = "Cycle-aware training",
-                style = MaterialTheme.typography.headlineSmall,
+                style = SculptText.SheetTitle,
                 color = MaterialTheme.colorScheme.onSurface
             )
             if (!enabled) CycleExplanation()

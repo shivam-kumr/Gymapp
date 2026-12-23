@@ -227,7 +227,7 @@ fun ExerciseWorkoutCard(
                     )
 
                     val metaParts = buildList {
-                        if (exercise.isMustPerform) add("Key Lift")
+                        if (exercise.isMustPerform) add("Key lift")
                         if (exercise.isCatalogExtra) add(exercise.categoryLabel ?: exercise.muscleGroup.label)
                         // "3 × 8–10 (Pyramid)" already says it.
                         val tag = exercise.methodology.shortTag
@@ -608,28 +608,28 @@ private fun InlineHevySetTable(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "SET",
+                text = "Set",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(34.dp)
             )
             Text(
-                text = "PREVIOUS",
+                text = "Previous",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = weightUnit.label.uppercase(Locale.US),
+                text = weightUnit.label,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(68.dp)
             )
             Text(
-                text = "REPS",
+                text = "Reps",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -848,7 +848,7 @@ private fun InlineHevySetTable(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "Add Set",
+                    text = "Add set",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )

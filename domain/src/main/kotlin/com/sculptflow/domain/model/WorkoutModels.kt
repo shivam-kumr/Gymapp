@@ -21,8 +21,8 @@ enum class SessionStatus {
 }
 
 enum class StretchPhase(val label: String) {
-    PRE_WORKOUT("Pre-Workout Warm-Up"),
-    POST_WORKOUT("Post-Workout Cooldown")
+    PRE_WORKOUT("Pre-workout warm-up"),
+    POST_WORKOUT("Post-workout cooldown")
 }
 
 enum class AppThemeMode(val label: String) {
@@ -245,9 +245,9 @@ fun resolveDayType(
 enum class CycleEnergyTag(val label: String, val guidance: String) {
     PERIOD("Period", "Honor lower energy & expect normal +0.5-1.5 kg scale water shifts."),
     FOLLICULAR("Follicular", "Rising energy window - great week for progressive overload."),
-    OVULATION("Peak Phase", "Strength peak window - prioritize Key Lifts & crisp form."),
+    OVULATION("Peak phase", "Strength peak window - prioritize key lifts and crisp form."),
     LUTEAL("Luteal", "Warmth & slightly faster fatigue are normal - pace rests generously."),
-    LOW_ENERGY("Low Energy", "Machine swaps or an active Rest Day protect consistency cleanly.")
+    LOW_ENERGY("Low energy", "Machine swaps or an active rest day protect consistency cleanly.")
 }
 
 data class DailyWorkoutLog(

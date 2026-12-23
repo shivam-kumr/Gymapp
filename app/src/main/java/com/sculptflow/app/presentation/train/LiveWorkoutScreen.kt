@@ -940,7 +940,7 @@ private fun LiveExercisePage(
                 modifier = Modifier.padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                listOf("SET" to 44.dp, weightUnit.label.uppercase() to null, "REPS" to null, "" to 56.dp)
+                listOf("Set" to 44.dp, weightUnit.label to null, "Reps" to null, "" to 56.dp)
                     .forEach { (label, width) ->
                         Text(
                             text = label,

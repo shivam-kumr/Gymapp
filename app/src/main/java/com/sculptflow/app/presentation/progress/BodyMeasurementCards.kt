@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.app.designsystem.components.SculptActionPill
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,12 +85,12 @@ internal fun BodyMetricsOverviewGrid(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "All Measurements",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                text = "All measurements",
+                style = SculptText.CardTitle,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
@@ -274,7 +276,7 @@ internal fun BodyMetricListViewCard(
             ) {
                 Text(
                     text = "${selectedMetric.label} History",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = SculptText.CardTitle,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
@@ -297,20 +299,20 @@ internal fun BodyMetricListViewCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "DATE",
+                        text = "Date",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1.3f)
                     )
                     Text(
-                        text = "VALUE",
+                        text = "Value",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.End,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        text = "CHANGE",
+                        text = "Change",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.End,
@@ -409,7 +411,7 @@ internal fun BodyProgressPhotosCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
@@ -421,45 +423,23 @@ internal fun BodyProgressPhotosCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AddAPhoto,
-                        contentDescription = null,
-                        tint = accentColor.asText(),
-                        modifier = Modifier.size(16.dp)
-                    )
                     Text(
-                        text = "Progress Photos",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        text = "Progress photos",
+                        style = SculptText.CardTitle,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (photoEntries.size >= 2) {
-                        Text(
-                            text = "Compare",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = accentColor.asText(),
-                            modifier = Modifier
-                                .clip(SculptShapes.PillRadius)
-                                .clickable { showCompare = true }
-                                .padding(horizontal = 8.dp, vertical = 12.dp)
-                        )
+                        SculptActionPill(label = "Compare", onClick = { showCompare = true })
                     }
-                    Text(
-                        text = "+ Add",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = accentColor.asText(),
-                        modifier = Modifier
-                            .clip(SculptShapes.PillRadius)
-                            .clickable(onClick = onAddPhoto)
-                            .padding(horizontal = 8.dp, vertical = 12.dp)
-                    )
+                    SculptActionPill(label = "Add", icon = Icons.Rounded.Add, onClick = onAddPhoto)
                 }
             }
 
             if (photoEntries.isEmpty()) {
                 Text(
-                    text = "Attach progress photos during Body Check-In to compare side by side over time.",
+                    text = "Add photos in a check-in to compare them over time.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

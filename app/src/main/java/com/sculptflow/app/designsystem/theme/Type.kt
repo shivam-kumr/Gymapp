@@ -57,8 +57,8 @@ val SculptTypography = Typography(
     headlineLarge = TextStyle(
         fontFamily = JakartaSans,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
         letterSpacing = (-0.6).sp
     ),
     headlineMedium = TextStyle(
@@ -151,3 +151,22 @@ val TabularDisplayStyle = TextStyle(
     letterSpacing = (-0.4).sp,
     fontFeatureSettings = TABULAR
 )
+
+/**
+ * What a text is for, so the same thing looks the same on every screen. Use these for titles and
+ * row names instead of picking a size.
+ */
+object SculptText {
+    /** The name of a screen. */
+    val ScreenTitle = SculptTypography.headlineLarge
+    /** The first line of a bottom sheet. */
+    val SheetTitle = SculptTypography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+    /** A heading above a group of cards. */
+    val SectionTitle = SculptTypography.titleLarge.copy(fontWeight = FontWeight.Bold)
+    /** The heading inside a card. */
+    val CardTitle = SculptTypography.titleMedium.copy(fontWeight = FontWeight.Bold)
+    /** A name in a list: an exercise, a record, a milestone. */
+    val RowTitle = SculptTypography.titleSmall.copy(fontWeight = FontWeight.Bold)
+    /** The label of a settings row. */
+    val SettingLabel = SculptTypography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium)
+}

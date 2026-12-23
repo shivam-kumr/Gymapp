@@ -1,5 +1,11 @@
 package com.sculptflow.app.presentation.more
 
+import androidx.compose.foundation.layout.widthIn
+import com.sculptflow.app.designsystem.components.SculptChip
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.heightIn
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -235,14 +241,17 @@ fun MoreScreen(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomClearance),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "more_header") {
             Text(
                 text = "More",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground
+                style = SculptText.ScreenTitle,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .wrapContentHeight(Alignment.CenterVertically)
             )
         }
 
@@ -278,7 +287,7 @@ fun MoreScreen(
                     ) {
                         Text(
                             text = "Your profile",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            style = SculptText.CardTitle,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         val statsSnapshot = buildList {
@@ -303,36 +312,36 @@ fun MoreScreen(
                     ) {
                         OutlinedButton(
                             onClick = onOpenBodyCheckIn,
-                            shape = SculptShapes.InnerThumbRadius,
-                            border = BorderStroke(1.dp, SculptPalette.GluteRose.copy(alpha = 0.45f)),
+                            shape = SculptShapes.PillRadius,
+                            border = null,
                             colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = SculptPalette.GluteRose.copy(alpha = 0.08f),
-                                contentColor = SculptPalette.GluteRose.asText()
+                                containerColor = accent.softContainer,
+                                contentColor = accent.onSoftContainer
                             ),
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(vertical = 14.dp)
                         ) {
                             Text(
-                                text = "Body Check-In",
-                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                                text = "Body check-in",
+                                style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1,
                                 softWrap = false
                             )
                         }
                         OutlinedButton(
                             onClick = { showProfileSheet = true },
-                            shape = SculptShapes.InnerThumbRadius,
-                            border = BorderStroke(1.dp, SculptPalette.PeachPrimary.copy(alpha = 0.45f)),
+                            shape = SculptShapes.PillRadius,
+                            border = null,
                             colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = SculptPalette.PeachPrimary.copy(alpha = 0.08f),
-                                contentColor = SculptPalette.PeachPrimary.asText()
+                                containerColor = accent.softContainer,
+                                contentColor = accent.onSoftContainer
                             ),
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(vertical = 14.dp)
                         ) {
                             Text(
-                                text = "Goals & Profile",
-                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                                text = "Goals and profile",
+                                style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -350,7 +359,7 @@ fun MoreScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { showRestEditor = !showRestEditor }
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         SettingsIconBadge(
@@ -359,11 +368,8 @@ fun MoreScreen(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Default Rest Timer",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
+                            text = "Default rest timer",
+                            style = SculptText.SettingLabel,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -474,21 +480,18 @@ fun MoreScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SettingsIconBadge(
                         icon = Icons.Rounded.NotificationsActive,
-                        color = Color(0xFF22C55E)
+                        color = accent.primary
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Auto-Start Rest Timer",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
+                        text = "Auto-start rest timer",
+                        style = SculptText.SettingLabel,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -511,20 +514,17 @@ fun MoreScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SettingsIconBadge(
                         icon = Icons.Rounded.PhoneAndroid,
-                        color = Color(0xFFF59E0B)
+                        color = accent.primary
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = "Keep Screen Awake",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
+                        text = "Keep screen awake",
+                        style = SculptText.SettingLabel,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -547,7 +547,7 @@ fun MoreScreen(
                     } else {
                         "Off · optional, private to this phone"
                     },
-                    accentColor = SculptPalette.GluteRose,
+                    accentColor = accent.primary,
                     onClick = { showCycleSheet = true }
                 )
             }
@@ -558,21 +558,18 @@ fun MoreScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                        .padding(horizontal = 16.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SettingsIconBadge(
                         icon = Icons.Rounded.Alarm,
-                        color = Color(0xFF0EA5E9)
+                        color = accent.primary
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Daily Gym Reminder",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
+                            text = "Daily gym reminder",
+                            style = SculptText.SettingLabel,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         if (state.gymReminderEnabled) {
@@ -616,7 +613,7 @@ fun MoreScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -665,21 +662,18 @@ fun MoreScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                        .padding(horizontal = 16.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SettingsIconBadge(
                         icon = Icons.Rounded.LocalFireDepartment,
-                        color = Color(0xFFF97316)
+                        color = accent.primary
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Streak-Saver Nudge",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
+                            text = "Streak-saver nudge",
+                            style = SculptText.SettingLabel,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
@@ -714,7 +708,7 @@ fun MoreScreen(
             SettingsSectionBlock(title = "Library") {
                 SettingsRowItem(
                     icon = Icons.AutoMirrored.Rounded.MenuBook,
-                    title = "Exercise Library & Form Guide",
+                    title = "Exercise library and form guide",
                     subtitle = "Form cues, technique & tips",
                     accentColor = accent.primary,
                     onClick = onOpenFormLibrary
@@ -727,7 +721,7 @@ fun MoreScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
@@ -736,14 +730,11 @@ fun MoreScreen(
                     ) {
                         SettingsIconBadge(
                             icon = Icons.Rounded.Brightness6,
-                            color = SculptPalette.CardioPrimary
+                            color = accent.primary
                         )
                         Text(
-                            text = "App Theme",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
+                            text = "App theme",
+                            style = SculptText.SettingLabel,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -844,7 +835,7 @@ fun MoreScreen(
 
                 SettingsRowItem(
                     icon = Icons.Rounded.Backup,
-                    title = "Export Full Backup (JSON)",
+                    title = "Export full backup (JSON)",
                     subtitle = if (state.cycle.settings.includeInBackup) {
                         "Save workouts, body metrics, perks & cycle data"
                     } else {
@@ -860,7 +851,7 @@ fun MoreScreen(
 
                 SettingsRowItem(
                     icon = Icons.Rounded.Restore,
-                    title = "Restore from Backup",
+                    title = "Restore from backup",
                     subtitle = "Import saved JSON backup",
                     accentColor = accent.primary,
                     onClick = {
@@ -954,7 +945,7 @@ fun MoreScreen(
                 Text(
                     "Personal gym tracker featuring Pull / Push / Legs & Peach / Cardio / Stretch routines, " +
                         "inline per-set logging, muscle balance & body overview charts, " +
-                        "optional progress photos, lock-screen rest timers, 3 monthly Streak Freezes, and milestone rewards."
+                        "optional progress photos, lock-screen rest timers, 3 monthly streak freezes, and milestone rewards."
                 )
             },
             confirmButton = {
@@ -995,8 +986,8 @@ private fun ProfileGoalsBottomSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "Goals & Body Profile",
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                text = "Goals and body profile",
+                style = SculptText.SheetTitle,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
@@ -1048,51 +1039,25 @@ private fun ProfileGoalsBottomSheet(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Goal Focus", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                BodyGoalFocus.entries.forEach { focus ->
-                    val selected = focus == selectedFocus
-                    Surface(
-                        shape = SculptShapes.InnerThumbRadius,
-                        color = if (selected) accentColor.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
-                        border = if (selected) BorderStroke(1.dp, accentColor) else null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(SculptShapes.InnerThumbRadius)
-                            .clickable { selectedFocus = focus }
-                    ) {
-                        Text(
-                            text = focus.label,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = if (selected) accentColor.asText() else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                        )
+                Text("Goal", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    BodyGoalFocus.entries.forEach { focus ->
+                        SculptChip(label = focus.label, selected = focus == selectedFocus, onClick = { selectedFocus = focus })
                     }
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Activity Level", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                ActivityLevel.entries.forEach { level ->
-                    val selected = level == selectedActivity
-                    Surface(
-                        shape = SculptShapes.InnerThumbRadius,
-                        color = if (selected) accentColor.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant,
-                        border = if (selected) BorderStroke(1.dp, accentColor) else null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(SculptShapes.InnerThumbRadius)
-                            .clickable { selectedActivity = level }
-                    ) {
-                        Text(
-                            text = level.label,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = if (selected) accentColor.asText() else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                        )
+                Text("Activity", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ActivityLevel.entries.forEach { level ->
+                        SculptChip(label = level.label, selected = level == selectedActivity, onClick = { selectedActivity = level })
                     }
                 }
             }
@@ -1100,10 +1065,10 @@ private fun ProfileGoalsBottomSheet(
             Button(
                 onClick = { onSaveProfile(age, selectedActivity, selectedFocus, heightCm.toDouble()) },
                 colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                shape = SculptShapes.InnerThumbRadius,
-                modifier = Modifier.fillMaxWidth().height(48.dp)
+                shape = SculptShapes.PillRadius,
+                modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
-                Text("Save Profile & Goals", fontWeight = FontWeight.Bold, color = readableOn(accentColor))
+                Text("Save profile and goals", fontWeight = FontWeight.Bold, color = readableOn(accentColor))
             }
         }
     }
@@ -1117,12 +1082,9 @@ private fun SettingsSectionBlock(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            ),
+            style = SculptText.SectionTitle,
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(horizontal = 2.dp)
+            modifier = Modifier.padding(top = 4.dp)
         )
         LiquidGlassSurface(shape = SculptShapes.CardRadius) {
             Column(modifier = Modifier.fillMaxWidth(), content = content)
@@ -1162,37 +1124,23 @@ private fun SettingsRowItem(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val badgeColor = when {
-        title.contains("Body Check-In", ignoreCase = true) -> SculptPalette.GluteRose
-        title.contains("Goals", ignoreCase = true) -> SculptPalette.PeachPrimary
-        title.contains("Library", ignoreCase = true) -> accentColor
-        title.contains("Export", ignoreCase = true) -> Color(0xFF0EA5E9)
-        title.contains("Restore", ignoreCase = true) -> Color(0xFFF59E0B)
-        title.contains("About", ignoreCase = true) -> Color(0xFF10B981)
-        title.contains("Cycle", ignoreCase = true) -> SculptPalette.GluteRose
-        title.contains("Health", ignoreCase = true) -> Color(0xFFE11D48)
-        else -> accentColor
-    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .sculptPressScale(interaction, SculptMotion.CARD_PRESS_SCALE)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SettingsIconBadge(
             icon = icon,
-            color = badgeColor
+            color = accentColor
         )
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium
-                ),
+                style = SculptText.SettingLabel,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2
             )
@@ -1211,7 +1159,7 @@ private fun SettingsRowItem(
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"
                 ),
-                color = badgeColor.asText(),
+                color = accentColor.asText(),
                 maxLines = 1,
                 softWrap = false
             )
@@ -1229,7 +1177,7 @@ private fun SettingsRowItem(
 @Composable
 private fun SettingsRowHairline() {
     HorizontalDivider(
-        modifier = Modifier.padding(start = 60.dp, end = 14.dp),
+        modifier = Modifier.padding(start = 62.dp, end = 16.dp),
         thickness = 0.7.dp,
         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.8f)
     )
@@ -1246,6 +1194,7 @@ private fun StepMiniPill(
         modifier = modifier
             .sculptPressScale(interaction, 0.92f)
             .height(44.dp)
+            .widthIn(min = 44.dp)
             .clip(SculptShapes.PillRadius)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         shape = SculptShapes.PillRadius,
@@ -1288,14 +1237,14 @@ private fun <U> SettingsUnitRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SettingsIconBadge(icon = icon, color = Color(0xFF10B981))
+        SettingsIconBadge(icon = icon, color = accent.primary)
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            style = SculptText.SettingLabel,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )

@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.app.designsystem.theme.SculptText
 import com.sculptflow.domain.model.WeightUnit
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.rounded.ViewAgenda
@@ -200,12 +201,12 @@ fun ExerciseGuideSheet(
 
                 Text(
                     text = exercise.name,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    style = SculptText.SheetTitle,
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Text(
-                    text = "${exercise.setsAndReps}  •  Rest ${exercise.restPeriodLabel}",
+                    text = "${exercise.setsAndReps}  ·  Rest ${exercise.restPeriodLabel}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -219,7 +220,7 @@ fun ExerciseGuideSheet(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = if (isPlayingLoop) "FORM DEMO" else "START AND FINISH",
+                        text = if (isPlayingLoop) "Form demo" else "Start and finish",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -282,7 +283,7 @@ fun ExerciseGuideSheet(
                                 assetFolder = exercise.assetFolder,
                                 thumbnailUrl = exercise.thumbnailUrl,
                                 frameIndex = 0,
-                                caption = "Start Position",
+                                caption = "Start position",
                                 imageHeight = 112,
                                 modifier = Modifier.weight(1f)
                             )
@@ -290,7 +291,7 @@ fun ExerciseGuideSheet(
                                 assetFolder = exercise.assetFolder,
                                 thumbnailUrl = exercise.thumbnailUrl,
                                 frameIndex = 1,
-                                caption = "End Position",
+                                caption = "End position",
                                 imageHeight = 112,
                                 modifier = Modifier.weight(1f)
                             )
@@ -352,7 +353,7 @@ fun ExerciseGuideSheet(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "Watch Form Video",
+                                    text = "Watch form video",
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = accent.onPrimary,
                                     maxLines = 1,
@@ -537,7 +538,7 @@ fun ExerciseGuideSheet(
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 Text(
-                                                    text = "Use Today • ${alt.muscleGroup.label}",
+                                                    text = "Use today · ${alt.muscleGroup.label}",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = accent.text,
                                                     maxLines = 1,
@@ -597,7 +598,7 @@ fun ExerciseGuideSheet(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "HOW TO PERFORM",
+                                text = "How to perform",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = accent.text
                             )
@@ -626,7 +627,7 @@ fun ExerciseGuideSheet(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(52.dp)
                 ) {
                     Icon(
                         imageVector = if (addedInDays.isNotEmpty()) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
@@ -635,7 +636,7 @@ fun ExerciseGuideSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (addedInDays.isNotEmpty()) "Manage in Routines (${addedInDays.size})" else "Add to Routine",
+                        text = if (addedInDays.isNotEmpty()) "Manage in routines (${addedInDays.size})" else "Add to routine",
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         softWrap = false
@@ -711,7 +712,7 @@ fun ExerciseGuideSheet(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "HOW TO PERFORM",
+                                text = "How to perform",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = accent.text
                             )
@@ -740,7 +741,7 @@ fun ExerciseGuideSheet(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(52.dp)
                 ) {
                     Icon(
                         imageVector = if (addedInDays.isNotEmpty()) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
@@ -749,7 +750,7 @@ fun ExerciseGuideSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (addedInDays.isNotEmpty()) "Manage in Routines (${addedInDays.size})" else "Add to Routine",
+                        text = if (addedInDays.isNotEmpty()) "Manage in routines (${addedInDays.size})" else "Add to routine",
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         softWrap = false
@@ -772,7 +773,7 @@ fun ExerciseGuideSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "DURATION",
+                                text = "Duration",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f)
@@ -813,7 +814,7 @@ fun ExerciseGuideSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "WEIGHT",
+                                text = "Weight",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f)
@@ -861,7 +862,7 @@ fun ExerciseGuideSheet(
                                                 }
                                         ) {
                                             Text(
-                                                text = "Use Last",
+                                                text = "Use last",
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     fontWeight = FontWeight.Bold
                                                 ),
@@ -938,7 +939,7 @@ fun ExerciseGuideSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "SETS",
+                                    text = "Sets",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f)
@@ -985,7 +986,7 @@ fun ExerciseGuideSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "REPS",
+                                    text = "Reps",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f)
@@ -1042,7 +1043,7 @@ fun ExerciseGuideSheet(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "HOW TO PERFORM",
+                                text = "How to perform",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = accent.text
                             )
@@ -1092,10 +1093,10 @@ fun ExerciseGuideSheet(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(52.dp)
                 ) {
                     Text(
-                        text = if (isCardio) "Log Cardio (${durationMinutes} min)" else "Save & Mark Complete",
+                        text = if (isCardio) "Log cardio (${durationMinutes} min)" else "Save and mark complete",
                         maxLines = 1,
                         softWrap = false
                     )
@@ -1114,7 +1115,7 @@ fun ExerciseGuideSheet(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "STRETCH CUES",
+                            text = "Stretch cues",
                             style = MaterialTheme.typography.labelMedium,
                             color = accent.text
                         )
@@ -1153,7 +1154,7 @@ fun ExerciseGuideSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Remove from Routine", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                    Text("Remove from routine", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
             }
 

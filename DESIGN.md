@@ -46,19 +46,29 @@ Generated using ECC skills: `frontend-design-direction`, `design-system`, `make-
 | **Priority / Must** | `#D64550` / `#C97A16` | `#FFF4E0` | `#332611` | Bold "MUST PERFORM" badge from PDF 1 |
 
 ## 3. Typography & Hierarchy
-- **Display / Screen Titles:** `Plus Jakarta Sans` (or geometric Sans Bold) — 26sp / Bold, tight tracking (`-0.5sp`).
-- **Section / Muscle Headers:** 18sp / SemiBold.
-- **Exercise Title:** 16sp / SemiBold, max 2 lines with clean ellipsis.
-- **Sets/Reps & Timers:** 14sp / Medium with `fontFeatureSettings = "tnum"`.
-- **Guidance & Form Cues:** 14sp / Regular, 20sp line height.
+Pick the role, not a size: `SculptText` in `designsystem/theme/Type.kt` (Plus Jakarta Sans).
+
+| Role | Size | For |
+|---|---|---|
+| `ScreenTitle` | 26 ExtraBold | The name of a screen, in a header at least 48dp tall |
+| `SheetTitle` | 20 Bold | The first line of a bottom sheet |
+| `SectionTitle` | 18 Bold | A heading above a group of cards |
+| `CardTitle` | 16 Bold | The heading inside a card, without an icon |
+| `SettingLabel` | 15 Medium | A settings row |
+| `RowTitle` | 14 Bold | A name in a list |
+
+- **Labels are in sentence case** ("Weekly volume"), joined with " · ". Split names ("Legs & Peach") and exercise names keep their capitals. No all-caps labels.
+- **Numbers** use `fontFeatureSettings = "tnum"`.
+- **Helper text** is one short line. If a chip or number already says it, leave it out.
 
 ## 4. Shape, Spacing & Tactile Craft
-- **Spacing Scale:** `4dp`, `8dp`, `12dp`, `16dp`, `20dp`, `24dp`.
-- **Concentric Corner Radii:**
-  - Outer containers / sheets: `24dp`
-  - Exercise rows / cards: `18dp`
-  - Inner thumbnails (`72dp × 72dp`): `12dp` (`outer 18dp - 6dp padding` or clean `12dp` inset)
-  - Filter pills / badges: `999dp` (full capsule) or `10dp`
+- **Spacing Scale:** `4dp`, `8dp`, `12dp`, `16dp`, `20dp`, `24dp`. Screens: 16dp sides, 8dp above the header, 16dp between cards. Train stays tighter (8dp) on purpose.
+- **Cards:** `LiquidGlassSurface`, 20dp corners, 16dp padding, neutral border. Sheets 28dp, things inside a card 12dp, chips and buttons full pills.
+- **Chips:** always `SculptChip` (selected = soft accent fill + accent outline). A row of filters scrolls, it doesn't wrap.
+- **Small action beside a title:** always `SculptActionPill`.
+- **Buttons:** accent fill for the main action (52dp in sheets), soft accent for secondary ones.
+- **Day cells:** rounded squares; split colour = trained, light lavender = rest, blue = freeze.
+- **Status colours:** `SuccessGreen`, `GoldAccent`, `AlertRed`; `InfoBlue` for water, freezes and averages.
 - **Minimum Touch Targets:** `48dp × 48dp` on all checkboxes, day pills, and action buttons for one-handed gym usability.
 - **Image Outlines:** `1dp` neutral alpha border (`Color.Black.copy(alpha = 0.08f)` in light mode, `Color.White.copy(alpha = 0.10f)` in dark mode) around exercise photos so light backgrounds never bleed into the surface.
 

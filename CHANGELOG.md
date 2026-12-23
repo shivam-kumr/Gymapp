@@ -5,7 +5,14 @@
 ### New
 - **Choose any exercise as a swap.** "Machine taken?" has "Choose from all exercises": the whole library (860+) with search and a muscle filter, closest matches first, last weights shown. Search understands "db", "rdl", plurals and "pull down". What is already in today's plan is greyed out. A swap picked this way is suggested again next time.
 
+### Changed
+- **One look across the app.** Same screen titles, card padding, gaps, filter chips, title actions, buttons, day cells and status colours on every screen, and labels in sentence case. The rules are in `DESIGN.md`.
+- **Less text.** Goals show only the dates beside their chip ("Around Feb 19 · goal Feb 17"); several helper texts are shorter.
+
 ### Fixed
+- **A goal expected a few days late** no longer says "on time".
+- **Compare two check-ins** in inches: the change always matches the two values shown.
+- **No dark buttons for a moment at start** when the phone is dark and the app is set to Light. The empty window Android shows while the app loads still follows the phone's own theme.
 - **Faster start.** The exercise catalog, the More tab and Health Connect are no longer prepared on the main thread at launch. A new `phone` build type (`./gradlew :app:assemblePhone`) is optimised like release but signed with the debug key, so it updates the installed app in place and keeps its data.
 - **A workout started by mistake can be ended.** The live workout shows "End" until something is logged, then "Finish".
 - **Smarter swaps, rebuilt.** Every lift in the plan has hand-picked stand-ins that train the same movement at another station, and none of them is already in that day's plan. Exercises added from the library are matched by movement and station instead of alphabetically by muscle. Her usual swap still comes first; other history only moves an exercise up when it is the same movement. Stretches and mobility drills are never suggested for a lift.

@@ -55,6 +55,12 @@ object SculptPalette {
     val SuccessGreen = Color(0xFF1E8E5A)
     val GluteRose = Color(0xFFD65A86)
     val GoldAccent = Color(0xFFD99326)
+
+    // One meaning each, wherever they appear
+    val InfoBlue = Color(0xFF0EA5E9)
+    val RestLavender = Color(0xFF8B5CF6)
+    val AlertRed = Color(0xFFD9483B)
+    val AlertRedDeep = Color(0xFFB3261E)
 }
 
 @Immutable

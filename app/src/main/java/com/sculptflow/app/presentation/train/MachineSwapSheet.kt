@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.app.designsystem.components.SculptChip
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -33,8 +35,6 @@ import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -139,7 +139,7 @@ internal fun MachineSwapSheet(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = if (original != null) "Swapped for today" else "Machine taken?",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    style = SculptText.SheetTitle,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
@@ -148,7 +148,7 @@ internal fun MachineSwapSheet(
                     } else {
                         "Swap ${planned.name} for today. The rest of your plan stays the same."
                     },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = SculptText.SheetTitle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -271,7 +271,7 @@ private fun SwapPicker(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Choose any exercise",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    style = SculptText.SheetTitle,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
@@ -307,15 +307,7 @@ private fun SwapPicker(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(listOf<MuscleGroup?>(null) + muscles, key = { it?.name ?: "ALL" }) { group ->
-                FilterChip(
-                    selected = muscle == group,
-                    onClick = { muscle = group },
-                    label = { Text(group?.label ?: "All") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = accent.softContainer,
-                        selectedLabelColor = accent.onSoftContainer
-                    )
-                )
+                SculptChip(label = group?.label ?: "All", selected = muscle == group, onClick = { muscle = group })
             }
         }
         val rows = results
@@ -375,7 +367,7 @@ private fun SwapPickerRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = exercise.name,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                style = SculptText.RowTitle,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -435,7 +427,7 @@ private fun SwapRow(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = exercise.name,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = SculptText.RowTitle,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis

@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -103,7 +104,7 @@ internal fun PhotoCompareSheet(
         ) {
             Text(
                 text = "Compare photos",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = SculptText.SheetTitle,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
@@ -231,7 +232,7 @@ internal fun PhotoCompareSheet(
                 onSelect = { afterId = it }
             )
             Text(
-                text = "Tip: the camera in Body Check-In shows your last photo as a faint guide, so poses line up.",
+                text = "Tip: the camera in Body check-in shows your last photo as a faint guide, so poses line up.",
                 style = MaterialTheme.typography.bodySmall,
                 color = accent.text
             )

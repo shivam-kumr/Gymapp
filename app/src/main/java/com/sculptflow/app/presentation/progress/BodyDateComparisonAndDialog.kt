@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.app.designsystem.theme.SculptText
 import com.sculptflow.app.presentation.components.PastDatePickerDialog
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.clickable
@@ -74,13 +75,12 @@ internal fun BodyDateComparisonCard(
         return "$numText $suffix"
     }
 
-    fun formatDelta(rawDelta: Double?, isWeight: Boolean): String {
-        if (rawDelta == null) return "--"
-        val converted = if (isWeight) weightUnit.fromKg(rawDelta) else lengthUnit.fromCm(rawDelta)
-        val suffix = if (isWeight) weightUnit.suffix else lengthUnit.suffix
-        val rounded = (converted * 10.0).roundToInt() / 10.0
-        val sign = if (rounded > 0) "+" else ""
-        return "$sign%.1f %s".format(rounded, suffix)
+    fun formatDelta(row: BodyMetricDateDiff): String {
+        val from = row.fromValue ?: return "--"
+        val to = row.toValue ?: return "--"
+        val suffix = if (row.isWeight) weightUnit.suffix else lengthUnit.suffix
+        val shown = displayedDelta(from, to) { if (row.isWeight) weightUnit.fromKg(it) else lengthUnit.fromCm(it) }
+        return "${if (shown > 0) "+" else ""}%.1f %s".format(shown, suffix)
     }
 
     LiquidGlassSurface(shape = SculptShapes.CardRadius, elevation = 5.dp) {
@@ -95,15 +95,9 @@ internal fun BodyDateComparisonCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.SwapHoriz,
-                    contentDescription = null,
-                    tint = accentColor.asText(),
-                    modifier = Modifier.size(18.dp)
-                )
                 Text(
-                    text = "Compare Two Check-Ins",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    text = "Compare two check-ins",
+                    style = SculptText.CardTitle,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -212,7 +206,7 @@ internal fun BodyDateComparisonCard(
                         maxLines = 2
                     )
                     Text(
-                        text = formatDelta(row.deltaValue, row.isWeight),
+                        text = formatDelta(row),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
@@ -340,7 +334,7 @@ internal fun CustomDateRangeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Custom Date Range", fontWeight = FontWeight.Bold) },
+        title = { Text("Custom date range", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
@@ -407,7 +401,7 @@ internal fun CustomDateRangeDialog(
                 onClick = { onApply(startDate, endDate) },
                 colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = readableOn(accentColor))
             ) {
-                Text("Apply Range")
+                Text("Apply range")
             }
         }
     )

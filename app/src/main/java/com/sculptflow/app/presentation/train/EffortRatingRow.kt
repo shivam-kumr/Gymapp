@@ -87,19 +87,19 @@ private fun EffortChip(
     val reducedMotion = LocalReducedMotion.current
     val interaction = remember { MutableInteractionSource() }
     val bg by animateColorAsState(
-        targetValue = if (isSelected) accent.primary else MaterialTheme.colorScheme.surface,
+        targetValue = if (isSelected) accent.softContainer else MaterialTheme.colorScheme.surface,
         animationSpec = SculptMotion.fastTween(reducedMotion),
         label = "effortChipBg"
     )
     val fg by animateColorAsState(
-        targetValue = if (isSelected) accent.onPrimary else MaterialTheme.colorScheme.onSurface,
+        targetValue = if (isSelected) accent.text else MaterialTheme.colorScheme.onSurface,
         animationSpec = SculptMotion.fastTween(reducedMotion),
         label = "effortChipFg"
     )
     Surface(
         shape = SculptShapes.PillRadius,
         color = bg,
-        border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(1.dp, if (isSelected) accent.primary else MaterialTheme.colorScheme.outline),
         modifier = modifier
             .heightIn(min = 48.dp)
             .sculptPressScale(interaction, SculptMotion.PRESS_SCALE)

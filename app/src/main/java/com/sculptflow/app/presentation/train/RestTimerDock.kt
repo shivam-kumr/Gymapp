@@ -85,7 +85,7 @@ import com.sculptflow.app.designsystem.components.AnimatedWorkoutProgressRing
 import com.sculptflow.app.designsystem.components.FittrUnderlineTabs
 import com.sculptflow.app.designsystem.components.FittrWingDatePill
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
-import com.sculptflow.app.designsystem.components.MuscleFilterPill
+import com.sculptflow.app.designsystem.components.SculptChip
 import com.sculptflow.app.designsystem.components.SplitPillSwitcher
 import com.sculptflow.app.designsystem.components.rememberBottomNavClearance
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
@@ -217,7 +217,7 @@ fun RestTimerDock(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Stop Timer",
+                        contentDescription = "Stop timer",
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )

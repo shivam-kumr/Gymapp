@@ -1,5 +1,9 @@
 package com.sculptflow.app.presentation.calendar
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.heightIn
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.sculptflow.app.presentation.components.prettyDateLabel
@@ -95,7 +99,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
-import com.sculptflow.app.designsystem.components.MuscleFilterPill
+import com.sculptflow.app.designsystem.components.SculptChip
 import com.sculptflow.app.designsystem.components.rememberBottomNavClearance
 import com.sculptflow.app.designsystem.theme.readableOn
 import com.sculptflow.app.designsystem.theme.asText
@@ -121,9 +125,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-private val FreezeBlue = Color(0xFF0EA5E9)
-private val RestLavender = Color(0xFF8B5CF6)
-private val CycleRose = Color(0xFFD65A86)
+private val FreezeBlue = SculptPalette.InfoBlue
+private val RestLavender = SculptPalette.RestLavender
+private val CycleRose = SculptPalette.GluteRose
 
 @Composable
 fun CalendarScreen(
@@ -148,20 +152,24 @@ fun CalendarScreen(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomClearance),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "calendar_header") {
             Text(
                 text = "Calendar",
-                style = MaterialTheme.typography.headlineLarge,
+                style = SculptText.ScreenTitle,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .wrapContentHeight(Alignment.CenterVertically)
             )
         }
 
-        // Animated Missed-Yesterday Rescue Prompt
-        item(key = "missed_yesterday_rescue_host") {
+        // Rescue prompt for a missed yesterday. Shares an item with the stats card, so it leaves no
+        // empty gap while hidden.
+        item(key = "stat_row") {
             val yesterdayIso = freezeSummary.missedYesterdayDateIso
             AnimatedVisibility(
                 visible = yesterdayIso != null,
@@ -170,6 +178,7 @@ fun CalendarScreen(
             ) {
                 if (yesterdayIso != null) {
                     Surface(
+                        modifier = Modifier.padding(bottom = 16.dp),
                         shape = SculptShapes.CardRadius,
                         color = FreezeBlue.copy(alpha = if (darkTheme) 0.18f else 0.10f),
                         border = BorderStroke(1.dp, FreezeBlue.copy(alpha = 0.45f))
@@ -177,7 +186,7 @@ fun CalendarScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
@@ -192,14 +201,12 @@ fun CalendarScreen(
                                 )
                                 Text(
                                     text = "Protect your streak from yesterday?",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Bold
-                                    ),
+                                    style = SculptText.CardTitle,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             Text(
-                                text = "Use 1 of your ${freezeSummary.freezesRemaining} monthly Streak Freezes for ${prettyDateLabel(yesterdayIso)}, or mark it as a Rest Day.",
+                                text = "Use 1 of your ${freezeSummary.freezesRemaining} monthly streak freezes for ${prettyDateLabel(yesterdayIso)}, or mark it as a rest day.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -218,7 +225,7 @@ fun CalendarScreen(
                                         .height(48.dp),
                                     contentPadding = PaddingValues(horizontal = 10.dp)
                                 ) {
-                                    Text("Use Freeze", maxLines = 1, softWrap = false)
+                                    Text("Use freeze", maxLines = 1, softWrap = false)
                                 }
                                 OutlinedButton(
                                     onClick = { onEvent(CalendarEvent.MarkRestDay(yesterdayIso)) },
@@ -227,22 +234,19 @@ fun CalendarScreen(
                                         .height(48.dp),
                                     contentPadding = PaddingValues(horizontal = 10.dp)
                                 ) {
-                                    Text("Mark Rest Day", maxLines = 1, softWrap = false)
+                                    Text("Mark rest day", maxLines = 1, softWrap = false)
                                 }
                             }
                         }
                     }
                 }
             }
-        }
 
-        // Unified Hevy + Fittr Hairline Streak / Rest Days & Monthly Streak Freezes Card
-        item(key = "stat_row") {
             LiquidGlassSurface(shape = SculptShapes.CardRadius, elevation = 4.dp) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
@@ -272,17 +276,13 @@ fun CalendarScreen(
                             }
                             Column {
                                 Text(
-                                    text = "${state.stats.currentStreakDays}-day streak",
-                                    style = TabularDisplayStyle.copy(
-                                        fontSize = 15.5.sp,
-                                        lineHeight = 19.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    ),
-                                    color = SculptPalette.CardioPrimary.asText(),
+                                    text = if (state.stats.currentStreakDays == 1) "1 day" else "${state.stats.currentStreakDays} days",
+                                    style = SculptText.CardTitle.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 2
                                 )
                                 Text(
-                                    text = "${state.stats.totalGymDays} gym days",
+                                    text = "Current streak",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2
@@ -317,17 +317,13 @@ fun CalendarScreen(
                             }
                             Column {
                                 Text(
-                                    text = if (state.stats.restDayCount == 1) "1 rest day" else "${state.stats.restDayCount} rest days",
-                                    style = TabularDisplayStyle.copy(
-                                        fontSize = 15.5.sp,
-                                        lineHeight = 19.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    ),
-                                    color = RestLavender.asText(),
+                                    text = if (state.stats.restDayCount == 1) "1 day" else "${state.stats.restDayCount} days",
+                                    style = SculptText.CardTitle.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 2
                                 )
                                 Text(
-                                    text = "${state.stats.freezeCount} freezes used",
+                                    text = "Rest",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2
@@ -338,7 +334,7 @@ fun CalendarScreen(
 
                     if (state.stats.totalGymDays > 0) {
                         Text(
-                            text = "Pull ${state.stats.pullCount}  ·  Push ${state.stats.pushCount}  ·  " +
+                            text = "${state.stats.totalGymDays} gym days  ·  Pull ${state.stats.pullCount}  ·  Push ${state.stats.pushCount}  ·  " +
                                 "Legs & Peach ${state.stats.legsAndPeachCount}",
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -356,14 +352,12 @@ fun CalendarScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Monthly Streak Freezes",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.Bold
-                                ),
+                                text = "Monthly streak freezes",
+                                style = SculptText.CardTitle,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "${freezeSummary.freezesRemaining} of ${freezeSummary.monthlyAllowance} left • Resets 1st of month",
+                                text = "${freezeSummary.freezesRemaining} of ${freezeSummary.monthlyAllowance} left · Resets 1st of month",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -426,7 +420,7 @@ fun CalendarScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
@@ -434,13 +428,13 @@ fun CalendarScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "This week, Mon to Sun",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            text = "This week",
+                            style = SculptText.CardTitle,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = "${state.thisWeekActiveCount}/7 days covered",
+                            text = "${state.thisWeekActiveCount} of 7 days",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = accent.text
                         )
@@ -456,8 +450,8 @@ fun CalendarScreen(
                             val isToday = iso == todayIso
                             val targetDotColor = when {
                                 log?.hasWorkoutActivity == true -> log.dayType.accentColors(darkTheme).primary
-                                log?.isStreakFrozen == true -> FreezeBlue
-                                log?.isRestDay == true -> RestLavender
+                                log?.isStreakFrozen == true -> FreezeBlue.copy(alpha = 0.85f)
+                                log?.isRestDay == true -> RestLavender.copy(alpha = 0.25f)
                                 else -> Color.Transparent
                             }
                             val animatedDotColor by animateColorAsState(
@@ -487,27 +481,33 @@ fun CalendarScreen(
                                 )
                                 Box(
                                     modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(CircleShape)
+                                        .fillMaxWidth()
+                                        .aspectRatio(1f)
+                                        .clip(SculptShapes.InnerThumbRadius)
                                         .background(animatedDotColor)
                                         .border(
-                                            width = if (isToday) 2.dp else 1.dp,
-                                            color = if (isToday) {
-                                                accent.primary.copy(alpha = todayRingPulseAlpha)
-                                            } else {
-                                                MaterialTheme.colorScheme.outline
+                                            width = if (isToday) 2.dp else 1.2.dp,
+                                            color = when {
+                                                isToday -> accent.primary.copy(alpha = todayRingPulseAlpha)
+                                                log?.hasWorkoutActivity == true -> Color.Transparent
+                                                log?.isStreakFrozen == true -> FreezeBlue
+                                                log?.isRestDay == true -> RestLavender.copy(alpha = 0.65f)
+                                                else -> MaterialTheme.colorScheme.outline
                                             },
-                                            shape = CircleShape
+                                            shape = SculptShapes.InnerThumbRadius
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = day.dayOfMonth.toString(),
-                                        style = MaterialTheme.typography.labelMedium.copy(
+                                        style = MaterialTheme.typography.labelLarge.copy(
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = if (targetDotColor != Color.Transparent) readableOn(targetDotColor)
-                                        else MaterialTheme.colorScheme.onSurface
+                                        color = if (log?.hasWorkoutActivity == true || log?.isStreakFrozen == true) {
+                                            readableOn(targetDotColor)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
                                     )
                                 }
                             }
@@ -517,7 +517,7 @@ fun CalendarScreen(
             }
         }
 
-        // Split Filter Chips (Wrapping FlowRow so Cardio never clips horizontally)
+        // Split filter chips, one scrolling row like every other filter
         item(key = "split_filters") {
             CalendarSplitFilterChips(
                 selectedFilter = state.splitFilter,
@@ -527,15 +527,11 @@ fun CalendarScreen(
 
         // Monthly Calendar Card with Directional Slide Month Transitions
         item(key = "month_grid") {
-            Surface(
-                shape = SculptShapes.CardRadius,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
+            LiquidGlassSurface(shape = SculptShapes.CardRadius) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
@@ -545,7 +541,7 @@ fun CalendarScreen(
                         IconButton(onClick = { onEvent(CalendarEvent.PreviousMonth) }) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                                contentDescription = "Previous Month"
+                                contentDescription = "Previous month"
                             )
                         }
                         AnimatedContent(
@@ -566,7 +562,7 @@ fun CalendarScreen(
                                         Locale.getDefault()
                                     )
                                 } ${ym.year}",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                style = SculptText.CardTitle,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -574,7 +570,7 @@ fun CalendarScreen(
                         IconButton(onClick = { onEvent(CalendarEvent.NextMonth) }) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = "Next Month"
+                                contentDescription = "Next month"
                             )
                         }
                     }
@@ -797,18 +793,19 @@ private fun CalendarSplitFilterChips(
         UnifiedSplitTab.LEGS_PEACH,
         UnifiedSplitTab.REST_CARDIO
     )
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        MuscleFilterPill(
+        SculptChip(
             label = "All",
             selected = selectedFilter == null,
             onClick = { onSelectFilter(null) }
         )
         filters.forEach { filter ->
-            MuscleFilterPill(
+            SculptChip(
                 label = filter.label,
                 selected = selectedFilter == filter,
                 onClick = { onSelectFilter(filter) }
@@ -861,7 +858,7 @@ private fun CalendarDayActionSheet(
         ) {
             Text(
                 text = prettyDate,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = SculptText.SheetTitle,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
@@ -885,7 +882,7 @@ private fun CalendarDayActionSheet(
                         ) {
                             Icon(Icons.Rounded.AcUnit, contentDescription = null, tint = FreezeBlue.asText())
                             Text(
-                                text = "Streak Freeze active — your continuous streak was protected on this day.",
+                                text = "Streak freeze active — your continuous streak was protected on this day.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -907,7 +904,7 @@ private fun CalendarDayActionSheet(
                         ) {
                             Icon(Icons.Rounded.Hotel, contentDescription = null, tint = RestLavender.asText())
                             Text(
-                                text = "Marked as Rest Day — intentional recovery logged.",
+                                text = "Marked as rest day — intentional recovery logged.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -916,7 +913,7 @@ private fun CalendarDayActionSheet(
                 }
                 log != null && log.completedCount > 0 -> {
                     Text(
-                        text = "${log.dayType.label} • ${log.completedCount} completed",
+                        text = "${log.dayType.label} · ${log.completedCount} completed",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = accent.text
                     )
@@ -983,9 +980,9 @@ private fun CalendarDayActionSheet(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = if (log != null && log.hasWorkoutActivity) {
-                        "Edit Weights & Exercises in Train"
+                        "Edit weights and exercises in Train"
                     } else {
-                        "Log Workout & Weights for This Day"
+                        "Log workout and weights for this day"
                     },
                     maxLines = 1,
                     softWrap = false
@@ -1054,7 +1051,7 @@ private fun CalendarDayActionSheet(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "Cycle & Energy Tag",
+                            text = "Cycle and energy",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -1077,28 +1074,11 @@ private fun CalendarDayActionSheet(
                 ) {
                     items(CycleEnergyTag.entries) { tag ->
                         val selected = log?.cyclePhaseTag == tag
-                        Surface(
-                            shape = SculptShapes.PillRadius,
-                            color = if (selected) CycleRose else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = if (selected) CycleRose else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
-                            ),
-                            modifier = Modifier
-                                .clip(SculptShapes.PillRadius)
-                                .clickable {
-                                    onSetCyclePhase(if (selected) null else tag)
-                                }
-                        ) {
-                            Text(
-                                text = tag.label,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
-                        }
+                        SculptChip(
+                            label = tag.label,
+                            selected = selected,
+                            onClick = { onSetCyclePhase(if (selected) null else tag) }
+                        )
                     }
                 }
 
@@ -1131,7 +1111,7 @@ private fun CalendarDayActionSheet(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Clear Day Entry",
+                        text = "Clear this day",
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -1193,7 +1173,7 @@ internal fun MonthlyWrappedModal(
                     Column {
                         Text(
                             text = "${wrapped.monthTitle} Wrapped",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            style = SculptText.SheetTitle,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
@@ -1218,14 +1198,14 @@ internal fun MonthlyWrappedModal(
             ) {
                 WrappedMetricTile(
                     icon = Icons.Rounded.FitnessCenter,
-                    label = "Gym Days",
+                    label = "Gym days",
                     value = "${wrapped.workoutDays}d",
                     accentColor = accentColor,
                     modifier = Modifier.weight(1f)
                 )
                 WrappedMetricTile(
                     icon = Icons.Rounded.LocalFireDepartment,
-                    label = "Best Streak",
+                    label = "Best streak",
                     value = "${wrapped.longestStreakDays}d",
                     accentColor = SculptPalette.GoldAccent,
                     modifier = Modifier.weight(1f)
@@ -1247,7 +1227,7 @@ internal fun MonthlyWrappedModal(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
@@ -1261,7 +1241,7 @@ internal fun MonthlyWrappedModal(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "Total Volume Lifted",
+                            text = "Total volume lifted",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = onSoftAccentColor
                         )
@@ -1287,27 +1267,27 @@ internal fun MonthlyWrappedModal(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     WrappedDetailRow(
-                        label = "Favorite Split",
+                        label = "Favorite split",
                         value = wrapped.favoriteSplitLabel ?: "Log more sessions"
                     )
                     val bestKg = wrapped.bestLiftWeightKg
                     val bestName = wrapped.bestLiftName
                     WrappedDetailRow(
-                        label = "Heaviest Lift",
+                        label = "Heaviest lift",
                         value = if (bestName != null && bestKg != null) {
                             val wt = "${weightUnit.formatValue(bestKg)} ${weightUnit.suffix}"
-                            "$bestName • $wt"
+                            "$bestName · $wt"
                         } else {
                             "Log weights to unlock"
                         }
                     )
                     WrappedDetailRow(
-                        label = "Recovery Days / Freezes",
-                        value = "${wrapped.restDays} rest • ${wrapped.frozenDays} freeze"
+                        label = "Rest days and freezes",
+                        value = "${wrapped.restDays} rest · ${wrapped.frozenDays} freeze"
                     )
                 }
             }

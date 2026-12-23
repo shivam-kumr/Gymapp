@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.progress
 
+import androidx.compose.foundation.layout.aspectRatio
+import com.sculptflow.app.designsystem.theme.SculptText
 import com.sculptflow.app.presentation.components.formatVolume
 import com.sculptflow.app.designsystem.theme.readableOn
 import com.sculptflow.app.designsystem.components.MuscleAnatomyMap
@@ -103,7 +105,7 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                 ) {
                     Text(
                         text = "Last 7 days",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        style = SculptText.CardTitle,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -116,13 +118,13 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                     summary.weekDays.forEach { day ->
                         val boxBg = when {
                             day.hasWorkout -> accentColor
-                            day.isRestDay -> Color(0xFF818CF8).copy(alpha = 0.22f)
-                            day.isStreakFrozen -> Color(0xFF38BDF8).copy(alpha = 0.22f)
+                            day.isRestDay -> SculptPalette.RestLavender.copy(alpha = 0.25f)
+                            day.isStreakFrozen -> SculptPalette.InfoBlue.copy(alpha = 0.85f)
                             else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (darkTheme) 0.55f else 0.72f)
                         }
                         val numColor = when {
                             day.hasWorkout -> readableOn(accentColor)
-                            day.isRestDay -> Color(0xFF818CF8).asText()
+                            day.isStreakFrozen -> readableOn(SculptPalette.InfoBlue)
                             else -> MaterialTheme.colorScheme.onSurface
                         }
                         Column(
@@ -139,7 +141,8 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                             )
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .fillMaxWidth()
+                                    .aspectRatio(1f)
                                     .clip(SculptShapes.InnerThumbRadius)
                                     .background(boxBg)
                                     .then(
@@ -147,6 +150,12 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                                             Modifier.border(
                                                 1.3.dp,
                                                 accentColor,
+                                                SculptShapes.InnerThumbRadius
+                                            )
+                                        } else if (day.isRestDay && !day.hasWorkout) {
+                                            Modifier.border(
+                                                1.2.dp,
+                                                SculptPalette.RestLavender.copy(alpha = 0.65f),
                                                 SculptShapes.InnerThumbRadius
                                             )
                                         } else {
@@ -157,7 +166,7 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                             ) {
                                 Text(
                                     text = day.dayOfMonth.toString(),
-                                    style = MaterialTheme.typography.labelMedium.copy(
+                                    style = MaterialTheme.typography.labelLarge.copy(
                                         fontWeight = FontWeight.Bold,
                                         fontFeatureSettings = "tnum"
                                     ),
@@ -213,7 +222,7 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Muscles, last 7 days",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            style = SculptText.CardTitle,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
@@ -267,7 +276,7 @@ fun WeeklyMuscleAnatomyAndRadarCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Muscle Balance",
+                        text = "Muscle balance",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )

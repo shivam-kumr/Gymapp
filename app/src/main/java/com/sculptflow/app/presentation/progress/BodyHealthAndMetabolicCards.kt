@@ -1,5 +1,8 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.app.designsystem.components.SculptActionPill
+import com.sculptflow.app.designsystem.theme.SculptPalette
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -77,7 +80,7 @@ internal fun HealthEvaluationInsightCard(
                     ) {
                         Text(
                             text = evaluation.title,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            style = SculptText.CardTitle,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         IconButton(
@@ -102,7 +105,7 @@ internal fun HealthEvaluationInsightCard(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFeatureSettings = "tnum"
                             ),
-                            color = toneColor
+                            color = toneColor.asText()
                         )
                         Text(
                             text = evaluation.unitLabel,
@@ -121,7 +124,7 @@ internal fun HealthEvaluationInsightCard(
                     Text(
                         text = evaluation.statusLabel,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = toneColor,
+                        color = toneColor.asText(),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         maxLines = 1,
                         softWrap = false
@@ -227,10 +230,10 @@ internal fun HealthEvaluationInsightCard(
 }
 
 private fun BodyEvaluationTone.toToneColor(): Color = when (this) {
-    BodyEvaluationTone.WATCHFUL -> Color(0xFFF5A623)
-    BodyEvaluationTone.OPTIMAL -> Color(0xFF14CCAD)
-    BodyEvaluationTone.ELEVATED -> Color(0xFFF43F31)
-    BodyEvaluationTone.HIGH -> Color(0xFFC23227)
+    BodyEvaluationTone.WATCHFUL -> SculptPalette.GoldAccent
+    BodyEvaluationTone.OPTIMAL -> SculptPalette.SuccessGreen
+    BodyEvaluationTone.ELEVATED -> SculptPalette.AlertRed
+    BodyEvaluationTone.HIGH -> SculptPalette.AlertRedDeep
 }
 
 @Composable
@@ -255,16 +258,10 @@ internal fun MetabolicTargetsCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Bolt,
-                        contentDescription = null,
-                        tint = accentColor.asText(),
-                        modifier = Modifier.size(18.dp)
-                    )
                     Column {
                         Text(
-                            text = "Daily Energy & Protein",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            text = "Daily energy and protein",
+                            style = SculptText.CardTitle,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
@@ -274,22 +271,7 @@ internal fun MetabolicTargetsCard(
                         )
                     }
                 }
-                Surface(
-                    shape = SculptShapes.PillRadius,
-                    color = accentColor.copy(alpha = 0.14f),
-                    modifier = Modifier
-                        .clip(SculptShapes.PillRadius)
-                        .clickable(onClick = onAdjustProfile)
-                ) {
-                    Text(
-                        text = "Profile",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = accentColor.asText(),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+                SculptActionPill(label = "Profile", onClick = onAdjustProfile)
             }
 
             Row(
@@ -336,7 +318,7 @@ internal fun MetabolicTargetsCard(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = "Daily Protein Target",
+                            text = "Daily protein target",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -353,7 +335,7 @@ internal fun MetabolicTargetsCard(
                 Surface(
                     modifier = Modifier.weight(1f),
                     shape = SculptShapes.InnerThumbRadius,
-                    color = Color(0xFF0EA5E9).copy(alpha = 0.12f)
+                    color = SculptPalette.InfoBlue.copy(alpha = 0.12f)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -363,12 +345,12 @@ internal fun MetabolicTargetsCard(
                         Icon(
                             imageVector = Icons.Rounded.WaterDrop,
                             contentDescription = null,
-                            tint = Color(0xFF0EA5E9),
+                            tint = SculptPalette.InfoBlue,
                             modifier = Modifier.size(16.dp)
                         )
                         Column {
                             Text(
-                                text = "Hydration Goal",
+                                text = "Hydration goal",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -378,7 +360,7 @@ internal fun MetabolicTargetsCard(
                                     fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = Color(0xFF0EA5E9)
+                                color = SculptPalette.InfoBlue
                             )
                         }
                     }

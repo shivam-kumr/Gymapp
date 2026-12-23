@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +56,7 @@ fun CyclePatternCard(
         ) {
             Text(
                 text = "Your cycle pattern",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                style = SculptText.CardTitle,
                 color = MaterialTheme.colorScheme.onSurface
             )
             if (pattern == null || !pattern.isReady) {
@@ -69,7 +70,7 @@ fun CyclePatternCard(
                 if (pattern != null) {
                     Text(
                         text = "${pattern.completedCycles.coerceAtMost(CyclePattern.MIN_COMPLETED_CYCLES)} of " +
-                            "${CyclePattern.MIN_COMPLETED_CYCLES} full cycles logged · ${pattern.sessionsAnalyzed} weighted workouts so far",
+                            "${CyclePattern.MIN_COMPLETED_CYCLES} cycles · ${pattern.sessionsAnalyzed} weighted workouts",
                         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

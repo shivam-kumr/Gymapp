@@ -344,7 +344,7 @@ fun ScratchCardModal(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "MILESTONE REWARD",
+                                text = "Milestone reward",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = Color(0xFFFCE7F3),
                                 maxLines = 1,
@@ -373,7 +373,7 @@ fun ScratchCardModal(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "${perk.streakTargetDays}-Day Gym Streak!",
+                        text = "${perk.streakTargetDays}-day gym streak!",
                         style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
                         color = Color.White,
                         textAlign = TextAlign.Center
@@ -530,7 +530,7 @@ fun ScratchCardModal(
                                     color = Color(0xFFBFAEC6)
                                 )
                                 Text(
-                                    text = perk.unlockedDateIso?.let { "Unlocked $it" } ?: "Unlocked Today",
+                                    text = perk.unlockedDateIso?.let { "Unlocked $it" } ?: "Unlocked today",
                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                     color = Color.White
                                 )
@@ -549,7 +549,7 @@ fun ScratchCardModal(
                                 )
                             ) {
                                 Text(
-                                    text = if (perk.isClaimed) "CLAIMED" else "VALID • REDEEM",
+                                    text = if (perk.isClaimed) "CLAIMED" else "VALID · REDEEM",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = 0.6.sp
@@ -761,7 +761,7 @@ fun ScratchCardModal(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Share Ticket to WhatsApp / Text",
+                                text = "Share ticket",
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -789,7 +789,7 @@ fun ScratchCardModal(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (perk.isClaimed) "Claimed" else "Mark Claimed",
+                                    text = if (perk.isClaimed) "Claimed" else "Mark claimed",
                                     color = if (perk.isClaimed) Color(0xFF6EE7B7) else Color.White,
                                     maxLines = 1,
                                     softWrap = false

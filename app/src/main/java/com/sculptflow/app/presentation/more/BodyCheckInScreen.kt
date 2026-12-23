@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.more
 
+import com.sculptflow.app.designsystem.theme.SculptText
 import kotlin.math.abs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -243,7 +244,7 @@ fun BodyCheckInScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
+                .padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -268,8 +269,8 @@ fun BodyCheckInScreen(
                     )
                 }
                 Text(
-                    text = "Body Check-In",
-                    style = MaterialTheme.typography.titleLarge,
+                    text = "Body check-in",
+                    style = SculptText.ScreenTitle,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -365,7 +366,7 @@ fun BodyCheckInScreen(
                 .fillMaxWidth()
                 .weight(1f),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
         // Any-Date Calendar Picker Card
@@ -581,9 +582,9 @@ fun BodyCheckInScreen(
                             .height(50.dp)
                     ) {
                         val ctaLabel = when {
-                            stickyEditingExisting != null -> "Update Check-In"
-                            activeTab is CheckInPickerTab.Height && hasModifiedHeightProfile -> "Save Height & Check-In"
-                            else -> "Save Check-In"
+                            stickyEditingExisting != null -> "Update check-in"
+                            activeTab is CheckInPickerTab.Height && hasModifiedHeightProfile -> "Save height and check-in"
+                            else -> "Save check-in"
                         }
                         AnimatedContent(
                             targetState = ctaLabel,
@@ -618,7 +619,7 @@ fun BodyCheckInScreen(
         }.getOrDefault(entry.dateIso)
         AlertDialog(
             onDismissRequest = { pendingDeleteEntry = null },
-            title = { Text("Remove Check-In?", fontWeight = FontWeight.Bold) },
+            title = { Text("Remove check-in?", fontWeight = FontWeight.Bold) },
             text = {
                 Text("Delete body check-in from $niceDate? Progress graphs will update automatically.")
             },

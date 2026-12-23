@@ -71,7 +71,7 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithContentDescription("Hydration").performClick()
         composeRule.mainClock.advanceTimeBy(250L)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Daily Hydration").assertExists()
+        composeRule.onNodeWithText("Daily hydration").assertExists()
         composeRule.onNodeWithText("+500 ml").performClick()
         composeRule.mainClock.advanceTimeBy(200L)
         composeRule.onNodeWithText("Done").performClick()
@@ -90,6 +90,10 @@ class AppStartupAndMigrationTest {
         composeRule.onAllNodesWithText("Yesterday", substring = true).onFirst().performClick()
         composeRule.mainClock.advanceTimeBy(250L)
         composeRule.waitForIdle()
+        // The screen state is built on a background thread, which waitForIdle does not see.
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Editing Yesterday").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Editing Yesterday").assertExists()
         composeRule.onNodeWithText("Back to Today").performClick()
         composeRule.mainClock.advanceTimeBy(250L)
@@ -108,12 +112,12 @@ class AppStartupAndMigrationTest {
         composeRule.waitForIdle()
         // The screen state is built on a background thread, which waitForIdle does not see.
         composeRule.waitUntil(5_000L) {
-            composeRule.onAllNodesWithText("HOW TO PERFORM", substring = true, useUnmergedTree = true)
+            composeRule.onAllNodesWithText("How to perform", substring = true, useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("HOW TO PERFORM").assertExists()
+        composeRule.onNodeWithText("How to perform").assertExists()
         composeRule.onNodeWithText("YouTube").assertExists()
-        composeRule.onNodeWithText("Save & Mark Complete").performClick()
+        composeRule.onNodeWithText("Save and mark complete").performClick()
         composeRule.mainClock.advanceTimeBy(400L)
         composeRule.waitForIdle()
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
@@ -133,9 +137,9 @@ class AppStartupAndMigrationTest {
         composeRule.mainClock.advanceTimeBy(400L)
         composeRule.waitForIdle()
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
-            .performScrollToNode(hasText("Pre-Workout", substring = true))
+            .performScrollToNode(hasText("Pre-workout", substring = true))
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Pre-Workout", substring = true, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Pre-workout", substring = true, useUnmergedTree = true).assertExists()
         // On this small test screen the tabs land under the floating bar; bring them clear before tapping.
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 200f) }
@@ -143,10 +147,10 @@ class AppStartupAndMigrationTest {
         composeRule.waitForIdle()
         // The screen state is built on a background thread, which waitForIdle does not see.
         composeRule.waitUntil(5_000L) {
-            composeRule.onAllNodesWithText("Post-Workout", substring = true, useUnmergedTree = true)
+            composeRule.onAllNodesWithText("Post-workout", substring = true, useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Post-Workout", substring = true, useUnmergedTree = true).performClick()
+        composeRule.onNodeWithText("Post-workout", substring = true, useUnmergedTree = true).performClick()
         composeRule.mainClock.advanceTimeBy(250L)
         composeRule.waitForIdle()
         composeRule.onNode(hasText("Train") and isSelected()).assertExists()
@@ -163,7 +167,7 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithText("Calendar").performClick()
         composeRule.mainClock.advanceTimeBy(400L)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Monthly Streak Freezes").assertExists()
+        composeRule.onNodeWithText("Monthly streak freezes").assertExists()
 
         composeRule.onNodeWithText("Progress").performClick()
         composeRule.mainClock.advanceTimeBy(400L)
@@ -172,12 +176,12 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithText("Stats").assertExists()
         composeRule.onNodeWithText("Body").assertExists()
         composeRule.onNodeWithText("Perks").assertExists()
-        composeRule.onNodeWithText("Weekly Volume").assertExists()
+        composeRule.onNodeWithText("Weekly volume").assertExists()
         composeRule.onNodeWithText("Muscles, last 7 days").assertExists()
         composeRule.onNodeWithText("Wrapped").performClick()
         composeRule.mainClock.advanceTimeBy(300L)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Total Volume Lifted").assertExists()
+        composeRule.onNodeWithText("Total volume lifted").assertExists()
         composeRule.onNodeWithContentDescription("Close Wrapped").performClick()
         composeRule.mainClock.advanceTimeBy(500L)
         composeRule.waitForIdle()
@@ -186,19 +190,19 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithText("Body").performClick()
         composeRule.mainClock.advanceTimeBy(500L)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Body Check-Ins").assertExists()
-        composeRule.onNodeWithText("MIN").assertExists()
-        composeRule.onNodeWithText("LATEST").assertExists()
-        composeRule.onNodeWithText("MAX").assertExists()
+        composeRule.onNodeWithText("Body check-ins").assertExists()
+        composeRule.onNodeWithText("Min").assertExists()
+        composeRule.onNodeWithText("Latest").assertExists()
+        composeRule.onNodeWithText("Max").assertExists()
         composeRule.onNodeWithText("1M").assertExists()
-        composeRule.onNodeWithText("Check-In History").assertDoesNotExist()
+        composeRule.onNodeWithText("Check-in history").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Delete check-in").assertDoesNotExist()
 
         // "+ Log" shortcut navigates to More -> Body Check-In manager with calendar & Fittr dial
         composeRule.onNodeWithText("Log").performClick()
         composeRule.mainClock.advanceTimeBy(450L)
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithText("Body Check-In").onFirst().assertExists()
+        composeRule.onAllNodesWithText("Body check-in").onFirst().assertExists()
         composeRule.onNodeWithText("Weight & Measurements").assertDoesNotExist()
 
         // Interact with Fittr dial nudge, expand calendar, switch to yesterday & save check-in
@@ -226,13 +230,13 @@ class AppStartupAndMigrationTest {
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("165", substring = true).onFirst().assertExists()
         composeRule.onNodeWithText("Saved").assertExists()
-        composeRule.onNodeWithText("Save Check-In").performClick()
+        composeRule.onNodeWithText("Save check-in").performClick()
         composeRule.mainClock.advanceTimeBy(4_500L)
         composeRule.waitForIdle()
 
         // History & Delete exist exclusively inside More -> Body Check-In
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
-            .performScrollToNode(hasText("Check-In History"))
+            .performScrollToNode(hasText("Check-in history"))
         composeRule.waitUntil(timeoutMillis = 3_000L) {
             composeRule.onAllNodesWithText("1 logged").fetchSemanticsNodes().isNotEmpty()
         }
@@ -242,11 +246,11 @@ class AppStartupAndMigrationTest {
         composeRule.mainClock.advanceTimeBy(450L)
         composeRule.waitForIdle()
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
-            .performScrollToNode(hasText("Body Mass Index (BMI)"))
+            .performScrollToNode(hasText("Body mass index (BMI)"))
         composeRule.waitUntil(timeoutMillis = 3_000L) {
-            composeRule.onAllNodesWithText("Body Mass Index (BMI)").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Body mass index (BMI)").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Body Mass Index (BMI)").assertExists()
+        composeRule.onNodeWithText("Body mass index (BMI)").assertExists()
 
         // Re-open More -> Body Check-In, verify persisted Height (165 cm) & delete check-in cleanly
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
@@ -272,13 +276,13 @@ class AppStartupAndMigrationTest {
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
             .performTouchInput { swipeUp(startY = bottom * 0.7f, endY = top + (bottom - top) * 0.25f) }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Check-In History").assertExists()
+        composeRule.onNodeWithText("Check-in history").assertExists()
         composeRule.onNodeWithContentDescription("Delete check-in").assertExists()
         // Delete via confirmation modal and confirm entry count resets to 0
         composeRule.onNodeWithContentDescription("Delete check-in").performClick()
         composeRule.mainClock.advanceTimeBy(300L)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Remove Check-In?").assertExists()
+        composeRule.onNodeWithText("Remove check-in?").assertExists()
         composeRule.onNodeWithText("Delete").performClick()
         composeRule.mainClock.advanceTimeBy(300L)
         composeRule.waitUntil(timeoutMillis = 3_000L) {
@@ -298,34 +302,35 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithText("Perks").performClick()
         composeRule.mainClock.advanceTimeBy(350L)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Boyfriend Perks").assertExists()
-        composeRule.onAllNodesWithText("Secret Treat Locked").onFirst().assertExists()
+        composeRule.onNodeWithText("Boyfriend perks").assertExists()
+        composeRule.onAllNodesWithText("Secret treat locked").onFirst().assertExists()
         composeRule.onNodeWithText("Chocolate from Boyfriend").assertDoesNotExist()
         composeRule.onNodeWithText("Dessert Treat").assertDoesNotExist()
         composeRule.onNodeWithText("Wish Anything!").assertDoesNotExist()
-        composeRule.onNodeWithText("Workout Milestones").assertExists()
-        composeRule.onNodeWithText("Earned & Unclaimed").assertExists()
+        composeRule.onNodeWithText("Workout milestones").assertExists()
+        composeRule.onNodeWithText("Earned, unclaimed").assertExists()
         composeRule.onNodeWithText("Redeemed").assertExists()
 
         composeRule.onNodeWithText("More").performClick()
         composeRule.mainClock.advanceTimeBy(400L)
         composeRule.waitForIdle()
         // Boyfriend perk customization MUST NOT exist in Settings (#3)
-        composeRule.onNodeWithText("Boyfriend Perks Ladder").assertDoesNotExist()
+        composeRule.onNodeWithText("Boyfriend perks ladder").assertDoesNotExist()
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
-            .performScrollToNode(hasText("Daily Gym Reminder"))
-        composeRule.onNodeWithText("Daily Gym Reminder").assertExists()
+            .performScrollToNode(hasText("Daily gym reminder"))
+        composeRule.onNodeWithText("Daily gym reminder").assertExists()
 
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
-            .performScrollToNode(hasText("Exercise Library & Form Guide"))
+            .performScrollToNode(hasText("Exercise library and form guide"))
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Exercise Library & Form Guide").performClick()
+        composeRule.onNodeWithText("Exercise library and form guide")
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         composeRule.mainClock.advanceTimeBy(450L)
         composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 3_000L) {
-            composeRule.onAllNodesWithText("Form Library").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Form library").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Form Library").assertExists()
+        composeRule.onNodeWithText("Form library").assertExists()
 
         composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.mainClock.advanceTimeBy(400L)

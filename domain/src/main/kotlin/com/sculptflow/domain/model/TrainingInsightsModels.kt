@@ -41,7 +41,7 @@ object BarbellPlateCalculator {
         val remainder = ((safeTarget - achieved) * 100.0).roundToInt() / 100.0
 
         val warmups = buildList {
-            add(WarmupRampStep("Empty Bar", barWeightKg, 10))
+            add(WarmupRampStep("Empty bar", barWeightKg, 10))
             if (safeTarget >= barWeightKg + 15.0) {
                 add(WarmupRampStep("60% Feeder", roundToNearestPlateStep(safeTarget * 0.60, barWeightKg), 6))
             }

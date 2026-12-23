@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.more
 
+import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -83,11 +84,11 @@ internal fun LazyListScope.bodyCheckInSavePanelItem(
                 ) {
                     Text(
                         text = if (editingExisting != null) {
-                            "Update Check-In Summary"
+                            "Update check-in"
                         } else {
-                            "Check-In Summary"
+                            "Check-in summary"
                         },
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        style = SculptText.CardTitle,
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
@@ -255,8 +256,8 @@ internal fun LazyListScope.bodyCheckInHistoryItems(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Check-In History",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    text = "Check-in history",
+                    style = SculptText.SectionTitle,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
@@ -313,8 +314,8 @@ private fun CheckInHistoryEntryCard(
             val d = LocalDate.parse(entry.dateIso)
             val today = LocalDate.now()
             when (d) {
-                today -> "Today • ${d.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))}"
-                today.minusDays(1) -> "Yesterday • ${d.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))}"
+                today -> "Today · ${d.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))}"
+                today.minusDays(1) -> "Yesterday · ${d.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))}"
                 else -> d.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.getDefault()))
             }
         }.getOrDefault(entry.dateIso)
@@ -324,7 +325,7 @@ private fun CheckInHistoryEntryCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -335,7 +336,7 @@ private fun CheckInHistoryEntryCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = niceDate,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        style = SculptText.RowTitle,
                         color = if (isCurrentlyEditing) accentColor.asText() else MaterialTheme.colorScheme.onSurface
                     )
                     if (entry.notes.isNotBlank()) {

@@ -279,7 +279,7 @@ internal fun ScrubbableBezierMetricChart(
                     }
                     drawPath(
                         path = avgPath,
-                        color = Color(0xFF0EA5E9),
+                        color = SculptPalette.InfoBlue,
                         style = Stroke(
                             width = 2.dp.toPx(),
                             cap = StrokeCap.Round,
@@ -355,8 +355,8 @@ internal fun ScrubbableBezierMetricChart(
         if (activeIdx != null) {
             val activeCoord = coords[activeIdx]
             val activeData = points[activeIdx]
-            val cycleSuffix = cycleTagsByDate[activeData.dateIso]?.let { " • ${it.label}" }.orEmpty()
-            val label = "${formatDisplay(activeData.value)} $unitStr • ${formatCompactAxisDate(activeData.dateIso)}$cycleSuffix"
+            val cycleSuffix = cycleTagsByDate[activeData.dateIso]?.let { " · ${it.label}" }.orEmpty()
+            val label = "${formatDisplay(activeData.value)} $unitStr · ${formatCompactAxisDate(activeData.dateIso)}$cycleSuffix"
             val pillW = (tooltipPaint.measureText(label) + 20.dp.toPx()).coerceAtLeast(72.dp.toPx())
             val pillH = 22.dp.toPx()
             val clampedLeft = (activeCoord.x - pillW / 2f)

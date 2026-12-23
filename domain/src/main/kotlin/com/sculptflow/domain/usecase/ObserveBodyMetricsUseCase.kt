@@ -304,7 +304,7 @@ class ObserveBodyMetricsUseCase(
             }
             results += BodyHealthMetricEvaluation(
                 id = "bmi",
-                title = "Body Mass Index (BMI)",
+                title = "Body mass index (BMI)",
                 valueFormatted = "%.1f".format(bmi),
                 unitLabel = "kg/m²",
                 statusLabel = status,
@@ -354,7 +354,7 @@ class ObserveBodyMetricsUseCase(
             }
             results += BodyHealthMetricEvaluation(
                 id = "whtr",
-                title = "Waist-to-Height Ratio",
+                title = "Waist-to-height ratio",
                 valueFormatted = "%.2f".format(whtr),
                 unitLabel = "ratio",
                 statusLabel = status,
@@ -397,7 +397,7 @@ class ObserveBodyMetricsUseCase(
             }
             results += BodyHealthMetricEvaluation(
                 id = "whr",
-                title = "Waist-to-Hip Ratio",
+                title = "Waist-to-hip ratio",
                 valueFormatted = "%.2f".format(whr),
                 unitLabel = "ratio",
                 statusLabel = status,
@@ -419,7 +419,7 @@ class ObserveBodyMetricsUseCase(
             )
             results += BodyHealthMetricEvaluation(
                 id = "sculpt_spread",
-                title = "Sculpt Symmetry (Glutes - Waist)",
+                title = "Glutes minus waist",
                 valueFormatted = if (spreadCm >= 0) "+%.1f".format(spreadCm) else "%.1f".format(spreadCm),
                 unitLabel = "cm",
                 statusLabel = if (spreadCm >= 26.0) "Sculpted" else if (spreadCm >= 18.0) "Balanced" else "Building",
@@ -464,7 +464,7 @@ class ObserveBodyMetricsUseCase(
             }
             results += BodyHealthMetricEvaluation(
                 id = "navy_bf",
-                title = "US Navy Body Fat %",
+                title = "Body fat % (US Navy)",
                 valueFormatted = "%.1f".format(bf),
                 unitLabel = "%",
                 statusLabel = status,

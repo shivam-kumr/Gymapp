@@ -205,7 +205,7 @@ class GymReminderReceiver : BroadcastReceiver() {
                                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                                 .setContentTitle("Protect your ${stats.currentStreakDays}-day streak")
                                 .setContentText(
-                                    "Log today's workout, mark a Rest Day, or use 1 of ${stats.freezeSummary.freezesRemaining} Freezes before midnight."
+                                    "Log today's workout, mark a rest day, or use 1 of ${stats.freezeSummary.freezesRemaining} Freezes before midnight."
                                 )
                                 .setContentIntent(openIntent)
                                 .setAutoCancel(true)
