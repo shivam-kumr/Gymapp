@@ -189,8 +189,8 @@ fun ExerciseWorkoutCard(
                     .sculptPressScale(cardInteraction, SculptMotion.CARD_PRESS_SCALE)
                     .clickable(interactionSource = cardInteraction, indication = null) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        // The card is for logging, so it opens the sets. The photo opens the guide.
-                        if (isResistance) onToggleExpand() else onOpenGuide()
+                        // Name, photo and card open the guide. Only the Sets pill opens the sets.
+                        onOpenGuide()
                     }
                     .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically

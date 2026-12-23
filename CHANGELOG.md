@@ -12,6 +12,7 @@
 - **Body Check-In** no longer says "Nothing to save yet" when a photo or profile change is ready to save.
 - **Train and the live workout plan open sets the same way**, so the card no longer shows 0 kg when the next set is planned at 20 kg.
 - **Today widget in optimised builds** no longer hangs on its loading spinner (a WorkManager class was missing a shrinker keep rule).
+- **Tapping an exercise name** on Train opens its guide, like tapping the photo. Only the "Sets" button opens the sets.
 - **Goal, swap, photo compare and Health Connect sheets** stay below the status bar.
 - The Swap pill is on the opened exercise card (the 0.9.0 notes said every card).
 
