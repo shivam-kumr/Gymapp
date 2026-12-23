@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
@@ -163,21 +164,41 @@ internal fun goalsSummary(goals: List<GoalProgress>): String {
     }
 }
 
+internal fun strengthIncreasesSummary(deltasKg: List<Double>, unit: WeightUnit): String {
+    if (deltasKg.isEmpty()) return ""
+    val countLabel = if (deltasKg.size == 1) "1 lift up" else "${deltasKg.size} lifts up"
+    val best = deltasKg.maxOrNull() ?: 0.0
+    return if (best > 0.0) {
+        "$countLabel · +${unit.goalWeight(best)} best"
+    } else {
+        countLabel
+    }
+}
+
+internal fun personalBestsSummary(shownCount: Int, totalCount: Int): String = when {
+    shownCount <= 0 -> ""
+    totalCount > shownCount -> "Top $shownCount of $totalCount records"
+    shownCount == 1 -> "1 record"
+    else -> "$shownCount records"
+}
+
 @Composable
-internal fun GoalsCard(
-    goals: List<GoalProgress>,
-    weightUnit: WeightUnit,
-    onAddGoal: () -> Unit,
-    onOpenGoal: (GoalProgress) -> Unit
+internal fun CollapsibleProgressCard(
+    title: String,
+    summary: String?,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    expandLabel: String,
+    collapseLabel: String,
+    trailingAction: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
 ) {
     val reducedMotion = LocalReducedMotion.current
     val haptic = LocalHapticFeedback.current
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val hasGoals = goals.isNotEmpty()
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
-        label = "goalsChevronRotation"
+        label = "progressCardChevronRotation"
     )
     LiquidGlassSurface(shape = SculptShapes.CardRadius, elevation = 6.dp) {
         Column(
@@ -189,31 +210,25 @@ internal fun GoalsCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(SculptShapes.InnerThumbRadius)
-                    .then(
-                        if (hasGoals) {
-                            Modifier.clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                expanded = !expanded
-                            }
-                        } else {
-                            Modifier
-                        }
-                    )
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggle()
+                    }
                     .padding(vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Goals",
+                        text = title,
                         style = SculptText.CardTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (hasGoals) {
+                    if (!summary.isNullOrBlank()) {
                         Text(
-                            text = goalsSummary(goals),
+                            text = summary,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -221,19 +236,55 @@ internal fun GoalsCard(
                         )
                     }
                 }
-                if (hasGoals) {
-                    SculptActionPill(label = "New goal", icon = Icons.Rounded.Add, onClick = onAddGoal)
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = if (expanded) "Collapse goals" else "Expand goals",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(22.dp)
-                            .graphicsLayer { rotationZ = chevronRotation }
-                    )
-                }
+                trailingAction?.invoke()
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = if (expanded) collapseLabel else expandLabel,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .graphicsLayer { rotationZ = chevronRotation }
+                )
             }
-            if (!hasGoals) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = SculptMotion.expandRevealEnter(reducedMotion),
+                exit = SculptMotion.expandRevealExit(reducedMotion)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = content
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GoalsCard(
+    goals: List<GoalProgress>,
+    weightUnit: WeightUnit,
+    onAddGoal: () -> Unit,
+    onOpenGoal: (GoalProgress) -> Unit
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    if (goals.isEmpty()) {
+        LiquidGlassSurface(shape = SculptShapes.CardRadius, elevation = 6.dp) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = "Goals",
+                    style = SculptText.CardTitle,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Spacer(modifier = Modifier.height(12.dp))
                 SculptEmptyState(
                     icon = Icons.Rounded.Flag,
@@ -243,26 +294,25 @@ internal fun GoalsCard(
                     onAction = onAddGoal,
                     compact = true
                 )
-            } else {
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = SculptMotion.expandRevealEnter(reducedMotion),
-                    exit = SculptMotion.expandRevealExit(reducedMotion)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        goals.forEachIndexed { index, progress ->
-                            if (index > 0) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                            }
-                            GoalRow(progress = progress, weightUnit = weightUnit, onClick = { onOpenGoal(progress) })
-                        }
-                    }
+            }
+        }
+    } else {
+        CollapsibleProgressCard(
+            title = "Goals",
+            summary = goalsSummary(goals),
+            expanded = expanded,
+            onToggle = { expanded = !expanded },
+            expandLabel = "Expand goals",
+            collapseLabel = "Collapse goals",
+            trailingAction = {
+                SculptActionPill(label = "New goal", icon = Icons.Rounded.Add, onClick = onAddGoal)
+            }
+        ) {
+            goals.forEachIndexed { index, progress ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                 }
+                GoalRow(progress = progress, weightUnit = weightUnit, onClick = { onOpenGoal(progress) })
             }
         }
     }

@@ -84,6 +84,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -516,63 +517,68 @@ private fun StatsTabContent(
 
         // STRENGTH PROGRESSIONS OR HELPFUL EMPTY STATE
         if (state.summary.progressions.isNotEmpty()) {
-            Text(
-                text = "Strength increases",
-                style = SculptText.SectionTitle,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.summary.progressions.forEach { item ->
-                    Surface(
-                        shape = SculptShapes.RowRadius,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            var strengthExpanded by rememberSaveable { mutableStateOf(false) }
+            val strengthSummary = remember(state.summary.progressions, state.weightUnit) {
+                strengthIncreasesSummary(
+                    deltasKg = state.summary.progressions.map { it.weightDeltaKg },
+                    unit = state.weightUnit
+                )
+            }
+            CollapsibleProgressCard(
+                title = "Strength increases",
+                summary = strengthSummary,
+                expanded = strengthExpanded,
+                onToggle = { strengthExpanded = !strengthExpanded },
+                expandLabel = "Expand strength increases",
+                collapseLabel = "Collapse strength increases"
+            ) {
+                state.summary.progressions.forEachIndexed { index, item ->
+                    if (index > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                    }
+                    Row(
                         modifier = Modifier
-                            .clip(SculptShapes.RowRadius)
+                            .fillMaxWidth()
+                            .clip(SculptShapes.InnerThumbRadius)
                             .clickable { onInspectStrength(item.prGroupId) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
-                                contentDescription = null,
-                                tint = accentColor.asText(),
-                                modifier = Modifier.size(20.dp)
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
+                            contentDescription = null,
+                            tint = accentColor.asText(),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = item.exerciseName,
+                                style = SculptText.RowTitle,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.exerciseName,
-                                    style = SculptText.RowTitle,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${state.weightUnit.formatValue(item.previousWeightKg)} ${state.weightUnit.suffix} → ${state.weightUnit.formatValue(item.latestWeightKg)} ${state.weightUnit.suffix}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            val deltaSign = if (item.weightDeltaKg >= 0) "+" else ""
-                            Surface(
-                                shape = SculptShapes.PillRadius,
-                                color = SculptPalette.SuccessGreen.copy(alpha = 0.14f)
-                            ) {
-                                Text(
-                                    text = "$deltaSign${formatMetricNum(state.weightUnit.fromKg(item.weightDeltaKg))} ${state.weightUnit.suffix}",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = SculptPalette.SuccessGreen.asText(),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                )
-                            }
+                            Text(
+                                text = "${state.weightUnit.formatValue(item.previousWeightKg)} ${state.weightUnit.suffix} → ${state.weightUnit.formatValue(item.latestWeightKg)} ${state.weightUnit.suffix}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        val deltaSign = if (item.weightDeltaKg >= 0) "+" else ""
+                        Surface(
+                            shape = SculptShapes.PillRadius,
+                            color = SculptPalette.SuccessGreen.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = "$deltaSign${formatMetricNum(state.weightUnit.fromKg(item.weightDeltaKg))} ${state.weightUnit.suffix}",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = SculptPalette.SuccessGreen.asText(),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            )
                         }
                     }
                 }
@@ -580,73 +586,73 @@ private fun StatsTabContent(
         }
 
         if (state.personalBests.isNotEmpty()) {
-            Text(
-                text = "Personal bests",
-                style = SculptText.SectionTitle,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.personalBests.take(8).forEach { pb ->
-                    Surface(
-                        shape = SculptShapes.RowRadius,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            var pbsExpanded by rememberSaveable { mutableStateOf(false) }
+            val shownPbs = remember(state.personalBests) { state.personalBests.take(8) }
+            CollapsibleProgressCard(
+                title = "Personal bests",
+                summary = personalBestsSummary(shownPbs.size, state.personalBests.size),
+                expanded = pbsExpanded,
+                onToggle = { pbsExpanded = !pbsExpanded },
+                expandLabel = "Expand personal bests",
+                collapseLabel = "Collapse personal bests"
+            ) {
+                shownPbs.forEachIndexed { index, pb ->
+                    if (index > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                    }
+                    Row(
                         modifier = Modifier
-                            .clip(SculptShapes.RowRadius)
+                            .fillMaxWidth()
+                            .clip(SculptShapes.InnerThumbRadius)
                             .clickable { onInspectStrength(pb.exerciseId) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.EmojiEvents,
-                                contentDescription = null,
-                                tint = accentColor.asText(),
-                                modifier = Modifier.size(20.dp)
+                        Icon(
+                            imageVector = Icons.Rounded.EmojiEvents,
+                            contentDescription = null,
+                            tint = accentColor.asText(),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = pb.exerciseName,
+                                style = SculptText.RowTitle,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = pb.exerciseName,
-                                    style = SculptText.RowTitle,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${compactReps(pb.repsLabel)} reps · ${prettyDateLabel(pb.dateIso)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Surface(
-                                shape = SculptShapes.PillRadius,
-                                color = softAccentColor
-                            ) {
-                                Text(
-                                    text = "${state.weightUnit.formatValue(pb.maxWeightKg)} ${state.weightUnit.suffix}",
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = onSoftAccentColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ShowChart,
-                                contentDescription = "View progression curve",
-                                tint = accentColor.asText(),
-                                modifier = Modifier.size(18.dp)
+                            Text(
+                                text = "${compactReps(pb.repsLabel)} reps · ${prettyDateLabel(pb.dateIso)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Surface(
+                            shape = SculptShapes.PillRadius,
+                            color = softAccentColor
+                        ) {
+                            Text(
+                                text = "${state.weightUnit.formatValue(pb.maxWeightKg)} ${state.weightUnit.suffix}",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = onSoftAccentColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ShowChart,
+                            contentDescription = "View progression curve",
+                            tint = accentColor.asText(),
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }

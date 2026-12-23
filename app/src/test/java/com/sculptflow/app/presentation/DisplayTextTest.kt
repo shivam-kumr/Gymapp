@@ -5,6 +5,8 @@ import com.sculptflow.app.presentation.progress.displayedDelta
 import com.sculptflow.app.presentation.progress.goalDetailLine
 import com.sculptflow.app.presentation.progress.goalWeightLine
 import com.sculptflow.app.presentation.progress.goalsSummary
+import com.sculptflow.app.presentation.progress.personalBestsSummary
+import com.sculptflow.app.presentation.progress.strengthIncreasesSummary
 import com.sculptflow.domain.model.GoalPace
 import com.sculptflow.domain.model.GoalProgress
 import com.sculptflow.domain.model.LengthUnit
@@ -82,5 +84,17 @@ class DisplayTextTest {
                 )
             )
         )
+    }
+
+    @Test
+    fun `strength increases and personal bests summaries read cleanly`() {
+        assertEquals("", strengthIncreasesSummary(emptyList(), WeightUnit.KG))
+        assertEquals("1 lift up · +5 kg best", strengthIncreasesSummary(listOf(5.0), WeightUnit.KG))
+        assertEquals("3 lifts up · +12.5 kg best", strengthIncreasesSummary(listOf(2.5, 12.5, 5.0), WeightUnit.KG))
+
+        assertEquals("", personalBestsSummary(0, 0))
+        assertEquals("1 record", personalBestsSummary(1, 1))
+        assertEquals("6 records", personalBestsSummary(6, 6))
+        assertEquals("Top 8 of 14 records", personalBestsSummary(8, 14))
     }
 }
