@@ -82,6 +82,7 @@ import com.sculptflow.app.designsystem.theme.SculptMotion
 import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.app.designsystem.theme.asText
+import com.sculptflow.domain.model.Achievement
 import com.sculptflow.domain.model.Exercise
 import com.sculptflow.domain.model.GoalPace
 import com.sculptflow.domain.model.GoalProgress
@@ -180,6 +181,15 @@ internal fun personalBestsSummary(shownCount: Int, totalCount: Int): String = wh
     totalCount > shownCount -> "Top $shownCount of $totalCount records"
     shownCount == 1 -> "1 record"
     else -> "$shownCount records"
+}
+
+internal fun milestonesSummary(achievements: List<Achievement>): String {
+    if (achievements.isEmpty()) return ""
+    val unlocked = achievements.count { it.isUnlocked }
+    return when {
+        unlocked == achievements.size -> if (achievements.size == 1) "1 unlocked" else "All ${achievements.size} unlocked"
+        else -> "$unlocked of ${achievements.size} unlocked"
+    }
 }
 
 @Composable

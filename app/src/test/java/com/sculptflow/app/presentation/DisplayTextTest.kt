@@ -5,8 +5,10 @@ import com.sculptflow.app.presentation.progress.displayedDelta
 import com.sculptflow.app.presentation.progress.goalDetailLine
 import com.sculptflow.app.presentation.progress.goalWeightLine
 import com.sculptflow.app.presentation.progress.goalsSummary
+import com.sculptflow.app.presentation.progress.milestonesSummary
 import com.sculptflow.app.presentation.progress.personalBestsSummary
 import com.sculptflow.app.presentation.progress.strengthIncreasesSummary
+import com.sculptflow.domain.model.Achievement
 import com.sculptflow.domain.model.GoalPace
 import com.sculptflow.domain.model.GoalProgress
 import com.sculptflow.domain.model.LengthUnit
@@ -96,5 +98,13 @@ class DisplayTextTest {
         assertEquals("1 record", personalBestsSummary(1, 1))
         assertEquals("6 records", personalBestsSummary(6, 6))
         assertEquals("Top 8 of 14 records", personalBestsSummary(8, 14))
+
+        val locked = Achievement("a1", "First Lift", "Log 1 workout", "0/1", 0f, isUnlocked = false)
+        val done = Achievement("a2", "Consistent", "Log 5 workouts", "5/5", 1f, isUnlocked = true)
+        assertEquals("", milestonesSummary(emptyList()))
+        assertEquals("0 of 1 unlocked", milestonesSummary(listOf(locked)))
+        assertEquals("1 unlocked", milestonesSummary(listOf(done)))
+        assertEquals("All 2 unlocked", milestonesSummary(listOf(done, done.copy(id = "a3"))))
+        assertEquals("1 of 2 unlocked", milestonesSummary(listOf(done, locked)))
     }
 }

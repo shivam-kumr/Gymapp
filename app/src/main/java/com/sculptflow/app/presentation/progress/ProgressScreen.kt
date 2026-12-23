@@ -641,6 +641,25 @@ private fun StatsTabContent(
                 }
             }
         }
+
+        if (state.summary.achievements.isNotEmpty()) {
+            var milestonesExpanded by rememberSaveable { mutableStateOf(false) }
+            CollapsibleProgressCard(
+                title = "Workout milestones",
+                summary = milestonesSummary(state.summary.achievements),
+                expanded = milestonesExpanded,
+                onToggle = { milestonesExpanded = !milestonesExpanded },
+                expandLabel = "Expand workout milestones",
+                collapseLabel = "Collapse workout milestones"
+            ) {
+                state.summary.achievements.forEachIndexed { index, badge ->
+                    if (index > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                    }
+                    AchievementRow(badge = badge, accentColor = accentColor)
+                }
+            }
+        }
     }
 }
 
@@ -725,20 +744,12 @@ internal fun AchievementRow(
     badge: Achievement,
     accentColor: Color
 ) {
-    Surface(
-        shape = SculptShapes.RowRadius,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outline
-        )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -780,7 +791,6 @@ internal fun AchievementRow(
                 color = if (badge.isUnlocked) SculptPalette.SuccessGreen else accentColor,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
-        }
     }
 }
 

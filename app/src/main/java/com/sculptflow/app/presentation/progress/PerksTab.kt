@@ -171,15 +171,6 @@ internal fun PerksTabContent(
             PerkSectionTitle("Memory shelf")
             MemoryShelf(claimed = state.perks.onMemoryShelf(), onOpen = openPerk)
         }
-
-        if (state.summary.achievements.isNotEmpty()) {
-            PerkSectionTitle("Workout milestones")
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                state.summary.achievements.forEach { badge ->
-                    AchievementRow(badge = badge, accentColor = accentColor)
-                }
-            }
-        }
     }
 }
 
