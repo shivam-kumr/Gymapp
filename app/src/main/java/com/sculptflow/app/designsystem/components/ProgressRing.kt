@@ -43,7 +43,8 @@ fun AnimatedWorkoutProgressRing(
     total: Int,
     modifier: Modifier = Modifier,
     size: Dp = 92.dp,
-    strokeWidth: Dp = 8.dp
+    strokeWidth: Dp = 8.dp,
+    showDoneLabel: Boolean = true
 ) {
     val accent = LocalSplitAccent.current
     val darkTheme = LocalDarkTheme.current
@@ -100,30 +101,32 @@ fun AnimatedWorkoutProgressRing(
             val startDeg = 140f
             val fullSweepDeg = 260f
 
-            // Inner Fittr hairline tick marks
-            val cx = this.size.width / 2f
-            val cy = this.size.height / 2f
-            val tickOuterR = (this.size.width / 2f) - strokePx * 1.35f
-            val tickInnerR = tickOuterR - 3.dp.toPx()
-            val tickCount = 36
-            for (i in 0..tickCount) {
-                val frac = i.toFloat() / tickCount.toFloat()
-                val deg = startDeg + frac * fullSweepDeg
-                val rad = Math.toRadians(deg.toDouble())
-                val active = animatedSweep >= (frac * fullSweepDeg) && animatedSweep > 1f
-                drawLine(
-                    color = if (active) accent.primary.copy(alpha = 0.72f) else tickColor,
-                    start = Offset(
-                        cx + (cos(rad) * tickInnerR).toFloat(),
-                        cy + (sin(rad) * tickInnerR).toFloat()
-                    ),
-                    end = Offset(
-                        cx + (cos(rad) * tickOuterR).toFloat(),
-                        cy + (sin(rad) * tickOuterR).toFloat()
-                    ),
-                    strokeWidth = 1.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
+            // Inner Fittr hairline tick marks (kept on larger rings so compact rings stay crisp).
+            if (showDoneLabel) {
+                val cx = this.size.width / 2f
+                val cy = this.size.height / 2f
+                val tickOuterR = (this.size.width / 2f) - strokePx * 1.35f
+                val tickInnerR = tickOuterR - 3.dp.toPx()
+                val tickCount = 36
+                for (i in 0..tickCount) {
+                    val frac = i.toFloat() / tickCount.toFloat()
+                    val deg = startDeg + frac * fullSweepDeg
+                    val rad = Math.toRadians(deg.toDouble())
+                    val active = animatedSweep >= (frac * fullSweepDeg) && animatedSweep > 1f
+                    drawLine(
+                        color = if (active) accent.primary.copy(alpha = 0.72f) else tickColor,
+                        start = Offset(
+                            cx + (cos(rad) * tickInnerR).toFloat(),
+                            cy + (sin(rad) * tickInnerR).toFloat()
+                        ),
+                        end = Offset(
+                            cx + (cos(rad) * tickOuterR).toFloat(),
+                            cy + (sin(rad) * tickOuterR).toFloat()
+                        ),
+                        strokeWidth = 1.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
             }
 
             drawArc(
@@ -156,24 +159,36 @@ fun AnimatedWorkoutProgressRing(
             ) { value ->
                 Text(
                     text = "$value/$total",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = if (showDoneLabel) {
+                        MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum"
+                        )
+                    } else {
+                        MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        )
+                    },
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
-            Text(
-                text = "DONE",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 8.sp,
-                    letterSpacing = 0.1.sp,
-                    lineHeight = 10.sp
-                ),
-                color = accent.text,
-                maxLines = 1,
-                softWrap = false
-            )
+            if (showDoneLabel) {
+                Text(
+                    text = "DONE",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 8.sp,
+                        letterSpacing = 0.1.sp,
+                        lineHeight = 10.sp
+                    ),
+                    color = accent.text,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }

@@ -77,7 +77,7 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithText("Done").performClick()
         composeRule.mainClock.advanceTimeBy(250L)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("0.5L").assertExists()
+        composeRule.onNodeWithText("0.5 L").assertExists()
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
             .performSemanticsAction(SemanticsActions.ScrollToIndex) { it(0) }
         composeRule.mainClock.advanceTimeBy(300L)
@@ -98,6 +98,11 @@ class AppStartupAndMigrationTest {
         // Open an exercise guide modal on Pull Day, verify ordered sections & save (#12, #13)
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
             .performScrollToNode(hasText("Lat Pulldown (Shoulder Width)"))
+        // On this small test screen the thumbnail can land under the floating bar; bring it clear before tapping.
+        composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 160f) }
+        composeRule.mainClock.advanceTimeBy(300L)
+        composeRule.waitForIdle()
         composeRule.onAllNodes(hasContentDescription("Form guide for Lat Pulldown (Shoulder Width)")).onFirst().performClick()
         composeRule.mainClock.advanceTimeBy(400L)
         composeRule.waitForIdle()

@@ -75,7 +75,7 @@ import kotlinx.coroutines.launch
 
 /** Size of the floating bar. Anything that sits above it must use [TotalHeight], not its own number. */
 object SculptBottomBarDefaults {
-    val BarHeight = 64.dp
+    val BarHeight = 58.dp
     val BottomGap = 8.dp
 
     /** Space the bar takes above the system navigation area. */
@@ -237,7 +237,7 @@ private fun SculptTabItem(
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(21.dp)
                     .graphicsLayer { alpha = (1f - fill.value).coerceIn(0f, 1f) }
             )
             Icon(
@@ -245,7 +245,7 @@ private fun SculptTabItem(
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(21.dp)
                     .graphicsLayer {
                         alpha = fill.value.coerceIn(0f, 1f)
                         val scale = 0.7f + 0.3f * fill.value
@@ -275,13 +275,13 @@ private fun SculptTabItem(
             text = tab.label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontSize = 11.sp,
-                lineHeight = 14.sp,
+                lineHeight = 13.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
             ),
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 2.dp)
+            modifier = Modifier.padding(top = 1.dp)
         )
     }
 }

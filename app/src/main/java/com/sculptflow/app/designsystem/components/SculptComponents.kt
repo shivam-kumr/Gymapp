@@ -103,84 +103,70 @@ fun SplitPillSwitcher(
 ) {
     val darkTheme = LocalDarkTheme.current
     val reducedMotion = LocalReducedMotion.current
-    val capsuleTabs = listOf(
-        UnifiedSplitTab.STRETCH to 0.94f,
-        UnifiedSplitTab.PULL to 0.70f,
-        UnifiedSplitTab.PUSH to 0.76f,
-        UnifiedSplitTab.LEGS_PEACH to 1.60f
+    val tabs = listOf(
+        UnifiedSplitTab.STRETCH,
+        UnifiedSplitTab.PULL,
+        UnifiedSplitTab.PUSH,
+        UnifiedSplitTab.LEGS_PEACH
     )
-    val capsuleBg = MaterialTheme.colorScheme.surface.copy(alpha = if (darkTheme) 0.92f else 0.96f)
-    val capsuleBorder = MaterialTheme.colorScheme.outline
 
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Surface(
-            modifier = Modifier.weight(1f),
-            shape = SculptShapes.PillRadius,
-            color = capsuleBg,
-            border = BorderStroke(0.9.dp, capsuleBorder)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                capsuleTabs.forEach { (tab, weightVal) ->
-                    val selected = tab == activeTab
-                    val targetDay = when (tab) {
-                        UnifiedSplitTab.STRETCH -> WorkoutDayType.STRETCH
-                        UnifiedSplitTab.PULL -> WorkoutDayType.PULL
-                        UnifiedSplitTab.PUSH -> WorkoutDayType.PUSH
-                        UnifiedSplitTab.LEGS_PEACH -> WorkoutDayType.LEGS
-                        UnifiedSplitTab.REST_CARDIO -> WorkoutDayType.REST_CARDIO
-                    }
-                    val tabAccent = targetDay.accentColors(darkTheme)
-                    val pillBg by animateColorAsState(
-                        targetValue = if (selected) tabAccent.primary else Color.Transparent,
-                        animationSpec = SculptMotion.dayColorSpec(reducedMotion),
-                        label = "splitPillBg"
-                    )
-                    val pillFg by animateColorAsState(
-                        targetValue = if (selected) tabAccent.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        animationSpec = SculptMotion.dayColorSpec(reducedMotion),
-                        label = "splitPillFg"
-                    )
-                    val tabInteraction = remember(tab) { MutableInteractionSource() }
+        tabs.forEach { tab ->
+            val selected = tab == activeTab
+            val targetDay = when (tab) {
+                UnifiedSplitTab.STRETCH -> WorkoutDayType.STRETCH
+                UnifiedSplitTab.PULL -> WorkoutDayType.PULL
+                UnifiedSplitTab.PUSH -> WorkoutDayType.PUSH
+                UnifiedSplitTab.LEGS_PEACH -> WorkoutDayType.LEGS
+                UnifiedSplitTab.REST_CARDIO -> WorkoutDayType.REST_CARDIO
+            }
+            val tabAccent = targetDay.accentColors(darkTheme)
+            val pillBg by animateColorAsState(
+                targetValue = if (selected) tabAccent.primary else Color.Transparent,
+                animationSpec = SculptMotion.dayColorSpec(reducedMotion),
+                label = "splitPillBg"
+            )
+            val pillFg by animateColorAsState(
+                targetValue = if (selected) tabAccent.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                animationSpec = SculptMotion.dayColorSpec(reducedMotion),
+                label = "splitPillFg"
+            )
+            val tabInteraction = remember(tab) { MutableInteractionSource() }
 
-                    Box(
-                        modifier = Modifier
-                            .weight(weightVal)
-                            .height(36.dp)
-                            .sculptPressScale(tabInteraction, 0.96f)
-                            .clip(SculptShapes.PillRadius)
-                            .background(pillBg)
-                            .semantics { contentDescription = tab.label }
-                            .clickable(interactionSource = tabInteraction, indication = null) {
-                                onSelectTab(tab)
-                            }
-                            .padding(horizontal = 3.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = 11.5.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
-                            ),
-                            color = pillFg,
-                            maxLines = 1,
-                            softWrap = false,
-                            textAlign = TextAlign.Center
-                        )
+            Box(
+                modifier = Modifier
+                    .height(34.dp)
+                    .sculptPressScale(tabInteraction, 0.96f)
+                    .clip(SculptShapes.PillRadius)
+                    .background(pillBg)
+                    .semantics { contentDescription = tab.label }
+                    .clickable(interactionSource = tabInteraction, indication = null) {
+                        onSelectTab(tab)
                     }
-                }
+                    .padding(horizontal = if (selected) 9.dp else 5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = tab.label,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                    ),
+                    color = pillFg,
+                    maxLines = 1,
+                    softWrap = false,
+                    textAlign = TextAlign.Center
+                )
             }
         }
+
+        Spacer(modifier = Modifier.width(2.dp))
 
         val isCardioSelected = activeTab == UnifiedSplitTab.REST_CARDIO
         val cardioAccent = WorkoutDayType.REST_CARDIO.accentColors(darkTheme)
@@ -202,7 +188,7 @@ fun SplitPillSwitcher(
 
         Surface(
             modifier = Modifier
-                .height(42.dp)
+                .height(34.dp)
                 .sculptPressScale(cardioInteraction, 0.94f)
                 .clip(SculptShapes.PillRadius)
                 .semantics { contentDescription = UnifiedSplitTab.REST_CARDIO.label }
@@ -212,25 +198,25 @@ fun SplitPillSwitcher(
             shape = SculptShapes.PillRadius,
             color = cardioBg,
             border = BorderStroke(
-                width = if (isCardioSelected) 1.2.dp else 1.dp,
-                color = if (isCardioSelected) cardioAccent.primary else cardioAccent.primary.copy(alpha = 0.42f)
+                width = if (isCardioSelected) 1.dp else 0.8.dp,
+                color = if (isCardioSelected) cardioAccent.primary else cardioAccent.primary.copy(alpha = 0.36f)
             )
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp),
+                modifier = Modifier.padding(horizontal = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.DirectionsRun,
                     contentDescription = null,
                     tint = cardioFg,
-                    modifier = Modifier.size(15.dp)
+                    modifier = Modifier.size(14.dp)
                 )
                 Text(
                     text = UnifiedSplitTab.REST_CARDIO.label,
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 11.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = cardioFg,
@@ -505,7 +491,7 @@ fun MuscleFilterPill(
     Surface(
         modifier = modifier
             .sculptPressScale(interaction, 0.95f)
-            .defaultMinSize(minHeight = 34.dp)
+            .defaultMinSize(minHeight = 32.dp)
             .clip(SculptShapes.PillRadius)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         shape = SculptShapes.PillRadius,
@@ -513,7 +499,7 @@ fun MuscleFilterPill(
         border = BorderStroke(if (selected) 1.2.dp else 0.9.dp, borderColor)
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(

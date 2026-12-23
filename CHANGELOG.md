@@ -13,6 +13,7 @@
 - **Train and the live workout plan open sets the same way**, so the card no longer shows 0 kg when the next set is planned at 20 kg.
 - **Today widget in optimised builds** no longer hangs on its loading spinner (a WorkManager class was missing a shrinker keep rule).
 - **Tapping an exercise name** on Train opens its guide, like tapping the photo. Only the "Sets" button opens the sets.
+- **Compact Train screen layout:** single-row exercise cards with inline `Sets` (the "Last" hint line stays removed), slimmer routine card (44 dp ring, no eyebrow), tighter header/tabs/chips/list spacing, and a 58 dp floating tab bar so ~4 cards fit above the bar.
 - **Goal, swap, photo compare and Health Connect sheets** stay below the status bar.
 - The Swap pill is on the opened exercise card (the 0.9.0 notes said every card).
 

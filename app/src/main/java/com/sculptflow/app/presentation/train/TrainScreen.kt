@@ -4,6 +4,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
 import com.sculptflow.app.presentation.components.CycleDayNoteCard
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -174,7 +175,7 @@ fun TrainScreen(
     }
 
     val bottomClearance = rememberBottomNavClearance(
-        extraPadding = if (state.isTimerRunning) 104.dp else 28.dp
+        extraPadding = if (state.isTimerRunning) 92.dp else 12.dp
     )
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -183,12 +184,12 @@ fun TrainScreen(
                 .fillMaxSize()
                 .statusBarsPadding(),
             contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 12.dp,
+                start = 14.dp,
+                end = 14.dp,
+                top = 10.dp,
                 bottom = bottomClearance
             ),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Single Crisp Title + Streak Flame + Date Pill
             item(key = "header") {
@@ -341,11 +342,12 @@ fun TrainScreen(
                 }
             }
 
-            // Horizontal Scrollable Pill Switcher + External Cardio Pill
+            // Horizontal Scrollable Pill Switcher + External Cardio Pill (10dp below title)
             item(key = "split_switcher") {
                 SplitPillSwitcher(
                     activeTab = state.activeUnifiedTab,
-                    onSelectTab = { tab -> onEvent(TrainEvent.SelectUnifiedTab(tab)) }
+                    onSelectTab = { tab -> onEvent(TrainEvent.SelectUnifiedTab(tab)) },
+                    modifier = Modifier.padding(top = 2.dp)
                 )
             }
 
@@ -465,44 +467,25 @@ fun TrainScreen(
                 }
 
                 LiquidGlassSurface(
-                    shape = SculptShapes.CardRadius,
-                    elevation = 10.dp
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = 10.dp,
+                    modifier = Modifier.padding(top = 2.dp)
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                val eyebrow = when {
-                                    state.selectedDayType == WorkoutDayType.STRETCH -> "MOBILITY & PREP"
-                                    state.selectedDayType == WorkoutDayType.REST_CARDIO -> "ACTIVE CONDITIONING"
-                                    state.selectedDayType == state.suggestedDayType -> "SUGGESTED TODAY"
-                                    else -> "ACTIVE ROUTINE"
-                                }
-                                AnimatedContent(
-                                    targetState = eyebrow,
-                                    transitionSpec = { SculptMotion.labelCrossfadeTransform(reducedMotion) },
-                                    label = "heroEyebrow"
-                                ) { text ->
-                                    Text(
-                                        text = text,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = accent.text,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
                                 val progressTitle = when {
                                     !state.isLoaded -> "Loading your day"
                                     state.isWorkoutComplete -> "Session complete!"
@@ -520,7 +503,9 @@ fun TrainScreen(
                                 ) { text ->
                                     Text(
                                         text = text,
-                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontSize = 18.sp,
+                                            lineHeight = 22.sp,
                                             fontWeight = FontWeight.Bold
                                         ),
                                         color = MaterialTheme.colorScheme.onSurface
@@ -554,7 +539,7 @@ fun TrainScreen(
                                 ) { text ->
                                     Text(
                                         text = text,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -581,10 +566,12 @@ fun TrainScreen(
                                 AnimatedWorkoutProgressRing(
                                     completed = ringDone,
                                     total = ringTotal,
-                                    size = 72.dp
+                                    size = 44.dp,
+                                    strokeWidth = 4.dp,
+                                    showDoneLabel = false
                                 )
                             } else {
-                                Spacer(modifier = Modifier.size(72.dp))
+                                Spacer(modifier = Modifier.size(44.dp))
                             }
                         }
 
@@ -616,15 +603,16 @@ fun TrainScreen(
                                     containerColor = ctaColor,
                                     contentColor = accent.onPrimary
                                 ),
-                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .height(46.dp)
                                     .sculptPressScale(ctaInteraction, 0.96f)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.PlayArrow,
                                     contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 AnimatedContent(
@@ -640,66 +628,69 @@ fun TrainScreen(
                             }
                         }
 
-                        HorizontalDivider(
-                            thickness = 0.7.dp,
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
-                        )
-
-                        // One slim row of quick actions, each a full 48dp target.
+                        // Compact single-line stats row (Arrangement.SpaceBetween keeps Large font comfortable).
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start)
                         ) {
                             val stretchGreen = if (darkTheme) Color(0xFF34D399) else Color(0xFF047857)
-                            if (state.selectedDayType != WorkoutDayType.STRETCH &&
-                                state.mandatoryStretches.isNotEmpty()
-                            ) {
-                                TrainQuickAction(
-                                    icon = Icons.Rounded.AccessibilityNew,
-                                    tint = stretchGreen,
-                                    title = "Stretch",
-                                    value = "${state.completedStretchCount}/${state.mandatoryStretches.size}",
-                                    onClick = { onEvent(TrainEvent.OpenStretchSheet(true)) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-
-                            if (!state.isTimerRunning &&
-                                state.selectedDayType != WorkoutDayType.REST_CARDIO &&
-                                state.selectedDayType != WorkoutDayType.STRETCH
-                            ) {
-                                TrainQuickAction(
-                                    icon = Icons.Rounded.Timer,
-                                    tint = accent.text,
-                                    title = "Rest",
-                                    value = "${state.defaultRestSeconds}s",
-                                    onClick = {
-                                        onEvent(
-                                            TrainEvent.StartTimer(
-                                                seconds = state.defaultRestSeconds,
-                                                label = "Rest"
-                                            )
-                                        )
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-
                             val waterBlue = Color(0xFF0EA5E9).asText()
-                            TrainQuickAction(
-                                icon = Icons.Rounded.WaterDrop,
-                                tint = waterBlue,
-                                title = "Water",
-                                value = "%.1fL".format(state.hydrationMl / 1000.0),
-                                onClick = { onEvent(TrainEvent.OpenHydrationSheet(true)) },
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                if (state.selectedDayType != WorkoutDayType.STRETCH &&
+                                    state.mandatoryStretches.isNotEmpty()
+                                ) {
+                                    TrainQuickAction(
+                                        icon = Icons.Rounded.AccessibilityNew,
+                                        tint = stretchGreen,
+                                        label = "${state.completedStretchCount}/${state.mandatoryStretches.size} stretch",
+                                        onClick = { onEvent(TrainEvent.OpenStretchSheet(true)) }
+                                    )
+                                }
+
+                                if (!state.isTimerRunning &&
+                                    state.selectedDayType != WorkoutDayType.REST_CARDIO &&
+                                    state.selectedDayType != WorkoutDayType.STRETCH
+                                ) {
+                                    TrainQuickAction(
+                                        icon = Icons.Rounded.Timer,
+                                        tint = accent.text,
+                                        label = "${state.defaultRestSeconds}s rest",
+                                        onClick = {
+                                            onEvent(
+                                                TrainEvent.StartTimer(
+                                                    seconds = state.defaultRestSeconds,
+                                                    label = "Rest"
+                                                )
+                                            )
+                                        }
+                                    )
+                                }
+
+                                TrainQuickAction(
+                                    icon = Icons.Rounded.WaterDrop,
+                                    tint = waterBlue,
+                                    label = "%.1f L".format(state.hydrationMl / 1000.0),
+                                    onClick = { onEvent(TrainEvent.OpenHydrationSheet(true)) },
+                                    modifier = Modifier.semantics { contentDescription = "Hydration" }
+                                )
+                            }
+
+                            Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .semantics { contentDescription = "Hydration" }
-                            )
-                            IconButton(onClick = { onEvent(TrainEvent.AddHydration(250)) }) {
+                                    .heightIn(min = 32.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onEvent(TrainEvent.AddHydration(250)) }
+                                    .padding(horizontal = 2.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .size(28.dp)
                                         .clip(CircleShape)
                                         .background(Color(0xFF0EA5E9).copy(alpha = if (darkTheme) 0.20f else 0.12f)),
                                     contentAlignment = Alignment.Center
@@ -708,7 +699,7 @@ fun TrainScreen(
                                         imageVector = Icons.Rounded.Add,
                                         contentDescription = "Add 250 ml of water",
                                         tint = waterBlue,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
@@ -757,12 +748,12 @@ fun TrainScreen(
                 }
             }
 
-            // Muscle Filter Pills
+            // Muscle Filter Pills (10dp above via top = 2.dp + 8dp spacedBy, 8dp below)
             if (state.availableMuscles.size > 1) {
                 item(key = "muscle_filters") {
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(vertical = 2.dp)
+                        modifier = Modifier.padding(top = 2.dp)
                     ) {
                         item(key = "all_muscles") {
                             MuscleFilterPill(
@@ -1023,46 +1014,42 @@ private fun LiveClock(startedAtMs: Long) {
 private fun TrainQuickAction(
     icon: ImageVector,
     tint: Color,
-    title: String,
-    value: String,
+    label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
         modifier = modifier
-            .clip(SculptShapes.InnerThumbRadius)
+            .clip(SculptShapes.PillRadius)
             .clickable(onClick = onClick)
-            .heightIn(min = 48.dp),
+            .heightIn(min = 32.dp)
+            .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Column {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false
-            )
-        }
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                fontFeatureSettings = "tnum"
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
-/** One-line screen title at full size, stepped down only when it can't fit beside the streak and date. */
+/** One-line screen title (24-26sp bold), stepped down only when it can't fit beside the streak and date. */
 @Composable
 private fun FittedTitle(text: String) {
-    val style = MaterialTheme.typography.headlineLarge
+    val style = MaterialTheme.typography.headlineLarge.copy(
+        fontSize = 25.sp,
+        lineHeight = 30.sp,
+        fontWeight = FontWeight.Bold
+    )
     val measurer = rememberTextMeasurer()
     BoxWithConstraints {
         val room = constraints.maxWidth

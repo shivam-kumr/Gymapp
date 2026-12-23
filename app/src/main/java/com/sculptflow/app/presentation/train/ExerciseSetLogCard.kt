@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -189,10 +190,10 @@ fun ExerciseWorkoutCard(
                     .sculptPressScale(cardInteraction, SculptMotion.CARD_PRESS_SCALE)
                     .clickable(interactionSource = cardInteraction, indication = null) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        // Name, photo and card open the guide. Only the Sets pill opens the sets.
+                        // Name, photo and card open the guide. Only the Sets button opens the sets.
                         onOpenGuide()
                     }
-                    .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                    .padding(start = 10.dp, end = 0.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ExerciseAssetImage(
@@ -200,28 +201,28 @@ fun ExerciseWorkoutCard(
                     frameIndex = 0,
                     contentDescription = "Form guide for ${exercise.name}",
                     modifier = Modifier
-                        .size(56.dp)
-                        .clip(SculptShapes.InnerThumbRadius)
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable(onClick = onOpenGuide),
-                    cornerRadius = 12.dp,
+                    cornerRadius = 10.dp,
                     thumbnailUrl = exercise.thumbnailUrl
                 )
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
                         text = exercise.name,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 15.sp,
-                            lineHeight = 20.sp,
+                            lineHeight = 19.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 3,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
 
@@ -232,15 +233,62 @@ fun ExerciseWorkoutCard(
                         add(exercise.setsAndReps)
                     }.joinToString(" · ") { it.replace(" × ", "\u00A0×\u00A0").replace(" reps", "\u00A0reps") }
 
-                    Text(
-                        text = metaParts,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = metaParts,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (isResistance) {
+                            val chevronRotation by animateFloatAsState(
+                                targetValue = if (isExpanded) 180f else 0f,
+                                animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
+                                label = "setsChevronRotation"
+                            )
+                            val setsTint by animateColorAsState(
+                                targetValue = if (isExpanded) accent.text else accent.text.copy(alpha = 0.9f),
+                                animationSpec = SculptMotion.fastTween(reducedMotion),
+                                label = "setsTint"
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .clip(SculptShapes.PillRadius)
+                                    .clickable { onToggleExpand() }
+                                    .heightIn(min = 32.dp)
+                                    .padding(horizontal = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(1.dp)
+                            ) {
+                                Text(
+                                    text = "Sets",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = setsTint,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = "Toggle inline sets",
+                                    tint = setsTint,
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .graphicsLayer { rotationZ = chevronRotation }
+                                )
+                            }
+                        }
+                    }
 
                     val loggedSummary = listOfNotNull(
                         if (isPartial) "$tickedSets of $plannedSetCount sets" else null,
@@ -266,14 +314,6 @@ fun ExerciseWorkoutCard(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                    } else if (isResistance && previousHint != null) {
-                        Text(
-                            text = "Last: ${previousHint.shortLabel(weightUnit)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     }
 
                     if (swappedFromName != null) {
@@ -293,48 +333,6 @@ fun ExerciseWorkoutCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                if (isResistance) {
-                    val chevronRotation by animateFloatAsState(
-                        targetValue = if (isExpanded) 180f else 0f,
-                        animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
-                        label = "setsChevronRotation"
-                    )
-                    val setsTint by animateColorAsState(
-                        targetValue = if (isExpanded) accent.text else MaterialTheme.colorScheme.onSurfaceVariant,
-                        animationSpec = SculptMotion.fastTween(reducedMotion),
-                        label = "setsTint"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(SculptShapes.PillRadius)
-                            .clickable { onToggleExpand() }
-                            .heightIn(min = 48.dp)
-                            .padding(horizontal = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = "Sets",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = setsTint
-                            )
-                            Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = "Toggle inline sets",
-                                tint = setsTint,
-                                modifier = Modifier
-                                    .size(17.dp)
-                                    .graphicsLayer { rotationZ = chevronRotation }
                             )
                         }
                     }
@@ -374,7 +372,7 @@ fun ExerciseWorkoutCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(26.dp)
                             .clip(CircleShape)
                             .background(checkBg)
                             .border(
@@ -387,7 +385,7 @@ fun ExerciseWorkoutCard(
                         if (isPartial) {
                             CircularProgressIndicator(
                                 progress = { tickedSets.toFloat() / plannedSetCount.coerceAtLeast(1) },
-                                modifier = Modifier.size(28.dp),
+                                modifier = Modifier.size(26.dp),
                                 color = accent.primary,
                                 trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                                 strokeWidth = 3.dp,
@@ -407,7 +405,7 @@ fun ExerciseWorkoutCard(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = null,
                                 tint = accent.onPrimary,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
