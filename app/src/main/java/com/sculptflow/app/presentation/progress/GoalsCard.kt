@@ -5,7 +5,9 @@ import com.sculptflow.app.designsystem.theme.SculptText
 import com.sculptflow.app.designsystem.components.SculptActionPill
 import com.sculptflow.app.designsystem.components.SculptChip
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
@@ -61,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -148,6 +152,17 @@ private fun paceLabel(pace: GoalPace): String = when (pace) {
     GoalPace.NEEDS_DATA -> "Early days"
 }
 
+internal fun goalsSummary(goals: List<GoalProgress>): String {
+    if (goals.isEmpty()) return ""
+    val reached = goals.count { it.pace == GoalPace.ACHIEVED }
+    val active = goals.size - reached
+    return when {
+        reached == goals.size -> if (goals.size == 1) "1 reached" else "All ${goals.size} reached"
+        reached == 0 -> "$active active"
+        else -> "$reached of ${goals.size} reached · $active active"
+    }
+}
+
 @Composable
 internal fun GoalsCard(
     goals: List<GoalProgress>,
@@ -155,26 +170,71 @@ internal fun GoalsCard(
     onAddGoal: () -> Unit,
     onOpenGoal: (GoalProgress) -> Unit
 ) {
-    val accent = LocalSplitAccent.current
+    val reducedMotion = LocalReducedMotion.current
+    val haptic = LocalHapticFeedback.current
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val hasGoals = goals.isNotEmpty()
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
+        label = "goalsChevronRotation"
+    )
     LiquidGlassSurface(shape = SculptShapes.CardRadius, elevation = 6.dp) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(16.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Goals",
-                    style = SculptText.CardTitle,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                if (goals.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(SculptShapes.InnerThumbRadius)
+                    .then(
+                        if (hasGoals) {
+                            Modifier.clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                expanded = !expanded
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Goals",
+                        style = SculptText.CardTitle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (hasGoals) {
+                        Text(
+                            text = goalsSummary(goals),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (hasGoals) {
                     SculptActionPill(label = "New goal", icon = Icons.Rounded.Add, onClick = onAddGoal)
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = if (expanded) "Collapse goals" else "Expand goals",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .graphicsLayer { rotationZ = chevronRotation }
+                    )
                 }
             }
-            if (goals.isEmpty()) {
+            if (!hasGoals) {
+                Spacer(modifier = Modifier.height(12.dp))
                 SculptEmptyState(
                     icon = Icons.Rounded.Flag,
                     title = "Give a lift a finish line",
@@ -184,11 +244,24 @@ internal fun GoalsCard(
                     compact = true
                 )
             } else {
-                goals.forEachIndexed { index, progress ->
-                    if (index > 0) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                AnimatedVisibility(
+                    visible = expanded,
+                    enter = SculptMotion.expandRevealEnter(reducedMotion),
+                    exit = SculptMotion.expandRevealExit(reducedMotion)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        goals.forEachIndexed { index, progress ->
+                            if (index > 0) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                            }
+                            GoalRow(progress = progress, weightUnit = weightUnit, onClick = { onOpenGoal(progress) })
+                        }
                     }
-                    GoalRow(progress = progress, weightUnit = weightUnit, onClick = { onOpenGoal(progress) })
                 }
             }
         }
