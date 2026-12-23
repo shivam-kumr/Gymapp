@@ -46,7 +46,7 @@ Generated using ECC skills: `frontend-design-direction`, `design-system`, `make-
 | **Priority / Must** | `#D64550` / `#C97A16` | `#FFF4E0` | `#332611` | Bold "MUST PERFORM" badge from PDF 1 |
 
 ## 3. Typography & Hierarchy
-Pick the role, not a size: `SculptText` in `designsystem/theme/Type.kt` (Plus Jakarta Sans).
+Pick the role, not a size: `SculptText` in `designsystem/theme/Type.kt`. Everything is Plus Jakarta Sans except `ScreenTitle`, which is Sora (the dishé brand face) so the brand carries through the app. Keep exercise names, numbers, buttons, sheet titles and body text in Plus Jakarta Sans: Sora is wider and its digits are harder to scan mid-set.
 
 | Role | Size | For |
 |---|---|---|
@@ -76,7 +76,7 @@ Pick the role, not a size: `SculptText` in `designsystem/theme/Type.kt` (Plus Ja
 The scratch card, the cards on the Perks tab and the fun comparison after a workout are meant to feel cute and girlie, so they have their own look and stay light in dark mode: gingham, a scalloped card, the peach with a bow, Mochiy Pop One headings and Gaegu love notes. Every card sits on its own pastel. Drawings and the seven looks (`PerkLook`, shuffled at each app start, never the same for neighbours on the path) are in `designsystem/components/PerkArt.kt`, shared with the picture she sends. Don't use these fonts or colours elsewhere.
 
 ### The dishé brand is the other exception
-The app is called **dishé** (ದಿಶೆ, "direction"). The brand lives in `designsystem/brand/DisheBrand.kt` and is used only for the launcher icon, the Android 12+ splash icon and the first page of the welcome (`DisheWelcomePage`): carbon `#15171B`, coral `#FF6B57`, sand `#F2E6D8`, ember `#D2412E` (Kannada on light), stone `#B9B3AB`; "dishé" in Sora 800, ದಿಶೆ in Baloo Tamma 2 Bold (both bundled, so Kannada renders offline). The mark is the "growing plates": start ring → sand plate → coral goal plate along a dotted path, and the same mark is the icon (`res/drawable/ic_launcher_foreground.xml`) and the logo (`DisheMark`). Keep the two in step. The rest of the app keeps the studio look above.
+The app is called **dishé** (ದಿಶೆ, "direction"). The brand lives in `designsystem/brand/DisheBrand.kt` and is used for the launcher icon, the Android 12+ splash icon, the first page of the welcome (`DisheWelcomePage`), the About page (`DisheAboutPage`) and screen titles (Sora only): carbon `#15171B`, coral `#FF6B57`, sand `#F2E6D8`, ember `#D2412E` (Kannada on light), stone `#B9B3AB`; "dishé" in Sora 800 with the é in coral (`DisheBrand.wordmark()`), ದಿಶೆ in Baloo Tamma 2 Bold (both bundled, so Kannada renders offline). The mark is the "growing plates": start ring → sand plate → coral goal plate along a dotted path, and the same mark is the icon (`res/drawable/ic_launcher_foreground.xml`) and the logo (`DisheMark`). Keep the two in step. The rest of the app keeps the studio look above.
 
 ## 5. Motion Tokens (`motion-foundations` adapted for Compose)
 - **Day Theme Morph (`Pull ↔ Push ↔ Peach`):** `animateColorAsState(tween(280, FastOutSlowInEasing))`

@@ -1,6 +1,5 @@
 package com.sculptflow.app.presentation.onboarding
 
-import android.app.Activity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -23,25 +22,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.PathMeasure
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -53,9 +40,10 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import com.sculptflow.app.designsystem.brand.DisheBrand
+import com.sculptflow.app.designsystem.brand.DisheLightSystemBarIcons
 import com.sculptflow.app.designsystem.brand.DisheMark
+import com.sculptflow.app.designsystem.brand.drawDisheRisingPath
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.sculptPressScale
 
@@ -73,7 +61,7 @@ fun DisheWelcomePage(
     onRestoreFromBackup: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    LightSystemBarIconsWhileShowing()
+    DisheLightSystemBarIcons()
     val reducedMotion = LocalReducedMotion.current
     val pathProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
     LaunchedEffect(reducedMotion) {
@@ -108,7 +96,7 @@ fun DisheWelcomePage(
                         .fillMaxWidth()
                         .height(pathHeight)
                 ) {
-                    drawRisingPath(pathProgress.value)
+                    drawDisheRisingPath(pathProgress.value)
                 }
                 DisheMark(
                     contentDescription = null,
@@ -124,7 +112,7 @@ fun DisheWelcomePage(
                     .padding(start = 32.dp, end = 32.dp, bottom = 32.dp)
             ) {
                 Text(
-                    text = DisheBrand.NAME,
+                    text = DisheBrand.wordmark(),
                     style = TextStyle(
                         fontFamily = DisheBrand.Sora,
                         fontWeight = FontWeight.ExtraBold,
@@ -207,82 +195,6 @@ fun DisheWelcomePage(
                         )
                     }
                 }
-            }
-        }
-    }
-}
-
-/**
- * The rising path from the design, drawn in its 390 × 440 box and stretched to fit:
- * a dotted sand line to the far summit, a coral line up to the goal plate, and
- * three milestones (passed, goal, next).
- */
-private fun DrawScope.drawRisingPath(progress: Float) {
-    val sx = size.width / 390f
-    val sy = size.height / 440f
-    val s = minOf(sx, sy)
-    fun p(x: Float, y: Float) = Offset(x * sx, y * sy)
-
-    // M-10 410 C 80 410, 90 300, 170 280 S 250 180, 300 150 S 360 70, 352 46
-    val full = Path().apply {
-        moveTo(-10f * sx, 410f * sy)
-        cubicTo(80f * sx, 410f * sy, 90f * sx, 300f * sy, 170f * sx, 280f * sy)
-        cubicTo(250f * sx, 260f * sy, 250f * sx, 180f * sy, 300f * sx, 150f * sy)
-        cubicTo(350f * sx, 120f * sy, 360f * sx, 70f * sy, 352f * sx, 46f * sy)
-    }
-    // M-10 410 C 80 410, 90 300, 170 280 S 250 180, 286 158
-    val travelled = Path().apply {
-        moveTo(-10f * sx, 410f * sy)
-        cubicTo(80f * sx, 410f * sy, 90f * sx, 300f * sy, 170f * sx, 280f * sy)
-        cubicTo(250f * sx, 260f * sy, 250f * sx, 180f * sy, 286f * sx, 158f * sy)
-    }
-
-    drawPath(
-        path = full,
-        color = DisheBrand.Sand.copy(alpha = 0.55f),
-        style = Stroke(
-            width = 2.5f * s,
-            cap = StrokeCap.Round,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(1f * s, 9f * s))
-        )
-    )
-
-    val shown = if (progress >= 1f) {
-        travelled
-    } else {
-        val measure = PathMeasure().apply { setPath(travelled, false) }
-        Path().also { measure.getSegment(0f, measure.length * progress, it, true) }
-    }
-    drawPath(path = shown, color = DisheBrand.Coral, style = Stroke(width = 3.5f * s, cap = StrokeCap.Round))
-
-    fun milestone(center: Offset, radius: Float) {
-        drawCircle(color = DisheBrand.Carbon, radius = radius * s, center = center)
-        drawCircle(color = DisheBrand.Sand, radius = radius * s, center = center, style = Stroke(width = 2.5f * s))
-    }
-    milestone(p(170f, 280f), 6f)
-    milestone(p(352f, 46f), 7f)
-    // The goal plate arrives with the line.
-    val goalAlpha = ((progress - 0.85f) / 0.15f).coerceIn(0f, 1f)
-    drawCircle(color = DisheBrand.Coral.copy(alpha = goalAlpha), radius = 11f * s, center = p(286f, 158f))
-}
-
-@Composable
-private fun LightSystemBarIconsWhileShowing() {
-    val view = LocalView.current
-    if (view.isInEditMode) return
-    val window = (view.context as? Activity)?.window ?: return
-    val themeIsDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    SideEffect {
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
-    }
-    DisposableEffect(window, themeIsDark) {
-        onDispose {
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !themeIsDark
-                isAppearanceLightNavigationBars = !themeIsDark
             }
         }
     }

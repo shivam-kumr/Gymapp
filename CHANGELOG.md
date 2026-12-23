@@ -8,12 +8,18 @@
 - **New welcome page.** First open starts on a carbon screen with the rising path line, the mark, "dishé" in Sora, ದಿಶೆ in Baloo Tamma 2 and "Your direction. Your journey." The path draws itself in (it appears at once with reduced motion on).
   - **Start your journey** opens the short tour as before (with the kg or lbs choice).
   - **Restore from backup** picks a backup file and restores it straight away (older Sculpt & Peach backups work), then opens the app. A file that isn't a backup keeps her on the welcome page with a short note.
+- **The wordmark has a coral é.** "dish" in sand and the é in coral, on the welcome page and the About page.
+- **A new About page, for Disha.** More → About dishé opens a full brand page (carbon, the rising path, the growing plates mark) with a note for Disha in a centred editorial layout: "For Disha.", "You are the direction behind Dishé.", the note, ನಿನಗಾಗಿ ♡ and "For you, always." It replaces the old About dialog. Close with the × or Back.
+- **Screen titles are now in Sora**, the brand face: Train's day title ("Push Day"), Calendar, Progress, More, Form library, Body check-in and the titles of the three tour pages. Everything else (exercise names, sets, weights, buttons, sheet titles, body text) stays Plus Jakarta Sans.
 - **Backups are now saved as `dishe_backup_<date>.json`.**
 - Sora and Baloo Tamma 2 are bundled (SIL Open Font License, in `third_party/`), so the Kannada looks the same on every phone, offline.
 
 ### Unchanged on purpose
 - The package id (`com.sculptflow.app`), the database and backups are untouched, so updating keeps all her history.
-- The rest of the app keeps its current look; the brand colours are only on the icon, splash and welcome page (see `DESIGN.md`).
+- The rest of the app keeps its current look; the brand colours are only on the icon, splash, welcome page and About page (see `DESIGN.md`).
+
+### For checking
+- The welcome page only shows on a phone with no workouts. To see it on a phone that has history, without clearing anything: `adb shell am start -S -n com.sculptflow.app/.MainActivity --ez dishe_preview_welcome true`. In the preview, Restore and the kg/lbs choice do nothing, and closing it changes no settings.
 
 ## 0.9.1 — Fixes from the 0.9.0 phone check
 

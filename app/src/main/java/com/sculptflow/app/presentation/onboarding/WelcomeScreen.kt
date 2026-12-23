@@ -68,6 +68,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.sculptflow.app.designsystem.brand.DisheBrand
+import com.sculptflow.app.designsystem.theme.SculptText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -285,7 +286,7 @@ private fun WelcomePage(
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineLarge,
+            style = SculptText.ScreenTitle,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center
         )

@@ -134,13 +134,13 @@ fun MoreScreen(
     onNotify: (String) -> Unit,
     onOpenBodyCheckIn: () -> Unit,
     onOpenFormLibrary: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenAbout: () -> Unit = {}
 ) {
     val accent = LocalSplitAccent.current
     val reducedMotion = LocalReducedMotion.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var showAboutDialog by remember { mutableStateOf(false) }
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
     var showRestEditor by remember { mutableStateOf(false) }
     var showProfileSheet by remember { mutableStateOf(false) }
@@ -868,7 +868,7 @@ fun MoreScreen(
                     title = "About dishé",
                     subtitle = appVersionLabel,
                     accentColor = accent.primary,
-                    onClick = { showAboutDialog = true }
+                    onClick = onOpenAbout
                 )
             }
         }
@@ -933,23 +933,6 @@ fun MoreScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingRestoreJson = null }) { Text("Cancel") }
-            }
-        )
-    }
-
-    if (showAboutDialog) {
-        AlertDialog(
-            onDismissRequest = { showAboutDialog = false },
-            title = { Text("dishé  ·  ದಿಶೆ", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    "Personal gym tracker featuring Pull / Push / Legs & Peach / Cardio / Stretch routines, " +
-                        "inline per-set logging, muscle balance & body overview charts, " +
-                        "optional progress photos, lock-screen rest timers, 3 monthly streak freezes, and milestone rewards."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showAboutDialog = false }) { Text("Done") }
             }
         )
     }

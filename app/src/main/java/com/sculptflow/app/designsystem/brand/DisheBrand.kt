@@ -11,9 +11,13 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import com.sculptflow.app.R
 
 /**
@@ -46,6 +50,15 @@ object DisheBrand {
     const val NAME_KANNADA = "ದಿಶೆ"
     const val TAGLINE_FIRST = "Your direction."
     const val TAGLINE_SECOND = "Your journey."
+
+    /**
+     * The wordmark as drawn: "dish" in [base] and the é in coral. Use it wherever the app shows
+     * the name large (welcome page, About). Small system text (notifications, widgets) stays plain.
+     */
+    fun wordmark(base: Color = Sand, accent: Color = Coral): AnnotatedString = buildAnnotatedString {
+        withStyle(SpanStyle(color = base)) { append("dish") }
+        withStyle(SpanStyle(color = accent)) { append("é") }
+    }
 }
 
 private data class Plate(val cx: Float, val cy: Float, val outer: Float, val hole: Float, val goal: Boolean)

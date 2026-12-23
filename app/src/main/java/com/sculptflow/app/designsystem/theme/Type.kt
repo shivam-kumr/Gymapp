@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.sculptflow.app.R
+import com.sculptflow.app.designsystem.brand.DisheBrand
 
 /**
  * Plus Jakarta Sans (SIL Open Font License, see third_party/plus-jakarta-sans/OFL.txt) is the
@@ -157,8 +158,14 @@ val TabularDisplayStyle = TextStyle(
  * row names instead of picking a size.
  */
 object SculptText {
-    /** The name of a screen. */
-    val ScreenTitle = SculptTypography.headlineLarge
+    /**
+     * The name of a screen ("Push Day", "Progress", "More"...). Set in Sora, the dishé brand face,
+     * so the brand carries through the app; everything else stays Plus Jakarta Sans (DESIGN.md).
+     */
+    val ScreenTitle = SculptTypography.headlineLarge.copy(
+        fontFamily = DisheBrand.Sora,
+        letterSpacing = (-0.5).sp
+    )
     /** The first line of a bottom sheet. */
     val SheetTitle = SculptTypography.headlineSmall.copy(fontWeight = FontWeight.Bold)
     /** A heading above a group of cards. */

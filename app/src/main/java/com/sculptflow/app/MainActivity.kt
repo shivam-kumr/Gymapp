@@ -83,6 +83,7 @@ import com.sculptflow.app.presentation.library.LibraryScreen
 import com.sculptflow.app.presentation.library.LibraryViewModel
 import com.sculptflow.app.presentation.more.BodyCheckInScreen
 import com.sculptflow.app.presentation.more.MoreEffect
+import com.sculptflow.app.presentation.more.DisheAboutPage
 import com.sculptflow.app.presentation.more.MoreScreen
 import com.sculptflow.app.presentation.more.MoreViewModel
 import com.sculptflow.app.presentation.progress.ProgressEvent
@@ -127,6 +128,9 @@ import java.time.LocalDateTime
 @Serializable data object LiveWorkoutRoute
 
 class MainActivity : ComponentActivity() {
+    /** Bumped by the welcome preview intent (see [EXTRA_PREVIEW_WELCOME]). */
+    private val previewWelcomeRequests = mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -134,6 +138,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             handleLiveWorkoutIntent(intent)
             handleWidgetIntent(intent)
+            handlePreviewWelcomeIntent(intent)
         }
         // The window behind the first frame follows the app's own theme, not only the phone's.
         val dark = when (container.preferencesStore.state.value.themeMode) {
@@ -146,7 +151,10 @@ class MainActivity : ComponentActivity() {
             window.setBackgroundDrawable(ColorDrawable(canvas.toArgb()))
         }
         setContent {
-            SculptFlowRoot(container = container)
+            SculptFlowRoot(
+                container = container,
+                previewWelcomeRequest = previewWelcomeRequests.intValue
+            )
         }
     }
 
@@ -154,6 +162,19 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         handleLiveWorkoutIntent(intent)
         handleWidgetIntent(intent)
+        handlePreviewWelcomeIntent(intent)
+    }
+
+    /**
+     * Shows the welcome page again on a phone that already has workouts, to check the brand page
+     * without clearing data. Started from a computer:
+     * adb shell am start -n com.sculptflow.app/.MainActivity --ez dishe_preview_welcome true
+     * The preview changes nothing: restore and the kg/lbs choice are switched off while it shows.
+     */
+    private fun handlePreviewWelcomeIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_PREVIEW_WELCOME, false) != true) return
+        intent.removeExtra(EXTRA_PREVIEW_WELCOME)
+        previewWelcomeRequests.intValue += 1
     }
 
     /**
@@ -184,6 +205,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_DAY_TYPE = "day_type"
+        const val EXTRA_PREVIEW_WELCOME = "dishe_preview_welcome"
     }
 
     /** A tap on the live workout notification (or its Edit button) opens the workout here. */
@@ -195,7 +217,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SculptFlowRoot(container: AppContainer) {
+private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int = 0) {
     val trainViewModel: TrainViewModel = viewModel(factory = TrainViewModel.Factory(container))
     val calendarViewModel: CalendarViewModel = viewModel(factory = CalendarViewModel.Factory(container))
     val progressViewModel: ProgressViewModel = viewModel(factory = ProgressViewModel.Factory(container))
@@ -229,9 +251,11 @@ private fun SculptFlowRoot(container: AppContainer) {
     var pendingRecord by remember { mutableStateOf<PersonalRecordHit?>(null) }
     // null = still checking; first open only shows the welcome to people with no workouts yet.
     var showWelcome by remember { mutableStateOf<Boolean?>(null) }
+    // A preview of the welcome page on a phone that has history (adb intent): changes nothing.
+    var welcomePreview by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val prefs = container.preferencesStore.state.value
-        showWelcome = if (prefs.hasSeenWelcome) {
+        val firstOpen = if (prefs.hasSeenWelcome) {
             false
         } else {
             val hasHistory = runCatching { container.workoutLogRepository.getAllLogsOnce().isNotEmpty() }
@@ -239,6 +263,19 @@ private fun SculptFlowRoot(container: AppContainer) {
             if (hasHistory) container.preferencesStore.markWelcomeSeen()
             !hasHistory
         }
+        if (!welcomePreview) showWelcome = firstOpen
+    }
+    LaunchedEffect(previewWelcomeRequest) {
+        if (previewWelcomeRequest > 0) {
+            welcomePreview = true
+            showWelcome = true
+        }
+    }
+    var showAbout by remember { mutableStateOf(false) }
+    val appVersionLabel = remember(context) {
+        runCatching {
+            "v" + (context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "")
+        }.getOrDefault("")
     }
     var askedNotificationPermission by remember { mutableStateOf(false) }
     var checkInInitialMetric by remember { mutableStateOf<BodyMetricType?>(null) }
@@ -636,7 +673,8 @@ private fun SculptFlowRoot(container: AppContainer) {
                             onOpenFormLibrary = {
                                 libraryViewModel.onEvent(LibraryEvent.SetTargetRoutineDay(null))
                                 navController.navigate(LibraryRoute)
-                            }
+                            },
+                            onOpenAbout = { showAbout = true }
                         )
                     }
                     composable<BodyCheckInRoute> {
@@ -778,7 +816,8 @@ private fun SculptFlowRoot(container: AppContainer) {
                     }
                 ) {
                     val finishWelcome = {
-                        container.preferencesStore.markWelcomeSeen()
+                        if (!welcomePreview) container.preferencesStore.markWelcomeSeen()
+                        welcomePreview = false
                         showWelcome = false
                     }
                     BackHandler(onBack = finishWelcome)
@@ -789,12 +828,20 @@ private fun SculptFlowRoot(container: AppContainer) {
                     ) {
                         WelcomeScreen(
                             weightUnit = moreState.weightUnit,
-                            onSelectWeightUnit = { unit -> moreViewModel.onEvent(MoreEvent.SetWeightUnit(unit)) },
+                            onSelectWeightUnit = { unit ->
+                                if (!welcomePreview) moreViewModel.onEvent(MoreEvent.SetWeightUnit(unit))
+                            },
                             onRestoreBackup = { raw ->
                                 // First open has no workouts yet, so there is nothing to replace and no confirm step.
                                 // The result (restored counts, or why it failed) shows as a message in the app.
                                 // A file that isn't a backup keeps her on the welcome page with a short note.
-                                if (raw != null && WorkoutBackupCodec.decodeFull(raw).isSuccess) {
+                                if (welcomePreview) {
+                                    Toast.makeText(
+                                        context,
+                                        "This is a preview, so restore is off. Nothing was changed.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                } else if (raw != null && WorkoutBackupCodec.decodeFull(raw).isSuccess) {
                                     moreViewModel.restoreBackupJson(raw)
                                     finishWelcome()
                                 } else {
@@ -806,6 +853,25 @@ private fun SculptFlowRoot(container: AppContainer) {
                                 }
                             },
                             onDone = finishWelcome
+                        )
+                    }
+                }
+
+                // More → About dishé: the brand page with the note for Disha, over everything.
+                AnimatedVisibility(
+                    visible = showAbout,
+                    enter = fadeIn(SculptMotion.fastTween(reducedMotion)),
+                    exit = fadeOut(SculptMotion.fastExitTween(reducedMotion))
+                ) {
+                    BackHandler { showAbout = false }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(Unit) { detectTapGestures { } }
+                    ) {
+                        DisheAboutPage(
+                            versionLabel = appVersionLabel,
+                            onClose = { showAbout = false }
                         )
                     }
                 }
