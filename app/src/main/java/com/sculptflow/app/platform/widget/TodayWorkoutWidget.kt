@@ -245,7 +245,7 @@ private fun WidgetContent(snapshot: TodayWidgetSnapshot?) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Sculpt & Peach",
+                    text = "dishé",
                     style = TextStyle(color = WidgetColors.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 )
                 Text(

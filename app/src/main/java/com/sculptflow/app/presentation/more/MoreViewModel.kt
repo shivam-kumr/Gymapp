@@ -307,7 +307,7 @@ class MoreViewModel(
                 },
                 onFailure = {
                     _effects.emit(
-                        MoreEffect.StatusMessage("Backup file couldn't be read. Use a valid Sculpt & Peach JSON.")
+                        MoreEffect.StatusMessage("Backup file couldn't be read. Use a dishé backup file (older Sculpt & Peach backups work too).")
                     )
                 }
             )

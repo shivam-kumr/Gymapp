@@ -37,7 +37,7 @@ object WorkoutShareHelper {
                 type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(Intent.EXTRA_TEXT, buildRecapMessage(recap))
-                putExtra(Intent.EXTRA_SUBJECT, "Sculpt & Peach Workout Complete: ${recap.dayType.label}")
+                putExtra(Intent.EXTRA_SUBJECT, "dishé workout complete: ${recap.dayType.label}")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }.getOrElse {
@@ -54,7 +54,7 @@ object WorkoutShareHelper {
     }
 
     private fun buildRecapMessage(recap: WorkoutCompletionRecap): String = buildString {
-        append("Completed ${recap.dayType.label} on Sculpt & Peach!")
+        append("Completed ${recap.dayType.label} on dishé!")
         append(" • ${recap.completedCount} exercises")
         if (recap.totalVolumeKg > 0.0) {
             append(" • ${recap.totalVolumeKg.roundToInt()} kg volume")

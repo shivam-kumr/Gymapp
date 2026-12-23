@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.10.0 — The app is now dishé
+
+### New
+- **New name: dishé** (ದಿಶೆ, "direction"). It shows under the icon, in the About screen, the lock-screen notification, the Today widget, the streak widget's name, shared workouts and perk pictures, and the Health Connect page.
+- **New icon: growing plates.** Three plates that grow along a dotted path to a coral goal plate, on carbon. Adaptive icon with a themed (Material You) layer for Android 13+, and the same mark on the Android 12+ splash.
+- **New welcome page.** First open starts on a carbon screen with the rising path line, the mark, "dishé" in Sora, ದಿಶೆ in Baloo Tamma 2 and "Your direction. Your journey." The path draws itself in (it appears at once with reduced motion on).
+  - **Start your journey** opens the short tour as before (with the kg or lbs choice).
+  - **Restore from backup** picks a backup file and restores it straight away (older Sculpt & Peach backups work), then opens the app. A file that isn't a backup keeps her on the welcome page with a short note.
+- **Backups are now saved as `dishe_backup_<date>.json`.**
+- Sora and Baloo Tamma 2 are bundled (SIL Open Font License, in `third_party/`), so the Kannada looks the same on every phone, offline.
+
+### Unchanged on purpose
+- The package id (`com.sculptflow.app`), the database and backups are untouched, so updating keeps all her history.
+- The rest of the app keeps its current look; the brand colours are only on the icon, splash and welcome page (see `DESIGN.md`).
+
 ## 0.9.1 — Fixes from the 0.9.0 phone check
 
 ### New

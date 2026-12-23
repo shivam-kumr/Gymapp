@@ -3,6 +3,8 @@
     <!-- Matches SculptPalette.CanvasLight so the window never flashes a different colour at launch. -->
     <color name="sculpt_canvas">#FFF6F7F9</color>
     <color name="sculpt_brand_peach">#FFE86F48</color>
+    <!-- dishé brand: carbon behind the growing plates mark (launcher icon and Android 12+ splash). -->
+    <color name="dishe_carbon">#FF15171B</color>
     <!-- "Today" widget (SculptPalette light surfaces; the night file has the dark ones). -->
     <color name="widget_surface">#FFFFFFFF</color>
     <color name="widget_ink">#FF14171F</color>

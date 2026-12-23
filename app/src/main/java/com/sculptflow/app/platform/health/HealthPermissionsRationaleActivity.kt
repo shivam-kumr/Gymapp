@@ -75,12 +75,12 @@ private fun HealthPrivacyPage(onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Text(
-            text = "Steps and sleep in Sculpt & Peach",
+            text = "Steps and sleep in dishé",
             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onBackground
         )
         Text(
-            text = "Sculpt & Peach can read your daily steps and sleep from Health Connect so your " +
+            text = "dishé can read your daily steps and sleep from Health Connect so your " +
                 "Progress tab can show them next to your training. It's off until you turn it on.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant

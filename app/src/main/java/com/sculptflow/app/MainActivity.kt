@@ -6,6 +6,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.sculptflow.app.data.backup.WorkoutBackupCodec
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -788,6 +790,21 @@ private fun SculptFlowRoot(container: AppContainer) {
                         WelcomeScreen(
                             weightUnit = moreState.weightUnit,
                             onSelectWeightUnit = { unit -> moreViewModel.onEvent(MoreEvent.SetWeightUnit(unit)) },
+                            onRestoreBackup = { raw ->
+                                // First open has no workouts yet, so there is nothing to replace and no confirm step.
+                                // The result (restored counts, or why it failed) shows as a message in the app.
+                                // A file that isn't a backup keeps her on the welcome page with a short note.
+                                if (raw != null && WorkoutBackupCodec.decodeFull(raw).isSuccess) {
+                                    moreViewModel.restoreBackupJson(raw)
+                                    finishWelcome()
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "That file isn't a dishé backup. Try another one.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            },
                             onDone = finishWelcome
                         )
                     }

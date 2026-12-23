@@ -843,7 +843,7 @@ fun MoreScreen(
                     },
                     accentColor = accent.primary,
                     onClick = {
-                        exportLauncher.launch("sculpt_peach_backup_${LocalDate.now()}.json")
+                        exportLauncher.launch("dishe_backup_${LocalDate.now()}.json")
                     }
                 )
 
@@ -865,7 +865,7 @@ fun MoreScreen(
             SettingsSectionBlock(title = "About") {
                 SettingsRowItem(
                     icon = Icons.Rounded.Info,
-                    title = "About Sculpt & Peach",
+                    title = "About dishé",
                     subtitle = appVersionLabel,
                     accentColor = accent.primary,
                     onClick = { showAboutDialog = true }
@@ -940,7 +940,7 @@ fun MoreScreen(
     if (showAboutDialog) {
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
-            title = { Text("Sculpt & Peach", fontWeight = FontWeight.Bold) },
+            title = { Text("dishé  ·  ದಿಶೆ", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     "Personal gym tracker featuring Pull / Push / Legs & Peach / Cardio / Stretch routines, " +

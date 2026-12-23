@@ -50,7 +50,7 @@ class RestTimerService : Service() {
         } else {
             NotificationCompat.Builder(this, CHANNEL_ONGOING)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle("Sculpt & Peach")
+                .setContentTitle("dishé")
                 .setSilent(true)
                 .build()
         }

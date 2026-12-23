@@ -59,6 +59,12 @@ class SwapPickerFlowTest {
     @Test
     fun suggestionsThenAnyExerciseFromTheLibrary() {
         settle(1_000L)
+        // The dishé welcome page comes first; "Start your journey" opens the tour with "Skip".
+        if (rule.onAllNodesWithText("Start your journey").fetchSemanticsNodes().isNotEmpty()) {
+            rule.onNodeWithText("Start your journey").performClick()
+            rule.mainClock.advanceTimeBy(500L)
+            rule.waitForIdle()
+        }
         if (rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()) {
             rule.onNodeWithText("Skip").performClick()
             settle()

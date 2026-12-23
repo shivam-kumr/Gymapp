@@ -84,7 +84,7 @@ object PerkShareHelper {
         val headingFront = text(heading, R.font.mochiy_pop_one, 28f, look.deep)
         val title = text(perk.title, R.font.mochiy_pop_one, 21f, look.deep)
         val note = text(perk.subtitle, R.font.gaegu_bold, 21f, look.ink)
-        val brand = text("Sculpt & Peach", R.font.mochiy_pop_one, 14f, look.ink)
+        val brand = text("dishé", R.font.sora_extrabold, 14f, look.ink)
 
         val headingTop = 24 * unit
         val peachTop = headingTop + headingFront.height + 12 * unit

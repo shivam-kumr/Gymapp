@@ -57,14 +57,88 @@ import com.sculptflow.app.designsystem.theme.sculptPressScale
 import com.sculptflow.domain.model.MuscleGroup
 import com.sculptflow.domain.model.WeightUnit
 import kotlinx.coroutines.launch
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.sculptflow.app.designsystem.brand.DisheBrand
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * First open: three short pages that show (not tell) the loop the whole app is built on —
+ * First open. It starts on the dishé welcome (brand page) with two ways in:
+ * "Start your journey" goes to the short tour below, "Restore from backup" picks a backup
+ * file and hands it to [onRestoreBackup] (null when the file couldn't be read).
+ *
+ * The tour is three short pages that show (not tell) the loop the whole app is built on —
  * plan today's split, log it one-handed, watch the progress — and one real choice (kg or lbs).
  * Each page previews the actual components she will meet later, so nothing feels new twice.
  */
 @Composable
 fun WelcomeScreen(
+    weightUnit: WeightUnit,
+    onSelectWeightUnit: (WeightUnit) -> Unit,
+    onRestoreBackup: (String?) -> Unit,
+    onDone: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
+    var showTour by rememberSaveable { mutableStateOf(false) }
+
+    val restoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val raw = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            input.bufferedReader().readText()
+                        }
+                    }.getOrNull()
+                }
+                onRestoreBackup(raw)
+            }
+        }
+    }
+
+    // Back from the tour returns to the welcome page; back on the welcome page closes it (MainActivity).
+    BackHandler(enabled = showTour) { showTour = false }
+
+    AnimatedContent(
+        targetState = showTour,
+        transitionSpec = {
+            fadeIn(SculptMotion.normalTween(reducedMotion)) togetherWith
+                fadeOut(SculptMotion.fastExitTween(reducedMotion))
+        },
+        label = "welcomeStage"
+    ) { tour ->
+        if (tour) {
+            WelcomeTour(
+                weightUnit = weightUnit,
+                onSelectWeightUnit = onSelectWeightUnit,
+                onDone = onDone
+            )
+        } else {
+            DisheWelcomePage(
+                onStartJourney = { showTour = true },
+                onRestoreFromBackup = {
+                    restoreLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun WelcomeTour(
     weightUnit: WeightUnit,
     onSelectWeightUnit: (WeightUnit) -> Unit,
     onDone: () -> Unit
@@ -97,7 +171,7 @@ fun WelcomeScreen(
         ) { page ->
             when (page) {
                 0 -> WelcomePage(
-                    eyebrow = "Sculpt & Peach",
+                    eyebrow = DisheBrand.NAME,
                     title = "Your split, ready every day",
                     body = "Pull, Push, Legs & Peach, with stretching and rest-day cardio. Open the app and today's workout is already waiting."
                 ) {
