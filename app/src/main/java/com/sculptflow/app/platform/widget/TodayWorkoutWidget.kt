@@ -130,7 +130,7 @@ object TodayWidgetData {
         runCatching { TodayWorkoutWidget().updateAll(context.applicationContext) }
     }
 
-    private suspend fun build(container: AppContainer): TodayWidgetSnapshot {
+    internal suspend fun build(container: AppContainer): TodayWidgetSnapshot {
         val logs = container.workoutLogRepository.getAllLogsOnce()
         val today = LocalDate.now()
         val todayIso = today.toString()

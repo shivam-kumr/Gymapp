@@ -863,6 +863,7 @@ fun TrainScreen(
                         onStartTimer = { secs, label -> onEvent(TrainEvent.StartTimer(secs, label)) },
                         onOpenGuide = { onEvent(TrainEvent.OpenGuide(exercise)) },
                         swappedFromName = state.swappedOriginalByDisplayedId[exercise.id]?.name,
+                        flexEnabled = state.cycleFlexEnabled,
                         onOpenSwap = if (exercise.isPrePostStretch) null else {
                             { onEvent(TrainEvent.OpenSwapSheet(exercise)) }
                         },

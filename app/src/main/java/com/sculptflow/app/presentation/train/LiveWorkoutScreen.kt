@@ -78,6 +78,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -145,7 +147,9 @@ fun LiveWorkoutScreen(
     sessionStartedAtMs: Long?,
     onEvent: (TrainEvent) -> Unit,
     onMinimize: () -> Unit,
-    onFinish: () -> Unit
+    onFinish: () -> Unit,
+    /** Height of the bottom panel in pixels, 0 while it is hidden. */
+    onPanelHeightChange: (Int) -> Unit = {}
 ) {
     val accent = LocalSplitAccent.current
     val reducedMotion = LocalReducedMotion.current
@@ -295,7 +299,7 @@ fun LiveWorkoutScreen(
                 exerciseCount = exercises.size,
                 onMinimize = onMinimize,
                 onFinish = onFinish,
-                canFinish = state.hasLoggedWork
+                hasLoggedWork = state.hasLoggedWork
             )
 
             LiveProgressSegments(
@@ -350,7 +354,9 @@ fun LiveWorkoutScreen(
             if (!isTyping) {
                 val current = exercises[currentIndex]
                 val next = nextOpenIndex(currentIndex)
+                DisposableEffect(Unit) { onDispose { onPanelHeightChange(0) } }
                 LiveActionPanel(
+                    modifier = Modifier.onSizeChanged { onPanelHeightChange(it.height) },
                     exercise = current,
                     sets = setsOf(current),
                     target = targetOf(current),
@@ -483,7 +489,8 @@ private fun LiveActionPanel(
     onStartRest: () -> Unit,
     onNext: () -> Unit,
     onSkip: () -> Unit,
-    onFinish: () -> Unit
+    onFinish: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val accent = LocalSplitAccent.current
     val reducedMotion = LocalReducedMotion.current
@@ -494,7 +501,7 @@ private fun LiveActionPanel(
     val isFinishAction = isExerciseDone && nextExerciseName == null
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding()
@@ -676,7 +683,7 @@ private fun LiveHeader(
     sessionStartedAtMs: Long?,
     exerciseIndex: Int,
     exerciseCount: Int,
-    canFinish: Boolean,
+    hasLoggedWork: Boolean,
     onMinimize: () -> Unit,
     onFinish: () -> Unit
 ) {
@@ -732,8 +739,9 @@ private fun LiveHeader(
                 )
             }
         }
-        TextButton(onClick = onFinish, enabled = canFinish) {
-            Text("Finish", fontWeight = FontWeight.Bold)
+        // Always available, so a workout started by mistake can be ended. Nothing is saved then.
+        TextButton(onClick = onFinish) {
+            Text(if (hasLoggedWork) "Finish" else "End", fontWeight = FontWeight.Bold)
         }
     }
 }

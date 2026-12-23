@@ -60,6 +60,7 @@ internal fun LazyListScope.bodyCheckInSavePanelItem(
     enabledMetrics: Map<BodyMetricType, Boolean>,
     canonicalValues: Map<BodyMetricType, Double>,
     photoUriDraft: String?,
+    hasModifiedHeightProfile: Boolean,
     notesInput: String,
     accent: SplitAccent,
     onSelectTab: (CheckInPickerTab) -> Unit,
@@ -92,7 +93,12 @@ internal fun LazyListScope.bodyCheckInSavePanelItem(
 
                     if (activeTypes.isEmpty()) {
                         Text(
-                            text = "Nothing to save yet. Set a value above.",
+                            // Must agree with what enables the Save button.
+                            text = when {
+                                photoUriDraft != null -> "Your photo is ready to save. Measurements are optional."
+                                hasModifiedHeightProfile -> "Your profile changes are ready to save."
+                                else -> "Nothing to save yet. Set a value above or add a photo."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

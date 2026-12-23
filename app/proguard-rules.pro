@@ -6,3 +6,7 @@
 -keep,includedescriptorclasses class com.sculptflow.app.**$$serializer { *; }
 -keepclassmembers class com.sculptflow.app.** { *** Companion; }
 -keepclasseswithmembers class com.sculptflow.app.** { kotlinx.serialization.KSerializer serializer(...); }
+
+# WorkManager creates input mergers by class name. R8 full mode keeps the class but strips its
+# constructor, so every Glance session fails and the Today widget stays on its loading spinner.
+-keep class * extends androidx.work.InputMerger { <init>(); }

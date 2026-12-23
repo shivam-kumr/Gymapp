@@ -84,6 +84,8 @@ import com.sculptflow.domain.model.PreviousPerformanceHint
 import com.sculptflow.domain.model.WeightUnit
 import com.sculptflow.domain.model.WorkoutSetEntry
 import com.sculptflow.domain.model.isLikelyBarbellOrRack
+import com.sculptflow.domain.usecase.SetTarget
+import com.sculptflow.domain.usecase.SetTargetPlanner
 import java.util.Locale
 
 /**
@@ -104,6 +106,8 @@ fun ExerciseWorkoutCard(
     onOpenGuide: () -> Unit,
     modifier: Modifier = Modifier,
     swappedFromName: String? = null,
+    /** Cycle-aware easing, so open sets are planned exactly as in the live workout. */
+    flexEnabled: Boolean = false,
     /** "Machine taken?": opens the swap sheet. Null hides the button. */
     onOpenSwap: (() -> Unit)? = null
 ) {
@@ -125,10 +129,11 @@ fun ExerciseWorkoutCard(
             existingDetail
         } else {
             val count = (logEntry?.completedSets ?: exercise.defaultSets).coerceIn(1, 8)
-            val baseWeight = logEntry?.weightKg ?: previousHint?.weightKg
+            // Open sets carry no numbers of their own: they show the plan ([setTarget]) until used.
+            val baseWeight = logEntry?.weightKg
             val baseReps = logEntry?.completedReps
                 ?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() }
-                ?: exercise.defaultReps.coerceAtLeast(1)
+                ?: if (isCompleted) exercise.defaultReps.coerceAtLeast(1) else null
             (1..count).map { num ->
                 WorkoutSetEntry(
                     setNumber = num,
@@ -138,6 +143,18 @@ fun ExerciseWorkoutCard(
                 )
             }
         }
+    }
+
+    // The same planner as the live workout and the notification, so all three show and log one number.
+    val setTarget = remember(exercise.id, seedSets, previousHint, flexEnabled, logEntry?.effort) {
+        SetTargetPlanner.targetFor(
+            previousWeightKg = previousHint?.weightKg,
+            previousRepsLabel = previousHint?.repsLabel,
+            defaultReps = exercise.defaultReps,
+            flexEnabled = flexEnabled,
+            effort = logEntry?.effort,
+            todaySets = seedSets
+        )
     }
 
     val cardBg by animateColorAsState(
@@ -405,6 +422,7 @@ fun ExerciseWorkoutCard(
                 InlineHevySetTable(
                     exercise = exercise,
                     sets = seedSets,
+                    target = setTarget,
                     previousHint = previousHint,
                     weightUnit = weightUnit,
                     accentColor = accent.primary,
@@ -424,7 +442,7 @@ fun ExerciseWorkoutCard(
 
     if (showPlateCalc) {
         val currentWeightKg = seedSets.mapNotNull { it.weightKg }.maxOrNull()
-            ?: previousHint?.weightKg
+            ?: setTarget.weightKg
             ?: 20.0
         BarbellPlateCalculatorSheet(
             targetWeightKg = currentWeightKg,
@@ -443,6 +461,7 @@ fun ExerciseWorkoutCard(
 private fun InlineHevySetTable(
     exercise: Exercise,
     sets: List<WorkoutSetEntry>,
+    target: SetTarget,
     previousHint: PreviousPerformanceHint?,
     weightUnit: WeightUnit,
     accentColor: Color,
@@ -634,8 +653,11 @@ private fun InlineHevySetTable(
             } else {
                 Color.Transparent
             }
-            val displayWeightText = remember(setRow.weightKg, weightUnit) {
-                setRow.weightKg?.takeIf { it > 0.0 }?.let { weightUnit.formatValue(it) } ?: "0"
+            // An open set she hasn't touched shows what it is planned at.
+            val shownWeightKg = setRow.weightKg ?: target.weightKg.takeIf { !setRow.isCompleted }
+            val shownReps = setRow.reps ?: target.reps
+            val displayWeightText = remember(shownWeightKg, weightUnit) {
+                shownWeightKg?.takeIf { it > 0.0 }?.let { weightUnit.formatValue(it) } ?: "0"
             }
             // The field owns what the user is typing. Saved values only flow back in when they
             // really differ (e.g. "copy last session"), never because of storage rounding, so
@@ -646,8 +668,12 @@ private fun InlineHevySetTable(
             // Values this field itself saved. A late database echo of an earlier keystroke
             // (e.g. "1" arriving after "10" was typed) must never overwrite newer typing.
             val sentWeightsKg = remember(exercise.id, index, weightUnit) { ArrayDeque<Double?>() }
-            LaunchedEffect(setRow.weightKg, weightUnit) {
-                val savedKg = setRow.weightKg?.takeIf { it > 0.0 }
+            LaunchedEffect(shownWeightKg, weightUnit) {
+                // She emptied the field to type a new number: don't refill it with the plan.
+                if (setRow.weightKg == null && sentWeightsKg.isNotEmpty() && sentWeightsKg.last() == null) {
+                    return@LaunchedEffect
+                }
+                val savedKg = shownWeightKg?.takeIf { it > 0.0 }
                 val isOwnEcho = sentWeightsKg.any { sent ->
                     val s = sent?.takeIf { it > 0.0 }
                     (s == null && savedKg == null) ||
@@ -668,13 +694,16 @@ private fun InlineHevySetTable(
                 }
             }
             var repsInput by remember(exercise.id, index) {
-                mutableStateOf((setRow.reps ?: exercise.defaultReps).toString())
+                mutableStateOf(shownReps.toString())
             }
             val sentReps = remember(exercise.id, index) { ArrayDeque<Int?>() }
-            LaunchedEffect(setRow.reps) {
-                val saved = setRow.reps
+            LaunchedEffect(shownReps) {
+                if (setRow.reps == null && sentReps.isNotEmpty() && sentReps.last() == null) {
+                    return@LaunchedEffect
+                }
+                val saved = shownReps
                 if (saved in sentReps) return@LaunchedEffect
-                if (saved != null && saved != repsInput.toIntOrNull()) {
+                if (saved != repsInput.toIntOrNull()) {
                     sentReps.clear()
                     repsInput = saved.toString()
                 }
@@ -759,7 +788,7 @@ private fun InlineHevySetTable(
                         .clickable {
                             SculptHaptics.completion(haptic, nowDone = !setRow.isCompleted)
                             val parsedKg = weightInput.replace(',', '.').toDoubleOrNull()?.let { weightUnit.toKg(it) }
-                            val parsedReps = repsInput.toIntOrNull() ?: exercise.defaultReps
+                            val parsedReps = repsInput.toIntOrNull() ?: target.reps
                             val nextDone = !setRow.isCompleted
                             val next = sets.mapIndexed { i, item ->
                                 if (i == index) {

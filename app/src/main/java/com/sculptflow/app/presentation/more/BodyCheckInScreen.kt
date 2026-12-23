@@ -461,6 +461,7 @@ fun BodyCheckInScreen(
             enabledMetrics = enabledMetrics,
             canonicalValues = canonicalValues,
             photoUriDraft = photoUriDraft,
+            hasModifiedHeightProfile = hasModifiedHeightProfile,
             notesInput = notesInput,
             accent = accent,
             onSelectTab = { tab -> activeTab = tab },

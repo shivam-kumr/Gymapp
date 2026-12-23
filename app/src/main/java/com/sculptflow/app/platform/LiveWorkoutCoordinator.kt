@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -116,7 +117,8 @@ class LiveWorkoutCoordinator(private val container: AppContainer) {
         }
         // The "Today" widget shows Resume while a session runs, so redraw it when one starts or ends.
         scope.launch {
-            _session.collect { _ ->
+            // Not for the initial "no session": the app already refreshes the widgets at launch.
+            _session.drop(1).collect { _ ->
                 runCatching { com.sculptflow.app.platform.widget.TodayWidgetData.refreshWidgets(appContext) }
             }
         }

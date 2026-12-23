@@ -133,6 +133,19 @@ object TodayWidgetPlanner {
         )
     }
 
+    /** The streak widget's one-line caption. "Done" only when every exercise in today's plan is. */
+    fun streakCaption(plan: TodayWidgetSnapshot, hasWorkoutActivity: Boolean, suggestedLabel: String): String =
+        when (plan.state) {
+            TodayWidgetSnapshot.State.REST_DAY -> "Rest Day Logged"
+            TodayWidgetSnapshot.State.FROZEN -> "Streak Freeze Active"
+            TodayWidgetSnapshot.State.DONE -> "${plan.dayType.label} Done"
+            else -> if (hasWorkoutActivity) {
+                "${plan.dayType.label} · ${plan.doneCount} of ${plan.exerciseCount}"
+            } else {
+                "Today: $suggestedLabel"
+            }
+        }
+
     private fun normalize(type: WorkoutDayType): WorkoutDayType = when (type) {
         WorkoutDayType.PEACH_A, WorkoutDayType.PEACH_B -> WorkoutDayType.LEGS
         else -> type

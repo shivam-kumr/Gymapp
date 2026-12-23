@@ -26,7 +26,9 @@ data class SwapOption(
  * Picks the 2–3 swaps to offer when a machine is taken, and carries her history over:
  *  1. the swap she has picked before for this exercise comes first ("Your usual swap");
  *  2. then alternatives she has her own numbers for, so she starts at a known weight;
- *  3. then the rest in the catalog's order (hand-picked swaps first, then same muscle).
+ *  3. then the rest in the repository's order (hand-picked swaps first, then same muscle).
+ *
+ * Stretches and mobility drills are never offered for a lift, whatever muscle they are tagged with.
  */
 object SwapSuggester {
 
@@ -45,6 +47,7 @@ object SwapSuggester {
             .asSequence()
             .filter { it.id != original.id && it.id !in excludeIds && !it.isPrePostStretch }
             .filter { (it.muscleGroup == MuscleGroup.CARDIO) == isCardio }
+            .filter { !SwapQuality.isMobilityDrill(it) || SwapQuality.isMobilityDrill(original) }
             .distinctBy { it.id }
             .toList()
         if (pool.isEmpty()) return emptyList()

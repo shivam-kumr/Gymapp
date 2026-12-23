@@ -157,4 +157,25 @@ class RecoveryAndWidgetTest {
         val log = DailyWorkoutLog(today.toString(), WorkoutDayType.PULL, emptyList(), status = SessionStatus.REST_DAY)
         assertEquals("Rest day", plan(log).title)
     }
+
+    @Test
+    fun `the streak widget says done only when the whole plan is done`() {
+        fun snapshot(state: TodayWidgetSnapshot.State, done: Int) = TodayWidgetSnapshot(
+            dateIso = "2026-12-23", state = state, dayType = WorkoutDayType.LEGS, title = "Legs", subtitle = "",
+            exerciseCount = 15, doneCount = done, upNext = emptyList(), streakDays = 1, actionLabel = ""
+        )
+        val label = WorkoutDayType.LEGS.label
+        assertEquals(
+            "$label · 0 of 15",
+            TodayWidgetPlanner.streakCaption(snapshot(TodayWidgetSnapshot.State.IN_PROGRESS, 0), true, "Pull Day")
+        )
+        assertEquals(
+            "$label Done",
+            TodayWidgetPlanner.streakCaption(snapshot(TodayWidgetSnapshot.State.DONE, 15), true, "Pull Day")
+        )
+        assertEquals(
+            "Today: Pull Day",
+            TodayWidgetPlanner.streakCaption(snapshot(TodayWidgetSnapshot.State.READY, 0), false, "Pull Day")
+        )
+    }
 }

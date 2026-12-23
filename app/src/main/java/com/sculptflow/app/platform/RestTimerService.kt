@@ -80,7 +80,13 @@ class RestTimerService : Service() {
         const val ACTION_OPEN_LIVE_WORKOUT = "com.sculptflow.app.action.OPEN_LIVE_WORKOUT"
         const val EXTRA_EXERCISE_ID = "exercise_id"
 
-        private const val CHANNEL_ONGOING = "rest_timer_ongoing"
+        /**
+         * Default importance, but with no sound or vibration: a low-importance channel is folded
+         * into the "silent" group on many phones, where the workout is easy to miss. A channel's
+         * importance can't be raised after it exists, so this is a new id and the old one goes.
+         */
+        private const val CHANNEL_ONGOING = "live_workout"
+        private const val CHANNEL_ONGOING_OLD = "rest_timer_ongoing"
         private const val CHANNEL_DONE = "rest_timer_done"
         private const val NOTIFICATION_ID_ACTIVE = 5001
         private const val NOTIFICATION_ID_DONE = 5002
@@ -95,13 +101,17 @@ class RestTimerService : Service() {
 
         fun ensureChannels(context: Context) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            manager.deleteNotificationChannel(CHANNEL_ONGOING_OLD)
             // Re-creating an existing channel only refreshes its name and description.
             manager.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ONGOING,
                     "Live workout",
-                    NotificationManager.IMPORTANCE_LOW
+                    NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                    enableLights(false)
                     description = "Your current set and rest countdown while the screen is locked"
                     setShowBadge(false)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -165,8 +175,9 @@ class RestTimerService : Service() {
                 .setContentText(content.text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(content.text))
                 .setOngoing(true)
+                // No setSilent here: it would send it back to the silent group. The channel has no
+                // sound or vibration, so updates stay quiet anyway.
                 .setOnlyAlertOnce(true)
-                .setSilent(true)
                 .setShowWhen(false)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 // The content is limited to the exercise, set, planned load and rest, so it is safe

@@ -47,4 +47,25 @@ class ExerciseSwapCatalogIntegrityTest {
             }
         }
     }
+
+    @Test
+    fun `every lift still has three real swaps once today's plan is taken out`() {
+        listOf(WorkoutDayType.PULL, WorkoutDayType.PUSH, WorkoutDayType.LEGS).forEach { day ->
+            val plan = repo.getExercisesForDay(day)
+            val planIds = plan.map { it.id }.toSet()
+            plan.filter { it.muscleGroup != com.sculptflow.domain.model.MuscleGroup.CARDIO }.forEach { lift ->
+                val options = com.sculptflow.domain.usecase.SwapSuggester.suggest(
+                    original = lift,
+                    candidates = repo.getSwapAlternatives(lift.id),
+                    logs = emptyList(),
+                    groupOf = { id -> repo.getExerciseById(id)?.prGroupId ?: id },
+                    originalHint = null,
+                    excludeIds = planIds
+                )
+                println("${lift.name} -> ${options.map { it.exercise.name }}")
+                assertEquals(3, options.size, "Too few swaps for ${lift.name}")
+                assertTrue(options.none { com.sculptflow.domain.usecase.SwapQuality.isMobilityDrill(it.exercise) })
+            }
+        }
+    }
 }

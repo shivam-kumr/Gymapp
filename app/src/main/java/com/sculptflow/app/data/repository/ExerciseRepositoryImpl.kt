@@ -10,6 +10,7 @@ import com.sculptflow.domain.model.SetMethodology
 import com.sculptflow.domain.model.TrainingTerm
 import com.sculptflow.domain.model.WorkoutDayType
 import com.sculptflow.domain.repository.ExerciseRepository
+import com.sculptflow.domain.usecase.SwapQuality
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -72,8 +73,13 @@ class ExerciseRepositoryImpl(
     private val cachedCatalogExercises: List<Exercise> by lazy {
         (allExercises + extraSwaps + allStretches + fittrExercises).distinctBy { it.id }
     }
-    private val swapCandidates: List<Exercise> by lazy {
-        (allExercises + extraSwaps + fittrExercises).filter { !it.isPrePostStretch }
+    // Ranked and cleaned once: Train asks for swaps every time its state changes.
+    private val swapCandidates: Map<MuscleGroup, List<Exercise>> by lazy {
+        (allExercises + extraSwaps + fittrExercises)
+            .filter { !it.isPrePostStretch && !SwapQuality.isMobilityDrill(it) }
+            .distinctBy { it.id }
+            .sortedBy { SwapQuality.rank(it) }
+            .groupBy { it.muscleGroup }
     }
 
     /** Forces the lazy catalog caches to load; call from a background thread. */
@@ -128,9 +134,8 @@ class ExerciseRepositoryImpl(
         val base = combinedMap[exerciseId] ?: return emptyList()
         val curatedIds = ExerciseSwapCatalog.swapIdsByExerciseId[exerciseId].orEmpty()
         val curated = curatedIds.mapNotNull { combinedMap[it] }.filter { it.id != exerciseId }
-        val sameMuscle = swapCandidates
-            .filter { it.id != exerciseId && it.muscleGroup == base.muscleGroup }
-        return (curated + sameMuscle).distinctBy { it.id }.take(5)
+        val sameMuscle = swapCandidates[base.muscleGroup].orEmpty().filter { it.id != exerciseId }
+        return (curated + sameMuscle).distinctBy { it.id }
     }
 
     override fun getTrainingTerms(): List<TrainingTerm> = StretchAndTermsSeed.trainingTerms

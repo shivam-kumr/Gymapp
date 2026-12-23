@@ -22,8 +22,8 @@ android {
         applicationId = "com.sculptflow.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.9.0"
+        versionCode = 10
+        versionName = "0.9.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -50,6 +50,14 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        // The build for her phone: optimised like release (about 3 MB of code instead of 80 MB, so
+        // it opens fast), but signed with the debug key the installed app already uses. Android only
+        // updates an app in place, keeping its data, when the key is the same.
+        create("phone") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
 

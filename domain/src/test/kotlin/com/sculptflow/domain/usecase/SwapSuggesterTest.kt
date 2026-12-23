@@ -123,4 +123,19 @@ class SwapSuggesterTest {
         )
         assertEquals(0, options.first { it.exercise.id == "seated_row" }.timesPicked)
     }
+
+    @Test
+    fun `a mobility drill filed under the same muscle is never offered for a lift`() {
+        val ankle = ex("ankle_mobility")
+        val latStretch = ex("bent_over_lat_stretch")
+        val options = SwapSuggester.suggest(latPulldown, listOf(ankle, latStretch, seatedRow), emptyList(), groupOf, null)
+        assertEquals(listOf("seated_row"), options.map { it.exercise.id })
+    }
+
+    @Test
+    fun `gym equipment ranks before bodyweight, home props and warm-up moves`() {
+        val names = listOf("Shoulder_Rotations", "Backpack_Squats", "Lunges", "Barbell_Squat")
+        val ranked = names.map { ex(it) }.sortedBy { SwapQuality.rank(it) }.map { it.id }
+        assertEquals(listOf("Barbell_Squat", "Lunges", "Backpack_Squats", "Shoulder_Rotations"), ranked)
+    }
 }

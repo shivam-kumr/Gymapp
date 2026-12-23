@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 enum class LibraryFilter(val label: String) {
@@ -165,14 +167,13 @@ class LibraryViewModel(
             activeGuideExercise = params.guide,
             pendingAddExercise = params.picker
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = LibraryUiState(
-            totalCatalogCount = fullCatalog.size,
-            exercises = fullCatalog,
-            trainingTerms = container.exerciseRepository.getTrainingTerms()
-        )
+        // This view model is created at app start. Reading the catalog for the initial value would
+        // parse ~780 KB of JSON on the main thread before the first frame, so the list is built in
+        // the background and is ready by the time she opens the library.
+        started = SharingStarted.Eagerly,
+        initialValue = LibraryUiState()
     )
 
     fun onEvent(event: LibraryEvent) {

@@ -207,6 +207,9 @@ sealed interface TrainEffect {
 }
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+/** The form guide lists only a few swaps; the "Machine taken?" sheet picks its own three. */
+private const val MAX_GUIDE_SWAPS = 5
+
 class TrainViewModel(
     private val container: AppContainer
 ) : ViewModel() {
@@ -476,6 +479,7 @@ class TrainViewModel(
             val onScreenIds = displayedExercises.mapTo(HashSet()) { it.id }
             container.exerciseRepository.getSwapAlternatives(lookupId)
                 .filter { it.id != activeGuide.id && it.id !in onScreenIds }
+                .take(MAX_GUIDE_SWAPS)
         } else {
             emptyList()
         }

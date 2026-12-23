@@ -14,6 +14,7 @@ import com.sculptflow.app.data.local.PreferencesStore
 import com.sculptflow.app.di.AppContainer
 import com.sculptflow.app.platform.widget.TodayWidgetData
 import com.sculptflow.domain.model.BoyfriendPerksCatalog
+import com.sculptflow.domain.usecase.TodayWidgetPlanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -85,12 +86,13 @@ object SculptWidgetUpdater {
                 val stats = container.observeAttendanceStats.computeStats(logs, today)
                 val suggested = container.suggestTodayWorkout(logs, today)
                 val todayLog = logs.firstOrNull { it.dateIso == today.toString() }
-                val splitCaption = when {
-                    todayLog?.hasWorkoutActivity == true -> "${todayLog.dayType.label} Done"
-                    todayLog?.isRestDay == true -> "Rest Day Logged"
-                    todayLog?.isStreakFrozen == true -> "Streak Freeze Active"
-                    else -> "Today: ${suggested.label}"
-                }
+                // Same rules as the "Today" widget, so the two never disagree about "done".
+                val plan = TodayWidgetData.build(container)
+                val splitCaption = TodayWidgetPlanner.streakCaption(
+                    plan = plan,
+                    hasWorkoutActivity = todayLog?.hasWorkoutActivity == true,
+                    suggestedLabel = suggested.label
+                )
                 val nextTarget = BoyfriendPerksCatalog.definitions.firstOrNull {
                     it.streakTargetDays > stats.currentStreakDays
                 }

@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -95,6 +96,7 @@ import com.sculptflow.app.presentation.train.LiveWorkoutScreen
 import com.sculptflow.app.presentation.onboarding.WelcomeScreen
 import com.sculptflow.app.presentation.more.MoreEvent
 import com.sculptflow.app.presentation.components.PersonalRecordCelebration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -201,13 +203,14 @@ private fun SculptFlowRoot(container: AppContainer) {
     val calendarState by calendarViewModel.uiState.collectAsStateWithLifecycle()
     val progressState by progressViewModel.uiState.collectAsStateWithLifecycle()
     val moreState by moreViewModel.uiState.collectAsStateWithLifecycle()
-    val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingCelebrationPerk by remember { mutableStateOf<BoyfriendPerk?>(null) }
     var heldPerk by remember { mutableStateOf<BoyfriendPerk?>(null) }
+    // Height of the live workout's bottom panel, so messages sit above "Complete set".
+    var livePanelHeightPx by remember { mutableIntStateOf(0) }
     var pendingRecord by remember { mutableStateOf<PersonalRecordHit?>(null) }
     // null = still checking; first open only shows the welcome to people with no workouts yet.
     var showWelcome by remember { mutableStateOf<Boolean?>(null) }
@@ -557,6 +560,7 @@ private fun SculptFlowRoot(container: AppContainer) {
                                 ?.takeIf { it.first == trainState.selectedDateIso }
                                 ?.second,
                             onEvent = trainViewModel::onEvent,
+                            onPanelHeightChange = { livePanelHeightPx = it },
                             onMinimize = { navController.popBackStack() },
                             onFinish = {
                                 if (trainState.hasLoggedWork) {
@@ -628,6 +632,7 @@ private fun SculptFlowRoot(container: AppContainer) {
                         )
                     }
                     composable<LibraryRoute> {
+                        val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
                         LibraryScreen(
                             state = libraryState,
                             onEvent = libraryViewModel::onEvent,
@@ -643,7 +648,11 @@ private fun SculptFlowRoot(container: AppContainer) {
                     currentDestination?.hasRoute<LiveWorkoutRoute>() == true
 
                 val isBodyCheckIn = currentDestination?.hasRoute<BodyCheckInRoute>() == true
+                val isLiveWorkout = currentDestination?.hasRoute<LiveWorkoutRoute>() == true
+                // The panel already includes the navigation bar inset.
+                val aboveLivePanel = isLiveWorkout && livePanelHeightPx > 0
                 val snackbarBottom = when {
+                    aboveLivePanel -> with(LocalDensity.current) { livePanelHeightPx.toDp() } + 8.dp
                     isBodyCheckIn -> 86.dp
                     isFullScreenSubRoute -> 20.dp
                     else -> SculptBottomBarDefaults.TotalHeight + 8.dp
@@ -652,7 +661,7 @@ private fun SculptFlowRoot(container: AppContainer) {
                     hostState = snackbarHostState,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
+                        .then(if (aboveLivePanel) Modifier else Modifier.navigationBarsPadding())
                         .padding(
                             bottom = snackbarBottom,
                             start = 16.dp,

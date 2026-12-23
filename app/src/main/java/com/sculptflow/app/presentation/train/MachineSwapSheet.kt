@@ -2,6 +2,7 @@ package com.sculptflow.app.presentation.train
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -62,6 +63,7 @@ internal fun MachineSwapSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.statusBarsPadding(),
         shape = SculptShapes.SheetRadius,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -122,7 +124,7 @@ internal fun MachineSwapSheet(
                         option.suggestedStartKg != null -> add(
                             "Start around ${weightUnit.formatValue(option.suggestedStartKg!!)} ${weightUnit.suffix}"
                         )
-                        else -> add("New for you · start light and find your weight")
+                        else -> add("New for you · start light")
                     }
                 }
                 val badges = buildList {

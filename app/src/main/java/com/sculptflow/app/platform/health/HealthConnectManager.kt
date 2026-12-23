@@ -66,7 +66,7 @@ class HealthConnectManager(private val context: Context) : HealthActivitySource 
     }
 
     /** Re-checks install state, her switch and the granted access, then reads the week if allowed. */
-    suspend fun refresh(today: LocalDate = LocalDate.now()) {
+    suspend fun refresh(today: LocalDate = LocalDate.now()) = withContext(Dispatchers.Default) {
         val newStatus = when {
             !isAvailable() -> HealthConnectStatus.NOT_INSTALLED
             !isEnabled -> HealthConnectStatus.OFF
@@ -76,9 +76,9 @@ class HealthConnectManager(private val context: Context) : HealthActivitySource 
         _status.value = newStatus
         if (newStatus != HealthConnectStatus.CONNECTED) {
             _recovery.value = null
-            return
+            return@withContext
         }
-        val days = runCatching { readDailyActivity(today.minusDays(6), today) }.getOrNull() ?: return
+        val days = runCatching { readDailyActivity(today.minusDays(6), today) }.getOrNull() ?: return@withContext
         _recovery.value = RecoverySummarizer.summarize(days, today)
     }
 
