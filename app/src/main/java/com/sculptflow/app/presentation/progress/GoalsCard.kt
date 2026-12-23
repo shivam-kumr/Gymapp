@@ -103,11 +103,22 @@ internal fun goalDate(dateIso: String?, today: LocalDate = LocalDate.now()): Str
 
 internal fun WeightUnit.goalWeight(kg: Double): String = "${formatValue(kg)} $suffix"
 
+/** "55 → 60 kg" on the way; just "60 kg" once reached, because her best can be past it by then. */
+internal fun goalWeightLine(p: GoalProgress, unit: WeightUnit): String {
+    val target = unit.goalWeight(p.goal.targetWeightKg)
+    val best = p.currentBestKg?.takeIf { p.pace != GoalPace.ACHIEVED } ?: return target
+    return "${unit.formatValue(best)} → $target"
+}
+
 /** The one line under a goal's bar, in plain words. */
 internal fun goalDetailLine(p: GoalProgress, unit: WeightUnit): String {
     val target = p.goal.targetDateIso
     return when (p.pace) {
-        GoalPace.ACHIEVED -> "Reached on ${goalDate(p.achievedDateIso)}"
+        GoalPace.ACHIEVED -> buildString {
+            append("Reached on ${goalDate(p.achievedDateIso)}")
+            p.currentBestKg?.takeIf { it > p.goal.targetWeightKg }
+                ?.let { append(" · best so far ${unit.goalWeight(it)}") }
+        }
         GoalPace.AHEAD -> "About ${goalDate(p.projectedDateIso)} at your pace, ahead of ${goalDate(target)}"
         GoalPace.ON_TRACK -> if (target != null) {
             "About ${goalDate(p.projectedDateIso)} at your pace, on time for ${goalDate(target)}"
@@ -237,10 +248,7 @@ private fun GoalRow(progress: GoalProgress, weightUnit: WeightUnit, onClick: () 
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = buildString {
-                    progress.currentBestKg?.let { append(weightUnit.formatValue(it)).append(" → ") }
-                    append(weightUnit.goalWeight(progress.goal.targetWeightKg))
-                },
+                text = goalWeightLine(progress, weightUnit),
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum"

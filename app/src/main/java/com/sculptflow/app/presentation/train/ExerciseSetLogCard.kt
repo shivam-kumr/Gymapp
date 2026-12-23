@@ -229,7 +229,9 @@ fun ExerciseWorkoutCard(
                     val metaParts = buildList {
                         if (exercise.isMustPerform) add("Key Lift")
                         if (exercise.isCatalogExtra) add(exercise.categoryLabel ?: exercise.muscleGroup.label)
-                        add(exercise.methodology.shortTag)
+                        // "3 × 8–10 (Pyramid)" already says it.
+                        val tag = exercise.methodology.shortTag
+                        if (!exercise.setsAndReps.contains(tag, ignoreCase = true)) add(tag)
                         add(exercise.setsAndReps)
                     }.joinToString(" · ") { it.replace(" × ", "\u00A0×\u00A0").replace(" reps", "\u00A0reps") }
 
@@ -244,7 +246,8 @@ fun ExerciseWorkoutCard(
                                 lineHeight = 16.sp
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            // The reps come last, so a long line wraps instead of losing them.
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )

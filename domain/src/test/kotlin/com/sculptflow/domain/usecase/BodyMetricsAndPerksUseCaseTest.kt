@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
@@ -282,6 +283,33 @@ class BodyMetricsAndPerksUseCaseTest {
         assertEquals(2400.0, wrapped.totalVolumeKg)
         assertEquals("Barbell Hip Thrust", wrapped.bestLiftName)
         assertEquals(1, wrapped.unlockedPerksCount)
+    }
+
+    @Test
+    fun `comparing with a weight-only check-in uses her last measurement and says when`() {
+        fun entry(date: String, weight: Double, waist: Double? = null, hips: Double? = null) =
+            BodyMetricEntry(id = date, dateIso = date, weightKg = weight, waistCm = waist, hipGlutesCm = hips)
+        val entries = listOf(
+            entry("2026-11-01", 61.0, waist = 74.0, hips = 95.0),
+            entry("2026-11-10", 60.5),
+            entry("2026-12-10", 60.0, waist = 71.0, hips = 96.0),
+            entry("2026-12-17", 59.5)
+        )
+        val useCase = ObserveBodyMetricsUseCase(mockk(relaxed = true))
+        fun rows(from: String, to: String) = useCase.computeDateComparison(entries, from, to)!!.rows.associateBy { it.label }
+
+        val latest = rows("2026-11-01", "2026-12-17")
+        assertEquals(-1.5, latest.getValue("Weight").deltaValue)
+        assertNull(latest.getValue("Weight").toMeasuredOnIso)
+        val waist = latest.getValue(BodyMetricType.WAIST.label)
+        assertEquals(-3.0, waist.deltaValue)
+        assertEquals("2026-12-10", waist.toMeasuredOnIso)
+        assertNull(waist.fromMeasuredOnIso)
+        assertEquals(4.0, latest.getValue("Glutes - Waist").deltaValue)
+
+        // Nothing was measured after the first check-in, so there is no change to claim, either way round.
+        assertNull(rows("2026-11-01", "2026-11-10").getValue(BodyMetricType.WAIST.label).deltaValue)
+        assertNull(rows("2026-11-10", "2026-11-01").getValue(BodyMetricType.WAIST.label).deltaValue)
     }
 
     @Test

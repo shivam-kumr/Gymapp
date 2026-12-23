@@ -167,49 +167,54 @@ class ObserveBodyMetricsUseCase(
         }
     }
 
+    /**
+     * What changed between two check-ins. She often logs only her weight, so a measurement a check-in
+     * doesn't have falls back to her last one before it, with the day it was taken. The later side
+     * never falls back to the earlier check-in or before it: that would show "no change" out of nothing.
+     */
     fun computeDateComparison(
         entries: List<BodyMetricEntry>,
         baselineDateIso: String,
         targetDateIso: String
     ): BodyDateComparison? {
-        val sortedByDate = entries
+        val byDate = entries
             .sortedWith(compareBy<BodyMetricEntry> { it.dateIso }.thenBy { it.loggedAtEpochMs })
             .associateBy { it.dateIso }
-        val base = sortedByDate[baselineDateIso] ?: return null
-        val target = sortedByDate[targetDateIso] ?: return null
+        if (baselineDateIso !in byDate || targetDateIso !in byDate) return null
+        val newestFirst = byDate.values.sortedByDescending { it.dateIso }
 
-        val rows = BodyMetricType.entries.mapNotNull { type ->
-            val v1 = base.valueFor(type)
-            val v2 = target.valueFor(type)
-            if (v1 == null && v2 == null) return@mapNotNull null
-            val delta = if (v1 != null && v2 != null) roundTenth(v2 - v1) else null
-            BodyMetricDateDiff(
-                label = type.label,
-                unitSuffix = type.unit,
-                isWeight = type == BodyMetricType.WEIGHT,
-                fromValue = v1?.let(::roundTenth),
-                toValue = v2?.let(::roundTenth),
-                deltaValue = delta
-            )
-        }.toMutableList()
+        /** The value for a check-in and the day it was measured. */
+        fun measured(dateIso: String, otherIso: String, value: (BodyMetricEntry) -> Double?): Pair<Double, String>? =
+            newestFirst.asSequence()
+                .filter { it.dateIso == dateIso || (it.dateIso < dateIso && (dateIso < otherIso || it.dateIso > otherIso)) }
+                .firstNotNullOfOrNull { entry -> value(entry)?.let { roundTenth(it) to entry.dateIso } }
 
-        val spread1 = if (base.hipGlutesCm != null && base.waistCm != null) {
-            roundTenth(base.hipGlutesCm - base.waistCm)
-        } else null
-        val spread2 = if (target.hipGlutesCm != null && target.waistCm != null) {
-            roundTenth(target.hipGlutesCm - target.waistCm)
-        } else null
-        if (spread1 != null || spread2 != null) {
-            val spreadDelta = if (spread1 != null && spread2 != null) roundTenth(spread2 - spread1) else null
-            rows += BodyMetricDateDiff(
-                label = "Glutes - Waist",
-                unitSuffix = "cm",
-                isWeight = false,
-                fromValue = spread1,
-                toValue = spread2,
-                deltaValue = spreadDelta
+        fun row(label: String, unit: String, isWeight: Boolean, value: (BodyMetricEntry) -> Double?): BodyMetricDateDiff? {
+            val from = measured(baselineDateIso, targetDateIso, value)
+            val to = measured(targetDateIso, baselineDateIso, value)
+            if (from == null && to == null) return null
+            return BodyMetricDateDiff(
+                label = label,
+                unitSuffix = unit,
+                isWeight = isWeight,
+                fromValue = from?.first,
+                toValue = to?.first,
+                deltaValue = if (from != null && to != null) roundTenth(to.first - from.first) else null,
+                fromMeasuredOnIso = from?.second?.takeIf { it != baselineDateIso },
+                toMeasuredOnIso = to?.second?.takeIf { it != targetDateIso }
             )
         }
+
+        val rows = BodyMetricType.entries.mapNotNull { type ->
+            row(type.label, type.unit, type == BodyMetricType.WEIGHT) { it.valueFor(type) }
+        } + listOfNotNull(
+            // Both from the same check-in, so the difference is a real one.
+            row("Glutes - Waist", "cm", isWeight = false) { entry ->
+                val hips = entry.hipGlutesCm
+                val waist = entry.waistCm
+                if (hips != null && waist != null) hips - waist else null
+            }
+        )
 
         return BodyDateComparison(
             baselineDateIso = baselineDateIso,

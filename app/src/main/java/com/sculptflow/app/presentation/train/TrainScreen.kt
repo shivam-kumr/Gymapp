@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
+import com.sculptflow.app.presentation.components.formatLitres
 import com.sculptflow.app.presentation.components.CycleDayNoteCard
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ButtonDefaults
@@ -674,7 +675,7 @@ fun TrainScreen(
                                 TrainQuickAction(
                                     icon = Icons.Rounded.WaterDrop,
                                     tint = waterBlue,
-                                    label = "%.1f L".format(state.hydrationMl / 1000.0),
+                                    label = formatLitres(state.hydrationMl),
                                     onClick = { onEvent(TrainEvent.OpenHydrationSheet(true)) },
                                     modifier = Modifier.semantics { contentDescription = "Hydration" }
                                 )

@@ -42,6 +42,7 @@ import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.domain.model.BodyDateComparison
+import com.sculptflow.domain.model.BodyMetricDateDiff
 import com.sculptflow.domain.model.LengthUnit
 import com.sculptflow.domain.model.WeightUnit
 import java.time.LocalDate
@@ -187,13 +188,22 @@ internal fun BodyDateComparisonCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = row.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1.1f),
-                        maxLines = 2
-                    )
+                    Column(modifier = Modifier.weight(1.1f)) {
+                        Text(
+                            text = row.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2
+                        )
+                        measuredOnNote(row)?.let { note ->
+                            Text(
+                                text = note,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
+                            )
+                        }
+                    }
                     Text(
                         text = "${formatValue(row.fromValue, row.isWeight)} → ${formatValue(row.toValue, row.isWeight)}",
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
@@ -216,6 +226,18 @@ internal fun BodyDateComparisonCard(
                 }
             }
         }
+    }
+}
+
+/** Says so when a value comes from an earlier check-in than the one picked: "Last measured Dec 10". */
+internal fun measuredOnNote(row: BodyMetricDateDiff): String? {
+    val from = row.fromMeasuredOnIso?.let(::formatCompactAxisDate)
+    val to = row.toMeasuredOnIso?.let(::formatCompactAxisDate)
+    return when {
+        from != null && to != null -> "Measured $from and $to"
+        to != null -> "Last measured $to"
+        from != null -> "From: measured $from"
+        else -> null
     }
 }
 

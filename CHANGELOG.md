@@ -9,6 +9,10 @@
 - **Faster start.** The exercise catalog, the More tab and Health Connect are no longer prepared on the main thread at launch. A new `phone` build type (`./gradlew :app:assemblePhone`) is optimised like release but signed with the debug key, so it updates the installed app in place and keeps its data.
 - **A workout started by mistake can be ended.** The live workout shows "End" until something is logged, then "Finish".
 - **Smarter swaps, rebuilt.** Every lift in the plan has hand-picked stand-ins that train the same movement at another station, and none of them is already in that day's plan. Exercises added from the library are matched by movement and station instead of alphabetically by muscle. Her usual swap still comes first; other history only moves an exercise up when it is the same movement. Stretches and mobility drills are never suggested for a lift.
+- **Exercise details are no longer cut off** on Train: long ones wrap, so the reps always show.
+- **Water shows what was logged:** one glass reads "0.25 L", not "0.3 L".
+- **A reached goal** shows its target and "best so far", instead of "70 → 60 kg".
+- **Compare Two Check-Ins** uses her last measurement when a check-in only has a weight, and says when it was taken.
 - **Right pictures** for Flat Bench Dumbbell Press and Dumbbell Rear-Delt Flyes (loaded online, like the other library pictures).
 - **Messages no longer cover "Complete set"** in the live workout.
 - **Streak widget** says "Done" only when the whole plan is done, otherwise "Legs & Peach · 3 of 15".

@@ -144,7 +144,10 @@ data class BodyMetricDateDiff(
     val isWeight: Boolean,
     val fromValue: Double?,
     val toValue: Double?,
-    val deltaValue: Double?
+    val deltaValue: Double?,
+    /** Set when that check-in didn't include this measurement, so her last one before it is shown. */
+    val fromMeasuredOnIso: String? = null,
+    val toMeasuredOnIso: String? = null
 )
 
 data class BodyDateComparison(
