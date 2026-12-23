@@ -1,7 +1,6 @@
 package com.sculptflow.app.presentation.progress
 
 import com.sculptflow.app.designsystem.components.SculptActionPill
-import com.sculptflow.app.designsystem.components.SculptChip
 import androidx.compose.foundation.layout.heightIn
 import com.sculptflow.app.designsystem.theme.SculptText
 import com.sculptflow.domain.model.GoalProgress
@@ -10,33 +9,18 @@ import com.sculptflow.domain.model.HealthConnectStatus
 import com.sculptflow.app.presentation.components.formatVolume
 import com.sculptflow.app.presentation.components.prettyDateLabel
 import com.sculptflow.domain.model.compactReps
-import com.sculptflow.app.designsystem.theme.readableOn
 import com.sculptflow.domain.model.WeightUnit
 import com.sculptflow.app.designsystem.components.SculptEmptyState
 import com.sculptflow.app.designsystem.components.TrendPoint
 import com.sculptflow.app.designsystem.components.SmoothTrendChart
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,23 +36,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -89,17 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.PathMeasure
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -115,13 +83,10 @@ import com.sculptflow.app.designsystem.theme.SculptMotion
 import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.app.designsystem.theme.TabularDisplayStyle
-import com.sculptflow.app.designsystem.theme.sculptPressScale
-import com.sculptflow.app.platform.PerkShareHelper
 import com.sculptflow.app.presentation.calendar.MonthlyWrappedModal
 import com.sculptflow.app.presentation.components.ScratchCardModal
 import com.sculptflow.domain.model.Achievement
 import com.sculptflow.domain.model.BodyMetricType
-import com.sculptflow.domain.model.BoyfriendPerk
 import com.sculptflow.domain.model.ExerciseStrengthSeries
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -136,7 +101,6 @@ fun ProgressScreen(
     val accent = LocalSplitAccent.current
     val darkTheme = LocalDarkTheme.current
     val reducedMotion = LocalReducedMotion.current
-    val context = LocalContext.current
     var showWrappedSheet by remember { mutableStateOf(false) }
     // New steps and last night's sleep when she comes back to the app.
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
@@ -272,7 +236,6 @@ fun ProgressScreen(
                         accentColor = accent.primary,
                         softAccentColor = accent.softContainer,
                         onSoftAccentColor = accent.onSoftContainer,
-                        context = context,
                         onEvent = onEvent
                     )
                 }
@@ -727,374 +690,6 @@ private fun BodyTabContent(
 }
 
 @Composable
-private fun PerksTabContent(
-    state: ProgressUiState,
-    accentColor: Color,
-    softAccentColor: Color,
-    onSoftAccentColor: Color,
-    context: android.content.Context,
-    onEvent: (ProgressEvent) -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Boyfriend perks",
-                        style = SculptText.SectionTitle,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            shape = SculptShapes.PillRadius,
-                            color = softAccentColor
-                        ) {
-                            Text(
-                                text = "${state.stats.currentStreakDays}d streak",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = onSoftAccentColor,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
-                        if (state.stats.totalGymDays > state.stats.currentStreakDays) {
-                            Surface(
-                                shape = SculptShapes.PillRadius,
-                                color = MaterialTheme.colorScheme.surfaceVariant
-                            ) {
-                                Text(
-                                    text = "${state.stats.totalGymDays} total",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                Text(
-                    text = "Keep your streak alive to scratch rewards.",
-                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 2.dp)
-            ) {
-                items(PerkWalletFilter.entries, key = { it.name }) { filter ->
-                    SculptChip(
-                        label = filter.label,
-                        selected = filter == state.perkWalletFilter,
-                        onClick = { onEvent(ProgressEvent.SelectPerkWalletFilter(filter)) }
-                    )
-                }
-            }
-
-            if (state.filteredPerks.isEmpty()) {
-                LiquidGlassSurface(shape = SculptShapes.RowRadius, elevation = 3.dp) {
-                    SculptEmptyState(
-                        icon = Icons.Rounded.CardGiftcard,
-                        title = when (state.perkWalletFilter) {
-                            PerkWalletFilter.READY -> "Nothing waiting right now"
-                            PerkWalletFilter.REDEEMED -> "No treats claimed yet"
-                            PerkWalletFilter.ALL -> "No rewards set up yet"
-                        },
-                        message = when (state.perkWalletFilter) {
-                            PerkWalletFilter.READY -> "Keep showing up. The next reward unlocks as your gym days add up."
-                            PerkWalletFilter.REDEEMED -> "Scratch an unlocked reward card to claim it."
-                            PerkWalletFilter.ALL -> "Rewards appear here once they're added."
-                        },
-                        compact = true,
-                        modifier = Modifier.padding(vertical = 6.dp)
-                    )
-                }
-            } else {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(vertical = 2.dp)
-                ) {
-                    items(items = state.filteredPerks, key = { it.id }) { perk ->
-                        BoyfriendPerkCard(
-                            perk = perk,
-                            totalGymDays = state.stats.totalGymDays,
-                            onClick = {
-                                if (perk.isUnlocked) {
-                                    onEvent(ProgressEvent.OpenScratchCard(perk))
-                                }
-                            },
-                            onShare = {
-                                PerkShareHelper.sharePerkTicket(context, perk)
-                            }
-                        )
-                    }
-                }
-            }
-        }
-
-        if (state.summary.achievements.isNotEmpty()) {
-            Text(
-                text = "Workout milestones",
-                style = SculptText.SectionTitle,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                state.summary.achievements.forEach { badge ->
-                    AchievementRow(badge = badge, accentColor = accentColor)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BoyfriendPerkCard(
-    perk: BoyfriendPerk,
-    totalGymDays: Int,
-    onClick: () -> Unit,
-    onShare: () -> Unit
-) {
-    val darkTheme = LocalDarkTheme.current
-    val reducedMotion = LocalReducedMotion.current
-    val readyToScratch = perk.isUnlocked && !perk.isScratched
-    val cardBg = when {
-        readyToScratch -> Color(0xFF2B1726)
-        perk.isUnlocked && darkTheme -> Color(0xFF1F1B26)
-        perk.isUnlocked -> Color(0xFFFFF4F7)
-        else -> MaterialTheme.colorScheme.surface
-    }
-    val borderBrush = if (readyToScratch) {
-        Brush.linearGradient(listOf(Color(0xFFF472B6), Color(0xFFFBBF24)))
-    } else if (perk.isUnlocked) {
-        Brush.linearGradient(listOf(Color(0xFFF472B6), Color(0xFFF472B6).copy(alpha = 0.45f)))
-    } else {
-        Brush.linearGradient(
-            listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.outline)
-        )
-    }
-
-    val sheenX = if (readyToScratch && !reducedMotion) {
-        val t = rememberInfiniteTransition(label = "perkSheen_${perk.id}")
-        t.animateFloat(
-            initialValue = -0.5f,
-            targetValue = 1.6f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2_600, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "perkSweep"
-        ).value
-    } else {
-        -1f
-    }
-
-    val sparklePulse = if (readyToScratch && !reducedMotion) {
-        val t = rememberInfiniteTransition(label = "sparkle_${perk.id}")
-        t.animateFloat(
-            initialValue = 0.92f,
-            targetValue = 1.18f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "sparkleScale"
-        ).value
-    } else {
-        1f
-    }
-
-    val cardInteraction = remember(perk.id) { MutableInteractionSource() }
-
-    Surface(
-        modifier = Modifier
-            .width(236.dp)
-            .sculptPressScale(cardInteraction, if (perk.isUnlocked) 0.95f else 1f)
-            .clip(SculptShapes.CardRadius)
-            .clickable(
-                interactionSource = cardInteraction,
-                indication = null,
-                enabled = perk.isUnlocked,
-                onClick = onClick
-            ),
-        shape = SculptShapes.CardRadius,
-        color = cardBg,
-        border = BorderStroke(if (readyToScratch) 1.5.dp else 1.dp, borderBrush)
-    ) {
-        Box {
-            if (readyToScratch && !reducedMotion && sheenX in -0.5f..1.6f) {
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    if (size.width <= 1f || size.height <= 1f) return@Canvas
-                    val xCenter = sheenX * size.width
-                    val band = size.width * 0.35f
-                    drawRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color(0xFFFDE68A).copy(alpha = 0.14f),
-                                Color.White.copy(alpha = 0.22f),
-                                Color.Transparent
-                            ),
-                            start = Offset(xCenter - band, 0f),
-                            end = Offset(xCenter + band, size.height)
-                        )
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Surface(
-                        shape = SculptShapes.PillRadius,
-                        color = if (readyToScratch) {
-                            Color(0xFFF472B6)
-                        } else if (perk.isUnlocked) {
-                            Color(0xFFF472B6).copy(alpha = 0.16f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        }
-                    ) {
-                        Text(
-                            text = "${perk.streakTargetDays}-day streak",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = when {
-                                readyToScratch -> Color.White
-                                perk.isUnlocked -> Color(0xFFDB2777)
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    when {
-                        readyToScratch -> Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = Color(0xFFFDE68A),
-                            modifier = Modifier
-                                .size(18.dp)
-                                .graphicsLayer {
-                                    scaleX = sparklePulse
-                                    scaleY = sparklePulse
-                                }
-                        )
-                        perk.isUnlocked && perk.isScratched -> IconButton(
-                            onClick = onShare,
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Share,
-                                contentDescription = "Share ticket",
-                                tint = Color(0xFFF472B6),
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                        else -> Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-
-                if (readyToScratch) {
-                    Text(
-                        text = "Surprise unlocked!",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Tap to scratch off the foil & reveal your reward.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFF9A8D4),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                } else if (perk.isUnlocked) {
-                    Text(
-                        text = perk.title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = if (perk.isClaimed) SculptPalette.SuccessGreen.asText() else Color(0xFFF472B6),
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = if (perk.isClaimed) "Claimed · Tap to view" else "Ready · Tap to share",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (perk.isClaimed) SculptPalette.SuccessGreen.asText() else Color(0xFFDB2777),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                } else {
-                    Text(
-                        text = "Secret treat locked",
-                        style = SculptText.RowTitle,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    LinearProgressIndicator(
-                        drawStopIndicator = {},
-                        progress = { perk.progressFraction },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(SculptShapes.PillRadius),
-                        color = Color(0xFFF472B6),
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                    val progressNote = if (totalGymDays > perk.currentStreakDays) {
-                        "${perk.currentStreakDays}/${perk.streakTargetDays}d streak · ${totalGymDays} total"
-                    } else {
-                        "${perk.currentStreakDays} / ${perk.streakTargetDays}d streak"
-                    }
-                    Text(
-                        text = progressNote,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun ProgressStatTile(
     title: String,
     value: String,
@@ -1126,7 +721,7 @@ private fun ProgressStatTile(
 }
 
 @Composable
-private fun AchievementRow(
+internal fun AchievementRow(
     badge: Achievement,
     accentColor: Color
 ) {

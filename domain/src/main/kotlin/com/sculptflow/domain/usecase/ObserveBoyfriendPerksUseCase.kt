@@ -1,90 +1,51 @@
 package com.sculptflow.domain.usecase
 
 import com.sculptflow.domain.model.BoyfriendPerk
-import com.sculptflow.domain.model.BoyfriendPerksCatalog
 import com.sculptflow.domain.repository.PerksRepository
+import com.sculptflow.domain.repository.StrengthGoalRepository
 import com.sculptflow.domain.repository.WorkoutLogRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 class ObserveBoyfriendPerksUseCase(
-    private val observeAttendanceStatsUseCase: ObserveAttendanceStatsUseCase,
-    private val perksRepository: PerksRepository
+    private val workoutLogRepository: WorkoutLogRepository,
+    private val goalRepository: StrengthGoalRepository,
+    private val perksRepository: PerksRepository,
+    private val ledger: PerkLedger
 ) {
     operator fun invoke(today: LocalDate = LocalDate.now()): Flow<List<BoyfriendPerk>> =
         combine(
-            observeAttendanceStatsUseCase(today),
+            workoutLogRepository.observeAllLogs(),
+            goalRepository.observeGoals(),
             perksRepository.observePerkRecords()
-        ) { stats, records ->
-            val recordMap = records.associateBy { it.perkId }
-            val bestEarnedStreak = maxOf(stats.currentStreakDays, stats.longestStreakDays)
-
-            BoyfriendPerksCatalog.definitions.map { def ->
-                val record = recordMap[def.id]
-                val isUnlocked =
-                    record?.unlockedDateIso != null || bestEarnedStreak >= def.streakTargetDays
-
-                BoyfriendPerk(
-                    id = def.id,
-                    streakTargetDays = def.streakTargetDays,
-                    title = record?.customTitle?.takeIf { it.isNotBlank() } ?: def.defaultTitle,
-                    subtitle = record?.customSubtitle?.takeIf { it.isNotBlank() } ?: def.defaultSubtitle,
-                    isUnlocked = isUnlocked,
-                    isScratched = record?.isScratched == true,
-                    isClaimed = record?.isClaimed == true,
-                    unlockedDateIso = record?.unlockedDateIso
-                        ?: if (isUnlocked) today.toString() else null,
-                    currentStreakDays = stats.currentStreakDays
-                )
-            }
-        }
+        ) { logs, goals, records -> ledger.build(logs, goals, records, today) }
+            .flowOn(Dispatchers.Default)
 }
 
 class SyncBoyfriendPerksUseCase(
     private val workoutLogRepository: WorkoutLogRepository,
-    private val observeAttendanceStatsUseCase: ObserveAttendanceStatsUseCase,
-    private val perksRepository: PerksRepository
+    private val goalRepository: StrengthGoalRepository,
+    private val perksRepository: PerksRepository,
+    private val ledger: PerkLedger
 ) {
     /**
-     * Persists unlock dates for any Boyfriend Perk newly earned by [currentStreakDays] or [longestStreakDays],
-     * returning perks that are unlocked but not yet scratched so the celebration scratch modal can launch.
+     * Saves the date of every newly earned perk, so it stays hers whatever happens to the logs, and
+     * returns the perks that are earned but not scratched yet.
      */
     suspend operator fun invoke(today: LocalDate = LocalDate.now()): List<BoyfriendPerk> {
         val logs = workoutLogRepository.getAllLogsOnce()
-        val stats = observeAttendanceStatsUseCase.computeStats(logs, today)
-        val bestEarnedStreak = maxOf(stats.currentStreakDays, stats.longestStreakDays)
-        val existingRecords = perksRepository.getAllPerkRecordsOnce().associateBy { it.perkId }
-
-        val pendingScratch = mutableListOf<BoyfriendPerk>()
-        BoyfriendPerksCatalog.definitions.forEach { def ->
-            val existing = existingRecords[def.id]
-            val meetsStreak = bestEarnedStreak >= def.streakTargetDays
-            val alreadyUnlocked = existing?.unlockedDateIso != null
-            if (meetsStreak && !alreadyUnlocked) {
-                perksRepository.ensureUnlocked(def.id, today.toString())
-            }
-            if (meetsStreak || alreadyUnlocked) {
-                if (existing?.isScratched != true) {
-                    pendingScratch.add(
-                        BoyfriendPerk(
-                            id = def.id,
-                            streakTargetDays = def.streakTargetDays,
-                            title = existing?.customTitle?.takeIf { it.isNotBlank() }
-                                ?: def.defaultTitle,
-                            subtitle = existing?.customSubtitle?.takeIf { it.isNotBlank() }
-                                ?: def.defaultSubtitle,
-                            isUnlocked = true,
-                            isScratched = false,
-                            isClaimed = existing?.isClaimed == true,
-                            unlockedDateIso = existing?.unlockedDateIso ?: today.toString(),
-                            currentStreakDays = stats.currentStreakDays
-                        )
-                    )
-                }
-            }
+        val goals = goalRepository.getGoalsOnce()
+        val records = perksRepository.getAllPerkRecordsOnce()
+        val perks = withContext(Dispatchers.Default) { ledger.build(logs, goals, records, today) }
+        val saved = records.filter { it.unlockedDateIso != null }.map { it.perkId }.toSet()
+        perks.filter { it.isUnlocked && it.id !in saved }.forEach { perk ->
+            perksRepository.ensureUnlocked(perk.id, perk.unlockedDateIso ?: today.toString())
         }
-        return pendingScratch
+        return perks.filter { it.isReadyToScratch }
     }
 }
 

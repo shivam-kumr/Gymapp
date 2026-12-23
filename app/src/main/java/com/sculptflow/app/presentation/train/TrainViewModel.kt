@@ -17,7 +17,7 @@ import com.sculptflow.domain.model.EffortRating
 import com.sculptflow.domain.usecase.LivePlanExercise
 import com.sculptflow.domain.usecase.LiveWorkoutPlan
 import com.sculptflow.domain.model.BoyfriendPerk
-import com.sculptflow.domain.model.BoyfriendPerksCatalog
+import com.sculptflow.domain.model.nextToEarn
 import com.sculptflow.domain.model.CycleEnergyTag
 import com.sculptflow.domain.model.DailyWorkoutLog
 import com.sculptflow.domain.model.Exercise
@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -632,7 +633,7 @@ class TrainViewModel(
                         if (justFinishedWorkout) {
                             activeRecapFlow.value = buildWorkoutRecap(current, dateIso, unlocked)
                         } else {
-                            unlocked.firstOrNull()?.let { _effects.emit(TrainEffect.OpenScratchCard(it)) }
+                            container.perkToPopUp(unlocked)?.let { _effects.emit(TrainEffect.OpenScratchCard(it)) }
                             _effects.emit(
                                 TrainEffect.ShowMessage(
                                     message = "Logged ${event.exercise.name}",
@@ -670,7 +671,7 @@ class TrainViewModel(
                     if (justFinishedWorkout) {
                         activeRecapFlow.value = buildWorkoutRecap(current, dateIso, unlocked)
                     } else {
-                        unlocked.firstOrNull()?.let { _effects.emit(TrainEffect.OpenScratchCard(it)) }
+                        container.perkToPopUp(unlocked)?.let { _effects.emit(TrainEffect.OpenScratchCard(it)) }
                         _effects.emit(TrainEffect.ShowMessage("Saved ${event.exercise.name}"))
                     }
                 }
@@ -705,7 +706,7 @@ class TrainViewModel(
                     if (justFinishedWorkout) {
                         activeRecapFlow.value = buildWorkoutRecap(current, dateIso, unlocked)
                     } else {
-                        unlocked.firstOrNull()?.let { _effects.emit(TrainEffect.OpenScratchCard(it)) }
+                        container.perkToPopUp(unlocked)?.let { _effects.emit(TrainEffect.OpenScratchCard(it)) }
                     }
                 }
             }
@@ -872,9 +873,7 @@ class TrainViewModel(
             }
         }
 
-        val nextTarget = BoyfriendPerksCatalog.definitions.firstOrNull {
-            it.streakTargetDays > stats.currentStreakDays
-        }
+        val nextPerk = container.observeBoyfriendPerks().first().nextToEarn()
         return WorkoutCompletionRecap(
             dateIso = dateIso,
             dayType = state.selectedDayType,
@@ -883,8 +882,8 @@ class TrainViewModel(
             newPrCount = newPrNames.size,
             newPrNames = newPrNames.distinct(),
             currentStreakDays = stats.currentStreakDays,
-            nextPerkTitle = nextTarget?.defaultTitle,
-            nextPerkDaysRemaining = nextTarget?.let { (it.streakTargetDays - stats.currentStreakDays).coerceAtLeast(0) },
+            nextPerkTitle = nextPerk?.title,
+            nextPerkDaysRemaining = nextPerk?.remaining,
             encouragementNote = MilestoneEncouragements.noteFor(
                 dayType = state.selectedDayType,
                 completedCount = state.completedExerciseCount,
@@ -897,7 +896,7 @@ class TrainViewModel(
     private suspend fun checkAndEmitPerkUnlock() {
         val unlocked = container.syncBoyfriendPerks()
         SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
-        val firstPending = unlocked.firstOrNull()
+        val firstPending = container.perkToPopUp(unlocked)
         if (firstPending != null) {
             _effects.emit(TrainEffect.OpenScratchCard(firstPending))
         }

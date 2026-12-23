@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -685,7 +686,7 @@ private fun SculptFlowRoot(container: AppContainer) {
 
                 pendingCelebrationPerk?.let { perk ->
                     val livePerk = progressState.perks.firstOrNull { it.id == perk.id } ?: perk
-                    ScratchCardModal(
+                    key(perk.id) { ScratchCardModal(
                         perk = livePerk,
                         onMarkScratched = { id ->
                             progressViewModel.onEvent(ProgressEvent.MarkPerkScratched(id))
@@ -693,8 +694,21 @@ private fun SculptFlowRoot(container: AppContainer) {
                         onToggleClaimed = { id ->
                             progressViewModel.onEvent(ProgressEvent.TogglePerkClaimed(id))
                         },
-                        onDismiss = { pendingCelebrationPerk = null }
-                    )
+                        onDismiss = {
+                            if (livePerk.isScratched) {
+                                // Two earned at once open one after the other.
+                                pendingCelebrationPerk = container.perkToPopUp(
+                                    progressState.perks.filter { it.isReadyToScratch && it.id != perk.id }
+                                )
+                            } else {
+                                // Not now means none of them now: they all wait on the Perks tab.
+                                container.postponedPerkIds += perk.id
+                                container.postponedPerkIds +=
+                                    progressState.perks.filter { it.isReadyToScratch }.map { it.id }
+                                pendingCelebrationPerk = null
+                            }
+                        }
+                    ) }
                 }
 
                 PersonalRecordCelebration(

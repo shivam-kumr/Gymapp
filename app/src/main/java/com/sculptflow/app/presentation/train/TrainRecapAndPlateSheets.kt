@@ -1,6 +1,7 @@
 package com.sculptflow.app.presentation.train
 
 import com.sculptflow.app.designsystem.components.SculptChip
+import com.sculptflow.app.presentation.components.PerkText
 import com.sculptflow.app.designsystem.theme.SculptText
 import com.sculptflow.domain.model.WeightUnit
 import com.sculptflow.app.presentation.components.formatVolume
@@ -274,7 +275,7 @@ fun WorkoutRecapShareSheet(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Scratch ${firstUnlocked.streakTargetDays}-day treat card",
+                        text = "Scratch your treat card",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -290,7 +291,7 @@ fun WorkoutRecapShareSheet(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "${recap.nextPerkDaysRemaining} day(s) left to unlock your next Boyfriend Perk!",
+                        text = "${PerkText.gymDays(recap.nextPerkDaysRemaining ?: 0)} until your next treat",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

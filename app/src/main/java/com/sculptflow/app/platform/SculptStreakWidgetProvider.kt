@@ -13,7 +13,8 @@ import com.sculptflow.app.SculptFlowApp
 import com.sculptflow.app.data.local.PreferencesStore
 import com.sculptflow.app.di.AppContainer
 import com.sculptflow.app.platform.widget.TodayWidgetData
-import com.sculptflow.domain.model.BoyfriendPerksCatalog
+import com.sculptflow.domain.model.nextToEarn
+import kotlinx.coroutines.flow.first
 import com.sculptflow.domain.usecase.TodayWidgetPlanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,14 +94,12 @@ object SculptWidgetUpdater {
                     hasWorkoutActivity = todayLog?.hasWorkoutActivity == true,
                     suggestedLabel = suggested.label
                 )
-                val nextTarget = BoyfriendPerksCatalog.definitions.firstOrNull {
-                    it.streakTargetDays > stats.currentStreakDays
-                }
-                val perkHint = if (nextTarget != null) {
-                    val left = (nextTarget.streakTargetDays - stats.currentStreakDays).coerceAtLeast(1)
-                    "${left}d to ${nextTarget.streakTargetDays}-Day Treat • ${stats.freezeSummary.freezesRemaining}/3 freezes"
+                val freezes = "${stats.freezeSummary.freezesRemaining}/3 freezes"
+                val nextPerk = container.observeBoyfriendPerks(today).first().nextToEarn()
+                val perkHint = if (nextPerk != null) {
+                    "${nextPerk.remaining.coerceAtLeast(1)}d to your next treat • $freezes"
                 } else {
-                    "All streak perks unlocked • ${stats.freezeSummary.freezesRemaining}/3 freezes"
+                    "Every treat earned • $freezes"
                 }
 
                 container.preferencesStore.saveWidgetSnapshot(

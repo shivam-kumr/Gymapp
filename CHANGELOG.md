@@ -3,6 +3,9 @@
 ## 0.9.1 — Fixes from the 0.9.0 phone check
 
 ### New
+- **A cute scratch card for perks.** A blushing peach watches while she rubs a glittery heart. At 60% it opens with flying hearts, a little treat and a love note. Pink for 7, 15 and 30 days, lilac for 45 and 60, cherry for the 90-day wish. "Open it for me" and "Scratch again" are there too, and "Show him" sends a picture in the same style.
+- **More perks, three ways to earn them.** Days in a row (7 to 90, as before, but a new round starts after the 90-day wish). All her gym days, which never reset: 25 snack delivery, 50 breakfast in bed, 100 flowers, 150 gym outfit, 200 fancy dinner. Two surprises, hidden until earned: a letter for her first goal, and winning every argument for ten personal bests.
+- **A cute Perks tab.** The peach says what is waiting or how far the next treat is, and every perk is a small scratch card. Breakfast in bed shows "Saved for later" until it is claimed.
 - **Choose any exercise as a swap.** "Machine taken?" has "Choose from all exercises": the whole library (860+) with search and a muscle filter, closest matches first, last weights shown. Search understands "db", "rdl", plurals and "pull down". What is already in today's plan is greyed out. A swap picked this way is suggested again next time.
 
 ### Changed
@@ -10,6 +13,8 @@
 - **Less text.** Goals show only the dates beside their chip ("Around Feb 19 · goal Feb 17"); several helper texts are shorter.
 
 ### Fixed
+- **Perks earned together** open one after the other. Closing a card without scratching keeps them all on the Perks tab instead of popping up again after every exercise.
+- **"Days until your next treat"** on the recap and streak widget skips treats she already has.
 - **A goal expected a few days late** no longer says "on time".
 - **Compare two check-ins** in inches: the change always matches the two values shown.
 - **No dark buttons for a moment at start** when the phone is dark and the app is set to Light. The empty window Android shows while the app loads still follows the phone's own theme.

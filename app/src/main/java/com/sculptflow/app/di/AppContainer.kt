@@ -49,6 +49,7 @@ import com.sculptflow.domain.usecase.ObserveAllWorkoutLogsUseCase
 import com.sculptflow.domain.usecase.ObserveAttendanceStatsUseCase
 import com.sculptflow.domain.usecase.ObserveBodyMetricsUseCase
 import com.sculptflow.domain.usecase.ObserveBoyfriendPerksUseCase
+import com.sculptflow.domain.usecase.PerkLedger
 import com.sculptflow.domain.usecase.ObserveDailySessionUseCase
 import com.sculptflow.domain.usecase.ObservePersonalBestsUseCase
 import com.sculptflow.domain.usecase.ObservePreviousExerciseHintsUseCase
@@ -99,12 +100,6 @@ class AppContainer(context: Context) {
     val upsertBodyMetric = UpsertBodyMetricUseCase(bodyMetricsRepository)
     val deleteBodyMetric = DeleteBodyMetricUseCase(bodyMetricsRepository)
 
-    val observeBoyfriendPerks = ObserveBoyfriendPerksUseCase(observeAttendanceStats, perksRepository)
-    val syncBoyfriendPerks = SyncBoyfriendPerksUseCase(
-        workoutLogRepository = workoutLogRepository,
-        observeAttendanceStatsUseCase = observeAttendanceStats,
-        perksRepository = perksRepository
-    )
     val markPerkScratched = MarkPerkScratchedUseCase(perksRepository)
     val togglePerkClaimed = TogglePerkClaimedUseCase(perksRepository)
     val updatePerkCustomization = UpdatePerkCustomizationUseCase(perksRepository)
@@ -127,6 +122,17 @@ class AppContainer(context: Context) {
 
     // ---- Goals with a finish line ------------------------------------------------------
     val goalRepository: StrengthGoalRepository = StrengthGoalRepositoryImpl(database.goalDao())
+    private val perkLedger = PerkLedger(observeAttendanceStats, exerciseRepository)
+    val observeBoyfriendPerks =
+        ObserveBoyfriendPerksUseCase(workoutLogRepository, goalRepository, perksRepository, perkLedger)
+    val syncBoyfriendPerks =
+        SyncBoyfriendPerksUseCase(workoutLogRepository, goalRepository, perksRepository, perkLedger)
+
+    /** Cards she put off by closing one unscratched. They wait on the Perks tab until the app restarts. */
+    val postponedPerkIds: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
+
+    fun perkToPopUp(ready: List<BoyfriendPerk>): BoyfriendPerk? = ready.firstOrNull { it.id !in postponedPerkIds }
+
     val observeGoalProgress = ObserveGoalProgressUseCase(goalRepository, workoutLogRepository, exerciseRepository)
     val saveStrengthGoal = SaveStrengthGoalUseCase(goalRepository, workoutLogRepository, exerciseRepository)
     val deleteStrengthGoal = DeleteStrengthGoalUseCase(goalRepository)

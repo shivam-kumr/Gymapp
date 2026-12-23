@@ -19,6 +19,7 @@ import com.sculptflow.domain.model.WorkoutDayType
 import com.sculptflow.domain.repository.BodyMetricsRepository
 import com.sculptflow.domain.repository.ExerciseRepository
 import com.sculptflow.domain.repository.PerksRepository
+import com.sculptflow.domain.repository.StrengthGoalRepository
 import com.sculptflow.domain.repository.WorkoutLogRepository
 import java.time.YearMonth
 import io.mockk.coEvery
@@ -61,13 +62,25 @@ class BodyMetricsAndPerksUseCaseTest {
 
     @Test
     fun `boyfriend perks catalog has exact approved rewards`() {
-        val byDays = BoyfriendPerksCatalog.definitions.associateBy { it.streakTargetDays }
-        assertEquals("Iced Coffee or Smoothie Treat", byDays[7]?.defaultTitle)
-        assertEquals("Chocolate from Boyfriend", byDays[15]?.defaultTitle)
-        assertEquals("Dessert Treat", byDays[30]?.defaultTitle)
-        assertEquals("Cheat Meal Pick", byDays[45]?.defaultTitle)
-        assertEquals("Cozy Movie & Snack Night", byDays[60]?.defaultTitle)
-        assertEquals("Wish Anything!", byDays[90]?.defaultTitle)
+        val titles = BoyfriendPerksCatalog.definitions.associate { it.id to it.defaultTitle }
+        assertEquals(
+            mapOf(
+                "perk_streak_7" to "Iced coffee or smoothie",
+                "perk_streak_15" to "Chocolate, your favorite",
+                "perk_streak_30" to "Dessert date",
+                "perk_streak_45" to "Cheat meal, your pick",
+                "perk_streak_60" to "Movie and snack night",
+                "perk_streak_90" to "One wish, anything",
+                "perk_total_25" to "Snack delivery",
+                "perk_total_50" to "Breakfast in bed",
+                "perk_total_100" to "Flowers at your door",
+                "perk_total_150" to "New gym outfit",
+                "perk_total_200" to "Fancy dinner date",
+                "perk_first_goal" to "A handwritten letter",
+                "perk_records_10" to "You win every argument"
+            ),
+            titles
+        )
     }
 
     @Test
@@ -118,13 +131,16 @@ class BodyMetricsAndPerksUseCaseTest {
             )
         )
 
-        val syncUseCase = SyncBoyfriendPerksUseCase(logRepo, statsUseCase, perksRepo)
+        val goalRepo = mockk<StrengthGoalRepository>(relaxed = true)
+        every { goalRepo.observeGoals() } returns flowOf(emptyList())
+        val ledger = PerkLedger(statsUseCase, mockk<ExerciseRepository> { every { getExerciseById(any()) } returns null })
+        val syncUseCase = SyncBoyfriendPerksUseCase(logRepo, goalRepo, perksRepo, ledger)
         val pendingScratch = syncUseCase(today)
 
         assertEquals(listOf("perk_streak_15"), pendingScratch.map { it.id })
         coVerify { perksRepo.ensureUnlocked("perk_streak_15", "2026-12-15") }
 
-        val observePerks = ObserveBoyfriendPerksUseCase(statsUseCase, perksRepo)
+        val observePerks = ObserveBoyfriendPerksUseCase(logRepo, goalRepo, perksRepo, ledger)
         val uiPerks = observePerks(today).first()
         assertTrue(uiPerks.first { it.id == "perk_streak_7" }.isClaimed)
         assertTrue(uiPerks.first { it.id == "perk_streak_15" }.isUnlocked)

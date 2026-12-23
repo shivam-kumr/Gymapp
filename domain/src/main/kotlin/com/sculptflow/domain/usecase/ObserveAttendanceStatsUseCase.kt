@@ -173,6 +173,55 @@ class ObserveAttendanceStatsUseCase(
         return false
     }
 
+    /** A gym day and how many gym days in a row it made. */
+    data class StreakStep(val date: LocalDate, val days: Int)
+
+    /** The streak on every gym day up to [today], counting only days after [after] when given. */
+    fun streakSteps(logs: List<DailyWorkoutLog>, today: LocalDate, after: LocalDate? = null): List<StreakStep> {
+        fun datesOf(matches: (DailyWorkoutLog) -> Boolean) = logs.filter(matches)
+            .mapNotNull { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
+            .filter { it <= today }
+            .toSortedSet()
+        val workouts = datesOf { it.hasWorkoutActivity }
+        val freezes = enforceMonthlyFreezeCap(
+            datesOf { it.isStreakFrozen }.filter { it !in workouts }, MONTHLY_FREEZE_ALLOWANCE
+        )
+        val rests = datesOf { it.isRestDay }.filter { it !in workouts && it !in freezes }
+        fun Collection<LocalDate>.counted() = filter { after == null || it > after }.toSet()
+        return walkStreak(workouts.counted(), freezes.counted(), rests.counted())
+    }
+
+    private fun walkStreak(
+        workoutDates: Set<LocalDate>,
+        freezeDates: Set<LocalDate>,
+        restDates: Set<LocalDate>
+    ): List<StreakStep> {
+        val steps = mutableListOf<StreakStep>()
+        var run = 0
+        var consecutiveRestRun = 0
+        var previous: LocalDate? = null
+        for (date in (workoutDates + freezeDates + restDates).sorted()) {
+            if (previous == null || previous.plusDays(1) != date) {
+                run = 0
+                consecutiveRestRun = 0
+            }
+            when (date) {
+                in workoutDates -> {
+                    consecutiveRestRun = 0
+                    run += 1
+                    steps += StreakStep(date, run)
+                }
+                in freezeDates -> consecutiveRestRun = 0
+                else -> {
+                    consecutiveRestRun += 1
+                    if (consecutiveRestRun > MAX_CONSECUTIVE_REST_BRIDGE) run = 0
+                }
+            }
+            previous = date
+        }
+        return steps
+    }
+
     /**
      * Counts continuous WORKOUT days (+1 each) while letting STREAK_FREEZE days and planned
      * recovery REST_DAYs (up to 2 consecutive rest days) preserve streak chains without
@@ -186,37 +235,7 @@ class ObserveAttendanceStatsUseCase(
     ): Pair<Int, Int> {
         if (workoutDates.isEmpty()) return 0 to 0
 
-        val allTimelineDates = (workoutDates + freezeDates + restDates).sorted()
-        var bestStreak = 0
-        var runWorkouts = 0
-        var consecutiveRestRun = 0
-        var prevDate: LocalDate? = null
-
-        for (date in allTimelineDates) {
-            if (prevDate == null || prevDate.plusDays(1) != date) {
-                runWorkouts = 0
-                consecutiveRestRun = 0
-            }
-            when (date) {
-                in workoutDates -> {
-                    consecutiveRestRun = 0
-                    runWorkouts += 1
-                    if (runWorkouts > bestStreak) {
-                        bestStreak = runWorkouts
-                    }
-                }
-                in freezeDates -> {
-                    consecutiveRestRun = 0
-                }
-                in restDates -> {
-                    consecutiveRestRun += 1
-                    if (consecutiveRestRun > MAX_CONSECUTIVE_REST_BRIDGE) {
-                        runWorkouts = 0
-                    }
-                }
-            }
-            prevDate = date
-        }
+        val bestStreak = walkStreak(workoutDates, freezeDates, restDates).maxOfOrNull { it.days } ?: 0
 
         val activeBridgeDates = workoutDates + freezeDates + restDates
         val startCursor = when {

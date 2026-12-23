@@ -460,11 +460,29 @@ data class BodyMetricTrend(
     val goalValue: Double? = null
 )
 
+/** How a perk is earned. */
+enum class PerkKind {
+    /** Gym days in a row. Starts a new round after the last one. */
+    STREAK,
+
+    /** Every gym day ever logged; never resets. */
+    TOTAL_DAYS,
+
+    /** The first strength goal she reaches. */
+    FIRST_GOAL,
+
+    /** New personal bests. */
+    RECORDS
+}
+
 data class PerkDefinition(
     val id: String,
-    val streakTargetDays: Int,
+    val kind: PerkKind,
+    val target: Int,
     val defaultTitle: String,
-    val defaultSubtitle: String
+    val defaultSubtitle: String,
+    /** Meant to be kept for the right moment, so an unclaimed one doesn't look forgotten. */
+    val savedForLater: Boolean = false
 )
 
 data class PerkRecord(
@@ -477,19 +495,34 @@ data class PerkRecord(
 )
 
 data class BoyfriendPerk(
+    /** Definition id, with "@2" and so on added from the second streak round. */
     val id: String,
-    val streakTargetDays: Int,
+    val kind: PerkKind,
+    val target: Int,
     val title: String,
     val subtitle: String,
     val isUnlocked: Boolean,
     val isScratched: Boolean,
     val isClaimed: Boolean,
     val unlockedDateIso: String? = null,
-    val currentStreakDays: Int = 0
+    /** Days (or personal bests) counted towards [target] so far. */
+    val progress: Int = 0,
+    val round: Int = 1,
+    val savedForLater: Boolean = false
 ) {
-    val daysRemaining: Int
-        get() = (streakTargetDays - currentStreakDays).coerceAtLeast(0)
+    val definitionId: String
+        get() = id.substringBefore('@')
+
+    val isReadyToScratch: Boolean
+        get() = isUnlocked && !isScratched
+
+    val remaining: Int
+        get() = (target - progress).coerceAtLeast(0)
 
     val progressFraction: Float
-        get() = if (streakTargetDays <= 0) 1f else (currentStreakDays.toFloat() / streakTargetDays.toFloat()).coerceIn(0f, 1f)
+        get() = if (target <= 0) 1f else (progress.toFloat() / target).coerceIn(0f, 1f)
 }
+
+/** The locked perk she is closest to. */
+fun List<BoyfriendPerk>.nextToEarn(): BoyfriendPerk? =
+    filter { !it.isUnlocked }.minByOrNull { it.remaining }

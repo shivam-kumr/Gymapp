@@ -1,6 +1,7 @@
 package com.sculptflow.domain.usecase
 
 import com.sculptflow.domain.model.DailyWorkoutLog
+import com.sculptflow.domain.model.MuscleGroup
 import com.sculptflow.domain.model.WorkoutSetEntry
 import kotlin.math.roundToInt
 
@@ -105,4 +106,53 @@ class DetectPersonalRecordUseCase {
             else -> null
         }
     }
+}
+
+/**
+ * The date of every personal best so far, oldest first: at most one per lift and day, by the same
+ * rule as [DetectPersonalRecordUseCase] (heavier, or a better estimated max, than all days before).
+ */
+fun personalRecordDates(
+    logs: List<DailyWorkoutLog>,
+    groupOfExercise: (String) -> String
+): List<String> {
+    class Best(var weight: Double = 0.0, var oneRepMax: Double = 0.0)
+
+    val history = HashMap<String, Best>()
+    val dates = mutableListOf<String>()
+    logs.sortedBy { it.dateIso }.forEach { day ->
+        val today = HashMap<String, Best>()
+        day.entries.forEach entries@{ entry ->
+            if (entry.muscleGroup == MuscleGroup.CARDIO) return@entries
+            val doneSets = entry.setsDetail.filter { it.isCompleted }
+            val lifts: List<Pair<Double?, Int?>> = when {
+                doneSets.isNotEmpty() -> doneSets.map { it.weightKg to it.reps }
+                entry.isCompleted -> listOf(
+                    entry.weightKg to entry.completedReps?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() }
+                )
+                else -> emptyList()
+            }
+            lifts.forEach { (weight, reps) ->
+                if (weight == null || weight <= 0.0) return@forEach
+                val best = today.getOrPut(groupOfExercise(entry.exerciseId)) { Best() }
+                best.weight = maxOf(best.weight, weight)
+                best.oneRepMax = maxOf(best.oneRepMax, StrengthMath.estimatedOneRepMaxKg(weight, reps ?: 0))
+            }
+        }
+        today.forEach { (group, best) ->
+            val before = history[group]
+            if (before == null) {
+                history[group] = best
+                return@forEach
+            }
+            if (best.weight > before.weight + 0.01 ||
+                (before.oneRepMax > 0.0 && best.oneRepMax > before.oneRepMax + 0.05)
+            ) {
+                dates += day.dateIso
+            }
+            before.weight = maxOf(before.weight, best.weight)
+            before.oneRepMax = maxOf(before.oneRepMax, best.oneRepMax)
+        }
+    }
+    return dates
 }

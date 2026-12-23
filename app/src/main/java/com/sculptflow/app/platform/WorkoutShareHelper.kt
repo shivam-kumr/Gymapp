@@ -1,5 +1,6 @@
 package com.sculptflow.app.platform
 
+import com.sculptflow.app.presentation.components.PerkText
 import com.sculptflow.domain.model.WeightUnit
 import com.sculptflow.app.presentation.components.prettyDateLabel
 import com.sculptflow.app.presentation.components.formatVolume
@@ -167,7 +168,7 @@ object WorkoutShareHelper {
             textSize = 28f
         }
         val footerText = recap.nextPerkDaysRemaining?.let { left ->
-            recap.nextPerkTitle?.let { "$left day(s) left to unlock a Boyfriend Perk!" }
+            recap.nextPerkTitle?.let { "${PerkText.gymDays(left)} until my next treat" }
         } ?: "Consistency pays off quietly every week."
         canvas.drawText(footerText, 132f, height - 180f, footerPaint)
 

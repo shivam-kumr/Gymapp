@@ -206,8 +206,9 @@ class CalendarViewModel(
                             showDaySheetFlow.value = false
                             val unlocked = container.syncBoyfriendPerks()
                             SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
-                            if (unlocked.isNotEmpty()) {
-                                _effects.emit(CalendarEffect.OpenScratchCard(unlocked.first()))
+                            val perk = container.perkToPopUp(unlocked)
+                            if (perk != null) {
+                                _effects.emit(CalendarEffect.OpenScratchCard(perk))
                             } else {
                                 _effects.emit(
                                     CalendarEffect.ShowMessage("Streak freeze applied for ${prettyDateLabel(event.dateIso)}")
