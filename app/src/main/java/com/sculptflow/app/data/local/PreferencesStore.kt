@@ -40,6 +40,11 @@ class PreferencesStore(context: Context) {
     private val _state = MutableStateFlow(readState())
     val state: StateFlow<UserPreferences> = _state.asStateFlow()
 
+    /** Fun comparisons shown so far, oldest first, so she gets a different one each time. */
+    var seenFunFacts: List<String>
+        get() = prefs.getString(KEY_FUN_FACTS, null)?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+        set(value) = prefs.edit().putString(KEY_FUN_FACTS, value.joinToString(",")).apply()
+
     private fun readState(): UserPreferences {
         val goals = BodyMetricType.entries.associateWith { type ->
             val raw = prefs.getString(goalKey(type), null)?.replace(',', '.')
@@ -227,6 +232,7 @@ class PreferencesStore(context: Context) {
     private fun goalKey(type: BodyMetricType): String = "metric_goal_${type.name.lowercase()}"
 
     companion object {
+        private const val KEY_FUN_FACTS = "fun_facts_seen"
         private const val KEY_THEME = "theme_mode"
         private const val KEY_REST_SECONDS = "default_rest_seconds"
         private const val KEY_AUTO_REST = "auto_start_rest_timer"

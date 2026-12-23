@@ -4,6 +4,7 @@ import com.sculptflow.app.designsystem.components.SculptChip
 import com.sculptflow.app.presentation.components.PerkText
 import com.sculptflow.app.designsystem.theme.SculptText
 import com.sculptflow.domain.model.WeightUnit
+import com.sculptflow.app.presentation.components.FunFactCard
 import com.sculptflow.app.presentation.components.formatVolume
 import androidx.compose.foundation.layout.statusBarsPadding
 import com.sculptflow.app.presentation.components.prettyDateLabel
@@ -254,6 +255,8 @@ fun WorkoutRecapShareSheet(
                     )
                 }
             }
+
+            recap.funFact?.let { FunFactCard(fact = it, unit = weightUnit, thisWorkoutOnly = true) }
 
             // Newly unlocked scratch card CTA or next perk countdown
             val firstUnlocked = recap.unlockedPerks.firstOrNull()

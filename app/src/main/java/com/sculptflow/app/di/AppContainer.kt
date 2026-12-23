@@ -3,6 +3,8 @@ package com.sculptflow.app.di
 import android.content.Context
 import com.sculptflow.domain.model.AttendanceStats
 import com.sculptflow.domain.model.BoyfriendPerk
+import com.sculptflow.domain.model.FunComparisons
+import com.sculptflow.domain.model.FunFact
 import com.sculptflow.domain.model.ProgressSummary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -128,10 +130,19 @@ class AppContainer(context: Context) {
     val syncBoyfriendPerks =
         SyncBoyfriendPerksUseCase(workoutLogRepository, goalRepository, perksRepository, perkLedger)
 
+    /** A comparison she hasn't seen yet; starts over once she has seen them all. */
+    fun nextFunFact(volumeKg: Double, cardioMinutes: Int = 0): FunFact? {
+        val seen = preferencesStore.seenFunFacts
+        val fact = FunComparisons.pick(volumeKg, cardioMinutes, seen) ?: return null
+        preferencesStore.seenFunFacts = if (fact.item.id in seen) listOf(fact.item.id) else seen + fact.item.id
+        return fact
+    }
+
     /** Cards she put off by closing one unscratched. They wait on the Perks tab until the app restarts. */
     val postponedPerkIds: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
 
-    fun perkToPopUp(ready: List<BoyfriendPerk>): BoyfriendPerk? = ready.firstOrNull { it.id !in postponedPerkIds }
+    fun perkToPopUp(ready: List<BoyfriendPerk>): BoyfriendPerk? = 
+        ready.sortedByDescending { it.isSurprise }.firstOrNull { it.id !in postponedPerkIds }
 
     val observeGoalProgress = ObserveGoalProgressUseCase(goalRepository, workoutLogRepository, exerciseRepository)
     val saveStrengthGoal = SaveStrengthGoalUseCase(goalRepository, workoutLogRepository, exerciseRepository)

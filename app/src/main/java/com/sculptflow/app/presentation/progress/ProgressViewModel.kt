@@ -23,6 +23,8 @@ import com.sculptflow.domain.model.BodyMetricTrend
 import com.sculptflow.domain.model.BodyMetricType
 import com.sculptflow.domain.model.BodyTimeframe
 import com.sculptflow.domain.model.BoyfriendPerk
+import com.sculptflow.domain.model.FunComparisons
+import com.sculptflow.domain.model.FunFact
 import com.sculptflow.domain.model.CycleEnergyTag
 import com.sculptflow.domain.model.CycleInsights
 import com.sculptflow.domain.model.DailyWorkoutLog
@@ -47,12 +49,6 @@ enum class ProgressTab(val label: String) {
     STATS("Stats"),
     BODY("Body"),
     PERKS("Perks")
-}
-
-enum class PerkWalletFilter(val label: String) {
-    ALL("All"),
-    READY("Earned, unclaimed"),
-    REDEEMED("Redeemed")
 }
 
 data class ProgressUiState(
@@ -92,7 +88,7 @@ data class ProgressUiState(
     val cycleTagsByDate: Map<String, CycleEnergyTag> = emptyMap(),
     val selectedStrengthSeries: ExerciseStrengthSeries? = null,
     val monthlyWrapped: MonthlyWrappedSummary? = null,
-    val perkWalletFilter: PerkWalletFilter = PerkWalletFilter.ALL,
+    val funFact: FunFact? = null,
     val perks: List<BoyfriendPerk> = emptyList(),
     val activeScratchPerk: BoyfriendPerk? = null,
     /** Only filled while cycle-aware training is on. */
@@ -112,13 +108,6 @@ data class ProgressUiState(
 
     val readyToScratchCount: Int
         get() = perks.count { it.isUnlocked && !it.isScratched }
-
-    val filteredPerks: List<BoyfriendPerk>
-        get() = when (perkWalletFilter) {
-            PerkWalletFilter.ALL -> perks
-            PerkWalletFilter.READY -> perks.filter { it.isUnlocked && !it.isClaimed }
-            PerkWalletFilter.REDEEMED -> perks.filter { it.isClaimed }
-        }
 }
 
 sealed interface ProgressEvent {
@@ -129,7 +118,7 @@ sealed interface ProgressEvent {
     data class SetCompareDates(val baselineIso: String, val targetIso: String) : ProgressEvent
     data class InspectExerciseStrength(val exerciseId: String) : ProgressEvent
     data object DismissExerciseStrength : ProgressEvent
-    data class SelectPerkWalletFilter(val filter: PerkWalletFilter) : ProgressEvent
+    data object ShowAnotherFunFact : ProgressEvent
     data class OpenScratchCard(val perk: BoyfriendPerk) : ProgressEvent
     data object DismissScratchCard : ProgressEvent
     data class MarkPerkScratched(val perkId: String) : ProgressEvent
@@ -154,7 +143,7 @@ class ProgressViewModel(
     private val customRangeFlow = MutableStateFlow<Pair<String?, String?>>(null to null)
     private val compareDatesFlow = MutableStateFlow<Pair<String?, String?>>(null to null)
     private val inspectedStrengthExerciseFlow = MutableStateFlow<String?>(null)
-    private val perkWalletFilterFlow = MutableStateFlow(PerkWalletFilter.ALL)
+    private val funFactIdFlow = MutableStateFlow<String?>(null)
     private val activeScratchPerkFlow = MutableStateFlow<BoyfriendPerk?>(null)
 
     private val goalsFlow = container.preferencesStore.state.map { it.metricGoals }
@@ -240,10 +229,9 @@ class ProgressViewModel(
 
     private val uiOverlayFlow = combine(
         inspectedStrengthExerciseFlow,
-        perkWalletFilterFlow,
         activeScratchPerkFlow
-    ) { strengthId, perkFilter, scratchPerk ->
-        UiOverlay(strengthId, perkFilter, scratchPerk)
+    ) { strengthId, scratchPerk ->
+        UiOverlay(strengthId, scratchPerk)
     }
 
     private data class WorkoutPack(
@@ -264,7 +252,6 @@ class ProgressViewModel(
 
     private data class UiOverlay(
         val inspectedExerciseId: String?,
-        val perkFilter: PerkWalletFilter,
         val activeScratchPerk: BoyfriendPerk?
     )
 
@@ -364,7 +351,6 @@ class ProgressViewModel(
             cycleTagsByDate = cycleTagsByDate,
             selectedStrengthSeries = strengthSeries,
             monthlyWrapped = wrapped,
-            perkWalletFilter = overlay.perkFilter,
             perks = bodyData.perks,
             activeScratchPerk = liveActivePerk,
             cycle = workout.cycle,
@@ -373,6 +359,13 @@ class ProgressViewModel(
             goalSearchable = goalSearchable,
             healthStatus = extras.healthStatus,
             recovery = extras.recovery
+        )
+    }.combine(funFactIdFlow) { state, factId ->
+        // Apart from the rest, so another comparison doesn't work out all the statistics again.
+        state.copy(
+            funFact = factId?.let {
+                FunComparisons.fact(it, state.summary.totalVolumeKg, state.summary.totalCardioMinutes)
+            }
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -398,8 +391,10 @@ class ProgressViewModel(
             is ProgressEvent.DismissExerciseStrength -> {
                 inspectedStrengthExerciseFlow.value = null
             }
-            is ProgressEvent.SelectPerkWalletFilter -> {
-                perkWalletFilterFlow.value = event.filter
+            is ProgressEvent.ShowAnotherFunFact -> {
+                val summary = uiState.value.summary
+                funFactIdFlow.value =
+                    container.nextFunFact(summary.totalVolumeKg, summary.totalCardioMinutes)?.item?.id
             }
             is ProgressEvent.OpenScratchCard -> activeScratchPerkFlow.value = event.perk
             is ProgressEvent.DismissScratchCard -> activeScratchPerkFlow.value = null

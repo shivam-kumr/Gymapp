@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         RoutineAdditionEntity::class,
         StrengthGoalEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 abstract class GymDatabase : RoomDatabase() {
@@ -148,8 +148,24 @@ abstract class GymDatabase : RoomDatabase() {
                 }
             }
 
+        /** Perks remember the day they were claimed. */
+        val MIGRATION_7_8: androidx.room.migration.Migration =
+            object : androidx.room.migration.Migration(7, 8) {
+                override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `boyfriend_perks` ADD COLUMN `claimedDateIso` TEXT")
+                }
+            }
+
         val ALL_MIGRATIONS: Array<androidx.room.migration.Migration>
-            get() = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+            get() = arrayOf(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+                MIGRATION_6_7,
+                MIGRATION_7_8
+            )
 
         fun create(context: Context): GymDatabase = Room.databaseBuilder(
             context.applicationContext,

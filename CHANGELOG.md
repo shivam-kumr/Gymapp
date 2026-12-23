@@ -3,9 +3,12 @@
 ## 0.9.1 — Fixes from the 0.9.0 phone check
 
 ### New
-- **A cute scratch card for perks.** A blushing peach watches while she rubs a glittery heart. At 60% it opens with flying hearts, a little treat and a love note. Pink for 7, 15 and 30 days, lilac for 45 and 60, cherry for the 90-day wish. "Open it for me" and "Scratch again" are there too, and "Show him" sends a picture in the same style.
-- **More perks, three ways to earn them.** Days in a row (7 to 90, as before, but a new round starts after the 90-day wish). All her gym days, which never reset: 25 snack delivery, 50 breakfast in bed, 100 flowers, 150 gym outfit, 200 fancy dinner. Two surprises, hidden until earned: a letter for her first goal, and winning every argument for ten personal bests.
-- **A cute Perks tab.** The peach says what is waiting or how far the next treat is, and every perk is a small scratch card. Breakfast in bed shows "Saved for later" until it is claimed.
+- **A cute scratch card for perks.** A blushing peach watches while she rubs a glittery heart. At 60% it opens with flying hearts, a little treat and a love note. Seven colours (strawberry, lilac, cherry, peach, mint, sky, butter), shuffled every time the app starts. "Open it for me" and "Scratch again" are there too, and "Show him" sends a picture in the same style.
+- **More perks, three ways to earn them.** Days in a row (7 to 90, as before, but a new round starts after the 90-day wish). All her gym days, which never reset: 25 snack delivery, 50 breakfast in bed, 100 flowers, 150 gym outfit, 200 fancy dinner. Two surprises, never mentioned until earned: a letter for her first goal, and winning every argument for ten personal bests. They pop up with the set that earns them (after the live workout, if one is running) and then stay under "Surprises".
+- **A cute Perks tab.** The peach says what is waiting or how far the next treat is. Breakfast in bed shows "Saved for later" until it is claimed.
+- **A reward path.** Rewards wind down the page: earned ones on a coloured road, the peach where she is now, locked ones along dots. One path for days in a row, one for all gym days.
+- **A memory shelf.** Claimed treats stand on a shelf with the date they were claimed. The database moves to version 8 for that date; treats claimed before show the date they were earned.
+- **Fun comparisons.** "You've lifted 100,000 kg. That's about 16 elephants." 49 of them, a different one each time the Perks tab opens, on "Another one", and after every workout. None repeats until she has seen all that fit her numbers.
 - **Choose any exercise as a swap.** "Machine taken?" has "Choose from all exercises": the whole library (860+) with search and a muscle filter, closest matches first, last weights shown. Search understands "db", "rdl", plurals and "pull down". What is already in today's plan is greyed out. A swap picked this way is suggested again next time.
 
 ### Changed

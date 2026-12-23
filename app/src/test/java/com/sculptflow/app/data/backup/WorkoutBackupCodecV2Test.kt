@@ -50,7 +50,8 @@ class WorkoutBackupCodecV2Test {
                 customTitle = "Lindt Dark Chocolate",
                 unlockedDateIso = "2026-12-15",
                 isScratched = true,
-                isClaimed = false
+                isClaimed = true,
+                claimedDateIso = "2026-12-18"
             )
         )
 

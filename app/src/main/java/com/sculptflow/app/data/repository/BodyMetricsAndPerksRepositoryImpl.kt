@@ -9,6 +9,7 @@ import com.sculptflow.domain.repository.BodyMetricsRepository
 import com.sculptflow.domain.repository.PerksRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 
 class BodyMetricsRepositoryImpl(
     private val dao: WorkoutDao
@@ -60,7 +61,14 @@ class PerksRepositoryImpl(
 
     override suspend fun toggleClaimed(perkId: String) {
         val current = dao.getPerkById(perkId) ?: BoyfriendPerkEntity(perkId = perkId, isScratched = true)
-        dao.upsertPerk(current.copy(isScratched = true, isClaimed = !current.isClaimed))
+        val claimed = !current.isClaimed
+        dao.upsertPerk(
+            current.copy(
+                isScratched = true,
+                isClaimed = claimed,
+                claimedDateIso = if (claimed) LocalDate.now().toString() else null
+            )
+        )
     }
 
     override suspend fun updatePerkCustomization(
@@ -112,7 +120,8 @@ internal fun BoyfriendPerkEntity.toDomain(): PerkRecord = PerkRecord(
     customSubtitle = customSubtitle,
     unlockedDateIso = unlockedDateIso,
     isScratched = isScratched,
-    isClaimed = isClaimed
+    isClaimed = isClaimed,
+    claimedDateIso = claimedDateIso
 )
 
 internal fun PerkRecord.toEntity(): BoyfriendPerkEntity = BoyfriendPerkEntity(
@@ -121,5 +130,6 @@ internal fun PerkRecord.toEntity(): BoyfriendPerkEntity = BoyfriendPerkEntity(
     customSubtitle = customSubtitle,
     unlockedDateIso = unlockedDateIso,
     isScratched = isScratched,
-    isClaimed = isClaimed
+    isClaimed = isClaimed,
+    claimedDateIso = claimedDateIso
 )

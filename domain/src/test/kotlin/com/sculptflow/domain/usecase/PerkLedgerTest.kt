@@ -59,6 +59,14 @@ class PerkLedgerTest {
     private fun List<BoyfriendPerk>.byId(id: String) = first { it.id == id }
 
     @Test
+    fun `the claimed date is only there while a perk is claimed`() {
+        val record = PerkRecord("perk_streak_7", null, null, "2026-01-07", true, true, "2026-01-20")
+        val logs = (0..6).map { gymDay(it) }
+        assertEquals("2026-01-20", perks(logs, listOf(record)).byId("perk_streak_7").claimedDateIso)
+        assertEquals(null, perks(logs, listOf(record.copy(isClaimed = false))).byId("perk_streak_7").claimedDateIso)
+    }
+
+    @Test
     fun `a perk is dated on the day it was earned, not the day the app noticed`() {
         val perk = perks((0 until 20).map { gymDay(it) }).byId("perk_streak_7")
         assertTrue(perk.isUnlocked)

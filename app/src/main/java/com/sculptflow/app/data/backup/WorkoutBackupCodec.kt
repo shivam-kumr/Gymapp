@@ -123,7 +123,8 @@ data class BackupPerkDto(
     val customSubtitle: String? = null,
     val unlockedDateIso: String? = null,
     val isScratched: Boolean = false,
-    val isClaimed: Boolean = false
+    val isClaimed: Boolean = false,
+    val claimedDateIso: String? = null
 )
 
 data class FullBackupBundle(
@@ -220,7 +221,8 @@ object WorkoutBackupCodec {
                     customSubtitle = p.customSubtitle,
                     unlockedDateIso = p.unlockedDateIso,
                     isScratched = p.isScratched,
-                    isClaimed = p.isClaimed
+                    isClaimed = p.isClaimed,
+                    claimedDateIso = p.claimedDateIso
                 )
             },
             routineAdditions = routineAdditions.map { a ->
@@ -328,7 +330,8 @@ object WorkoutBackupCodec {
                 customSubtitle = p.customSubtitle,
                 unlockedDateIso = p.unlockedDateIso,
                 isScratched = p.isScratched,
-                isClaimed = p.isClaimed
+                isClaimed = p.isClaimed,
+                claimedDateIso = p.claimedDateIso
             )
         }
         val additions = payload.routineAdditions.mapNotNull { a ->

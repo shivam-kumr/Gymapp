@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.sculptflow.app.R
 import com.sculptflow.domain.model.BoyfriendPerk
+import com.sculptflow.domain.model.BoyfriendPerksCatalog
 import com.sculptflow.domain.model.PerkKind
 import kotlin.math.PI
 import kotlin.math.cos
@@ -70,15 +71,38 @@ enum class PerkLook(
         gingham = Color(0xFFFFC4C9), background = Color(0xFFFFF0EE), deep = Color(0xFFD32F4C),
         ink = Color(0xFF7C1428), foil = Color(0xFFF4657D), foilLight = Color(0xFFFFB3BF),
         foilDark = Color(0xFFDC3F5C), card = Color(0xFFFFFBF8), soft = Color(0xFFFFECEB)
+    ),
+    PEACH(
+        gingham = Color(0xFFFFD2B8), background = Color(0xFFFFEBDD), deep = Color(0xFFBF4B1B),
+        ink = Color(0xFF74300F), foil = Color(0xFFFFAE85), foilLight = Color(0xFFFFDCC8),
+        foilDark = Color(0xFFF48A58), card = Color(0xFFFFFCFA), soft = Color(0xFFFFF0E6)
+    ),
+    MINT(
+        gingham = Color(0xFFB9EBD6), background = Color(0xFFDFF7EC), deep = Color(0xFF1C7A5E),
+        ink = Color(0xFF0F4A39), foil = Color(0xFF86D9B8), foilLight = Color(0xFFCDF3E3),
+        foilDark = Color(0xFF55BE97), card = Color(0xFFFAFFFD), soft = Color(0xFFE8FAF2)
+    ),
+    SKY(
+        gingham = Color(0xFFBFDFFB), background = Color(0xFFE1F1FF), deep = Color(0xFF2A6BB0),
+        ink = Color(0xFF17406D), foil = Color(0xFF8FC6F5), foilLight = Color(0xFFD0E8FD),
+        foilDark = Color(0xFF61A8E6), card = Color(0xFFFAFDFF), soft = Color(0xFFEAF5FF)
+    ),
+    BUTTER(
+        gingham = Color(0xFFFFE59A), background = Color(0xFFFFF5D2), deep = Color(0xFF946000),
+        ink = Color(0xFF5C3B00), foil = Color(0xFFFFD257), foilLight = Color(0xFFFFEBA9),
+        foilDark = Color(0xFFEBB02B), card = Color(0xFFFFFEF8), soft = Color(0xFFFFF8E0)
     );
 
     companion object {
-        /** Pink for the first rewards, lilac for the bigger ones, cherry for the biggest. */
-        fun of(perk: BoyfriendPerk): PerkLook = when (perk.kind) {
-            PerkKind.STREAK -> if (perk.target >= 90) CHERRY else if (perk.target >= 45) LILAC else STRAWBERRY
-            PerkKind.TOTAL_DAYS -> if (perk.target >= 200) CHERRY else if (perk.target >= 100) LILAC else STRAWBERRY
-            PerkKind.FIRST_GOAL -> STRAWBERRY
-            PerkKind.RECORDS -> CHERRY
+        /** A new order every time the app starts; fixed while it runs, so a card keeps its colour. */
+        private val shuffled = entries.shuffled()
+
+        fun at(index: Int): PerkLook = shuffled[index.mod(shuffled.size)]
+
+        /** Neighbours on the reward path never share a colour. */
+        fun of(perk: BoyfriendPerk): PerkLook {
+            val place = BoyfriendPerksCatalog.definitions.indexOfFirst { it.id == perk.definitionId }
+            return at(place + (perk.round - 1) * BoyfriendPerksCatalog.of(PerkKind.STREAK).size)
         }
     }
 }

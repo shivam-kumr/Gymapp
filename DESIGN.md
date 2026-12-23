@@ -73,7 +73,7 @@ Pick the role, not a size: `SculptText` in `designsystem/theme/Type.kt` (Plus Ja
 - **Image Outlines:** `1dp` neutral alpha border (`Color.Black.copy(alpha = 0.08f)` in light mode, `Color.White.copy(alpha = 0.10f)` in dark mode) around exercise photos so light backgrounds never bleed into the surface.
 
 ### Perks are the exception
-The scratch card and the cards on the Perks tab are meant to feel cute and girlie, so they have their own look and stay light in dark mode: gingham, a scalloped card, the peach with a bow, Mochiy Pop One headings and Gaegu love notes. Drawings and the three looks (`PerkLook`) are in `designsystem/components/PerkArt.kt`, shared with the picture she sends. Don't use these fonts or colours elsewhere.
+The scratch card, the cards on the Perks tab and the fun comparison after a workout are meant to feel cute and girlie, so they have their own look and stay light in dark mode: gingham, a scalloped card, the peach with a bow, Mochiy Pop One headings and Gaegu love notes. Every card sits on its own pastel. Drawings and the seven looks (`PerkLook`, shuffled at each app start, never the same for neighbours on the path) are in `designsystem/components/PerkArt.kt`, shared with the picture she sends. Don't use these fonts or colours elsewhere.
 
 ## 5. Motion Tokens (`motion-foundations` adapted for Compose)
 - **Day Theme Morph (`Pull ↔ Push ↔ Peach`):** `animateColorAsState(tween(280, FastOutSlowInEasing))`

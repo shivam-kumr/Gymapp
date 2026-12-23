@@ -310,8 +310,9 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithText("Snack delivery").assertDoesNotExist()
         composeRule.onNodeWithText("One wish, anything").assertDoesNotExist()
         composeRule.onNodeWithText("Workout milestones").assertExists()
-        composeRule.onNodeWithText("Earned, unclaimed").assertExists()
-        composeRule.onNodeWithText("Redeemed").assertExists()
+        composeRule.onNodeWithText("Days in a row").assertExists()
+        composeRule.onNodeWithText("Memory shelf").assertExists()
+        composeRule.onNodeWithText("Surprises").assertDoesNotExist()
 
         composeRule.onNodeWithText("More").performClick()
         composeRule.mainClock.advanceTimeBy(400L)
@@ -389,7 +390,8 @@ class AppStartupAndMigrationTest {
                 GymDatabase.MIGRATION_3_4,
                 GymDatabase.MIGRATION_4_5,
                 GymDatabase.MIGRATION_5_6,
-                GymDatabase.MIGRATION_6_7
+                GymDatabase.MIGRATION_6_7,
+                GymDatabase.MIGRATION_7_8
             )
             .allowMainThreadQueries()
             .build()

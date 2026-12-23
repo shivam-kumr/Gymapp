@@ -124,7 +124,8 @@ class PerkLedger(
             unlockedDateIso = unlockedOn,
             progress = progress,
             round = round,
-            savedForLater = definition.savedForLater
+            savedForLater = definition.savedForLater,
+            claimedDateIso = record?.claimedDateIso.takeIf { record?.isClaimed == true }
         )
     }
 }

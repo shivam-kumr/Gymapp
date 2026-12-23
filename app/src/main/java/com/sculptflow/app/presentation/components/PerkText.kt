@@ -2,6 +2,8 @@ package com.sculptflow.app.presentation.components
 
 import com.sculptflow.domain.model.BoyfriendPerk
 import com.sculptflow.domain.model.PerkKind
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /** Every line that depends on how a perk is earned. */
 object PerkText {
@@ -24,10 +26,15 @@ object PerkText {
     }
 
     fun status(perk: BoyfriendPerk): String = when {
-        perk.isClaimed -> "Claimed"
+        perk.isClaimed -> perk.claimedDateIso?.let { "Claimed ${date(it)}" } ?: "Claimed"
         perk.savedForLater -> "Saved for later"
         else -> "Waiting for you"
     }
+
+    /** With the year, because these stay around as memories. */
+    fun date(iso: String): String = runCatching {
+        LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
+    }.getOrDefault(iso)
 
     fun shareMessage(perk: BoyfriendPerk): String {
         val earned = when (perk.kind) {

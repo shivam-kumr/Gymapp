@@ -14,30 +14,29 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,17 +49,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sculptflow.app.designsystem.components.HEART_HEIGHT_RATIO
 import com.sculptflow.app.designsystem.components.HeartShape
-import com.sculptflow.app.designsystem.components.LiquidGlassSurface
 import com.sculptflow.app.designsystem.components.PerkHeadingFont
 import com.sculptflow.app.designsystem.components.PerkLook
 import com.sculptflow.app.designsystem.components.PerkNoteFont
 import com.sculptflow.app.designsystem.components.SculptChip
-import com.sculptflow.app.designsystem.components.SculptEmptyState
 import com.sculptflow.app.designsystem.components.drawFoil
 import com.sculptflow.app.designsystem.components.drawGingham
 import com.sculptflow.app.designsystem.components.drawHeartRim
@@ -71,12 +68,13 @@ import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.app.designsystem.theme.SculptText
 import com.sculptflow.app.presentation.components.CuteButton
+import com.sculptflow.app.presentation.components.FunFactCard
 import com.sculptflow.app.presentation.components.PerkText
 import com.sculptflow.domain.model.BoyfriendPerk
 import com.sculptflow.domain.model.PerkKind
 import com.sculptflow.domain.model.nextToEarn
 
-private val PerkCardShape = RoundedCornerShape(24.dp)
+internal val PerkCardShape = RoundedCornerShape(24.dp)
 
 @Composable
 internal fun PerksTabContent(
@@ -120,55 +118,62 @@ internal fun PerksTabContent(
             NextTreatCard(perks = state.perks, onOpen = { onEvent(ProgressEvent.OpenScratchCard(it)) })
         }
 
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(vertical = 2.dp)
-        ) {
-            items(PerkWalletFilter.entries, key = { it.name }) { filter ->
-                SculptChip(
-                    label = filter.label,
-                    selected = filter == state.perkWalletFilter,
-                    onClick = { onEvent(ProgressEvent.SelectPerkWalletFilter(filter)) }
-                )
+        // A different comparison every time she opens this tab.
+        val hasNumbers = state.summary.totalVolumeKg > 0 || state.summary.totalCardioMinutes > 0
+        LaunchedEffect(hasNumbers) {
+            if (hasNumbers) onEvent(ProgressEvent.ShowAnotherFunFact)
+        }
+        state.funFact?.let { fact ->
+            FunFactCard(
+                fact = fact,
+                unit = state.weightUnit,
+                onAnother = { onEvent(ProgressEvent.ShowAnotherFunFact) }
+            )
+        }
+
+        val openPerk: (BoyfriendPerk) -> Unit = { onEvent(ProgressEvent.OpenScratchCard(it)) }
+        if (state.perks.isNotEmpty()) {
+            // Starts on the path with the closest treat.
+            var chosenPath by rememberSaveable { mutableStateOf<PerkKind?>(null) }
+            val path = chosenPath ?: state.perks.nextToEarn()?.kind ?: PerkKind.STREAK
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PerkSectionTitle("Reward path")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SculptChip(
+                        label = "Days in a row",
+                        selected = path == PerkKind.STREAK,
+                        onClick = { chosenPath = PerkKind.STREAK }
+                    )
+                    SculptChip(
+                        label = "All gym days",
+                        selected = path == PerkKind.TOTAL_DAYS,
+                        onClick = { chosenPath = PerkKind.TOTAL_DAYS }
+                    )
+                }
+                RewardTrail(perks = state.perks.trail(path), onOpen = openPerk)
             }
         }
 
-        val shown = state.filteredPerks
-        if (shown.isEmpty()) {
-            LiquidGlassSurface(shape = SculptShapes.RowRadius, elevation = 3.dp) {
-                SculptEmptyState(
-                    icon = Icons.Rounded.CardGiftcard,
-                    title = when (state.perkWalletFilter) {
-                        PerkWalletFilter.READY -> "Nothing waiting right now"
-                        PerkWalletFilter.REDEEMED -> "No treats claimed yet"
-                        PerkWalletFilter.ALL -> "No treats yet"
-                    },
-                    message = when (state.perkWalletFilter) {
-                        PerkWalletFilter.READY -> "Keep showing up, the next treat is on its way."
-                        PerkWalletFilter.REDEEMED -> "Open a treat and mark it claimed once you got it."
-                        PerkWalletFilter.ALL -> "They appear here after your first workout."
-                    },
-                    compact = true,
-                    modifier = Modifier.padding(vertical = 6.dp)
-                )
+        val surprises = state.perks.filter { it.isSurprise }
+        if (surprises.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PerkSectionTitle("Surprises")
+                surprises.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { SurpriseCard(it, Modifier.weight(1f)) { openPerk(it) } }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
-        val streak = shown.filter { it.kind == PerkKind.STREAK }
-        // Only the round she is in, plus treats from earlier rounds: newest round first.
-        PerkRow("Days in a row", streak.sortedByDescending { it.round }, onEvent)
-        PerkRow("All your gym days", shown.filter { it.kind == PerkKind.TOTAL_DAYS }, onEvent)
-        PerkRow(
-            "Surprises",
-            shown.filter { it.kind == PerkKind.FIRST_GOAL || it.kind == PerkKind.RECORDS },
-            onEvent
-        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PerkSectionTitle("Memory shelf")
+            MemoryShelf(claimed = state.perks.onMemoryShelf(), onOpen = openPerk)
+        }
 
         if (state.summary.achievements.isNotEmpty()) {
-            Text(
-                text = "Workout milestones",
-                style = SculptText.SectionTitle,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            PerkSectionTitle("Workout milestones")
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 state.summary.achievements.forEach { badge ->
                     AchievementRow(badge = badge, accentColor = accentColor)
@@ -207,7 +212,7 @@ private fun NextTreatCard(perks: List<BoyfriendPerk>, onOpen: (BoyfriendPerk) ->
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Canvas(Modifier.size(width = 108.dp, height = 84.dp)) {
+        Canvas(Modifier.size(width = 92.dp, height = 72.dp)) {
             drawPeach(look, happy = ready.isNotEmpty() || next == null, topLeft = Offset.Zero, width = size.width)
         }
         Column(
@@ -255,7 +260,7 @@ private fun NextTreatCard(perks: List<BoyfriendPerk>, onOpen: (BoyfriendPerk) ->
 }
 
 @Composable
-private fun PerkBar(fraction: Float, look: PerkLook) {
+internal fun PerkBar(fraction: Float, look: PerkLook) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -274,23 +279,13 @@ private fun PerkBar(fraction: Float, look: PerkLook) {
 }
 
 @Composable
-private fun PerkRow(title: String, perks: List<BoyfriendPerk>, onEvent: (ProgressEvent) -> Unit) {
-    if (perks.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text = title, style = SculptText.CardTitle, color = MaterialTheme.colorScheme.onBackground)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(items = perks, key = { it.id }) { perk ->
-                PerkCard(perk = perk, onClick = { onEvent(ProgressEvent.OpenScratchCard(perk)) })
-            }
-        }
-    }
+private fun PerkSectionTitle(text: String) {
+    Text(text = text, style = SculptText.SectionTitle, color = MaterialTheme.colorScheme.onBackground)
 }
 
-/** A small scratch card: locked, waiting under glitter, or open with its treat. Always light. */
+/** The heart of a perk: locked, waiting under glitter (it pulses), or open with its treat. */
 @Composable
-private fun PerkCard(perk: BoyfriendPerk, onClick: () -> Unit) {
-    val look = PerkLook.of(perk)
-    val interaction = remember(perk.id) { MutableInteractionSource() }
+internal fun PerkHeart(perk: BoyfriendPerk, look: PerkLook, width: Dp) {
     val pulse = if (perk.isReadyToScratch && !LocalReducedMotion.current) {
         rememberInfiniteTransition(label = "ready").animateFloat(
             initialValue = 0.95f,
@@ -301,18 +296,50 @@ private fun PerkCard(perk: BoyfriendPerk, onClick: () -> Unit) {
     } else {
         null
     }
-    Column(
+    Box(
         modifier = Modifier
-            .width(152.dp)
-            .heightIn(min = 212.dp)
-            .sculptPressScale(interaction, if (perk.isUnlocked) 0.95f else 1f)
+            .size(width = width, height = width * HEART_HEIGHT_RATIO)
+            .graphicsLayer {
+                scaleX = pulse?.value ?: 1f
+                scaleY = pulse?.value ?: 1f
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            perk.isReadyToScratch -> Canvas(Modifier.fillMaxSize().clip(HeartShape)) { drawFoil(look, scale = 0.5f) }
+            perk.isUnlocked -> Canvas(Modifier.fillMaxSize()) {
+                drawHeartWindow(look, perk.definitionId, Offset.Zero, size.width)
+            }
+            else -> Box(Modifier.fillMaxSize().clip(HeartShape).background(look.foilLight))
+        }
+        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = if (perk.isUnlocked) 1f else 0.4f }) {
+            drawHeartRim(look, Offset.Zero, size.width)
+        }
+        if (!perk.isUnlocked) {
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = null,
+                tint = look.deep,
+                modifier = Modifier.padding(bottom = 6.dp).size(width * 0.27f)
+            )
+        }
+    }
+}
+
+/** Only exists once it is earned: under glitter first, then open with its treat. */
+@Composable
+private fun SurpriseCard(perk: BoyfriendPerk, modifier: Modifier, onClick: () -> Unit) {
+    val look = PerkLook.of(perk)
+    val interaction = remember(perk.id) { MutableInteractionSource() }
+    Column(
+        modifier = modifier
+            .sculptPressScale(interaction, 0.95f)
             .clip(PerkCardShape)
-            .background(look.card)
-            .border(2.dp, if (perk.isUnlocked) look.foil else look.gingham, PerkCardShape)
+            .background(look.background)
+            .border(2.dp, look.foil, PerkCardShape)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                enabled = perk.isUnlocked,
                 role = Role.Button,
                 onClick = onClick
             )
@@ -324,67 +351,23 @@ private fun PerkCard(perk: BoyfriendPerk, onClick: () -> Unit) {
             text = PerkText.requirement(perk),
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
             color = look.ink,
-            maxLines = 1,
             modifier = Modifier
-                .background(look.soft, CircleShape)
+                .background(look.card, CircleShape)
                 .padding(horizontal = 10.dp, vertical = 3.dp)
         )
-        Box(
-            modifier = Modifier
-                .size(width = 96.dp, height = (96 * HEART_HEIGHT_RATIO).dp)
-                .graphicsLayer {
-                    scaleX = pulse?.value ?: 1f
-                    scaleY = pulse?.value ?: 1f
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            when {
-                perk.isReadyToScratch -> Canvas(Modifier.fillMaxSize().clip(HeartShape)) { drawFoil(look, scale = 0.5f) }
-                perk.isUnlocked -> Canvas(Modifier.fillMaxSize()) {
-                    drawHeartWindow(look, perk.definitionId, Offset.Zero, size.width)
-                }
-                else -> Box(Modifier.fillMaxSize().clip(HeartShape).background(look.soft))
-            }
-            Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = if (perk.isUnlocked) 1f else 0.35f }) {
-                drawHeartRim(look, Offset.Zero, size.width)
-            }
-            if (!perk.isUnlocked) {
-                Icon(
-                    imageVector = Icons.Rounded.Lock,
-                    contentDescription = null,
-                    tint = look.foilDark,
-                    modifier = Modifier.padding(bottom = 8.dp).size(24.dp)
-                )
-            }
-        }
+        PerkHeart(perk, look, 96.dp)
         Text(
-            text = when {
-                perk.isReadyToScratch -> "Scratch me!"
-                perk.isUnlocked -> perk.title
-                else -> "Secret treat locked"
-            },
-            style = if (perk.isUnlocked) {
-                TextStyle(fontFamily = PerkHeadingFont, fontSize = 13.sp, lineHeight = 17.sp)
-            } else {
-                MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-            },
-            color = if (perk.isUnlocked) look.deep else look.ink,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (!perk.isUnlocked) PerkBar(perk.progressFraction, look)
-        Text(
-            text = when {
-                perk.isReadyToScratch -> "A surprise is waiting"
-                perk.isUnlocked -> PerkText.status(perk)
-                else -> "${perk.progress} of ${perk.target}" + if (perk.round > 1) " · round ${perk.round}" else ""
-            },
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            text = if (perk.isReadyToScratch) "Scratch me!" else perk.title,
+            style = TextStyle(fontFamily = PerkHeadingFont, fontSize = 13.sp, lineHeight = 17.sp),
             color = look.ink,
             textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            minLines = 2
+        )
+        Text(
+            text = if (perk.isReadyToScratch) "A surprise is waiting" else PerkText.status(perk),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = look.ink,
+            textAlign = TextAlign.Center
         )
     }
 }

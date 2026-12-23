@@ -29,5 +29,6 @@ data class BoyfriendPerkEntity(
     val customSubtitle: String? = null,
     val unlockedDateIso: String? = null,
     val isScratched: Boolean = false,
-    val isClaimed: Boolean = false
+    val isClaimed: Boolean = false,
+    val claimedDateIso: String? = null
 )

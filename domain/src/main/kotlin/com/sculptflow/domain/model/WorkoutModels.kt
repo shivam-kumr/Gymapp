@@ -491,7 +491,8 @@ data class PerkRecord(
     val customSubtitle: String? = null,
     val unlockedDateIso: String? = null,
     val isScratched: Boolean = false,
-    val isClaimed: Boolean = false
+    val isClaimed: Boolean = false,
+    val claimedDateIso: String? = null
 )
 
 data class BoyfriendPerk(
@@ -508,10 +509,16 @@ data class BoyfriendPerk(
     /** Days (or personal bests) counted towards [target] so far. */
     val progress: Int = 0,
     val round: Int = 1,
-    val savedForLater: Boolean = false
+    val savedForLater: Boolean = false,
+    /** Null when it isn't claimed, or was claimed before the app kept this date. */
+    val claimedDateIso: String? = null
 ) {
     val definitionId: String
         get() = id.substringBefore('@')
+
+    /** Never shown or hinted at until it is earned. */
+    val isSurprise: Boolean
+        get() = kind == PerkKind.FIRST_GOAL || kind == PerkKind.RECORDS
 
     val isReadyToScratch: Boolean
         get() = isUnlocked && !isScratched

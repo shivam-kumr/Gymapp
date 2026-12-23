@@ -700,7 +700,10 @@ class TrainViewModel(
                     }
                     // Typing a weight/rep value on an already-logged exercise is a plain edit:
                     // skip the perk/widget sync and never re-open the workout recap for it.
-                    if (hasWork == hadWork && isDone == wasDone) return@launch
+                    // A newly ticked set can reach a goal or a record, so it does sync.
+                    val tickedSet = event.sets.count { it.isCompleted } >
+                        before?.setsDetail.orEmpty().count { it.isCompleted }
+                    if (hasWork == hadWork && isDone == wasDone && !tickedSet) return@launch
                     val unlocked = container.syncBoyfriendPerks()
                     SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
                     if (justFinishedWorkout) {
@@ -889,7 +892,8 @@ class TrainViewModel(
                 completedCount = state.completedExerciseCount,
                 streakDays = stats.currentStreakDays
             ),
-            unlockedPerks = unlockedPerks
+            unlockedPerks = unlockedPerks,
+            funFact = container.nextFunFact(sessionVol)
         )
     }
 

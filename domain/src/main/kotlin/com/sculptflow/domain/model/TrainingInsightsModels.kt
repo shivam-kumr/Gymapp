@@ -111,7 +111,9 @@ data class WorkoutCompletionRecap(
     val nextPerkTitle: String?,
     val nextPerkDaysRemaining: Int?,
     val encouragementNote: String,
-    val unlockedPerks: List<BoyfriendPerk> = emptyList()
+    val unlockedPerks: List<BoyfriendPerk> = emptyList(),
+    /** What she lifted in this workout, as something fun to picture. */
+    val funFact: FunFact? = null
 )
 
 object MilestoneEncouragements {
