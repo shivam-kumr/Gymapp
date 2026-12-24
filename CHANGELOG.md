@@ -4,6 +4,7 @@
 
 ### Fixed
 - **Swap to any exercise from the guide.** The swap options on an exercise's guide page now have "Choose from all exercises" with search and muscle filters, like the swap in the Sets menu. Works on Train and in the live workout, and the guide moves to the exercise you pick.
+- **Birthday card on the wrong day.** An unopened birthday card could pop up after any later workout. It now opens by itself only on the birthday, and otherwise waits on the Perks tab.
 
 ## 1.0.0 — Ready for everyday use
 

@@ -532,6 +532,13 @@ data class BoyfriendPerk(
     val isReadyToScratch: Boolean
         get() = isUnlocked && !isScratched
 
+    /**
+     * Whether an unopened card may open by itself or show in the recap on [todayIso]. The birthday one
+     * only does on the birthday; any other day it waits on the Perks tab.
+     */
+    fun canPopUpOn(todayIso: String): Boolean =
+        isReadyToScratch && (kind != PerkKind.BIRTHDAY || unlockedDateIso == todayIso)
+
     val remaining: Int
         get() = (target - progress).coerceAtLeast(0)
 

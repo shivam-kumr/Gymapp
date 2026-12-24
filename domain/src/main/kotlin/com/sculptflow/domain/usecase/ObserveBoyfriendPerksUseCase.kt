@@ -34,7 +34,7 @@ class SyncBoyfriendPerksUseCase(
 ) {
     /**
      * Saves the date of every newly earned perk, so it stays hers whatever happens to the logs, and
-     * returns the perks that are earned but not scratched yet, surprises first.
+     * returns the unopened ones that may pop up today, surprises first.
      */
     suspend operator fun invoke(today: LocalDate = LocalDate.now()): List<BoyfriendPerk> {
         val logs = workoutLogRepository.getAllLogsOnce()
@@ -45,7 +45,7 @@ class SyncBoyfriendPerksUseCase(
         perks.filter { it.isUnlocked && it.id !in saved }.forEach { perk ->
             perksRepository.ensureUnlocked(perk.id, perk.unlockedDateIso ?: today.toString())
         }
-        return perks.filter { it.isReadyToScratch }.sortedByDescending { it.isSurprise }
+        return perks.filter { it.canPopUpOn(today.toString()) }.sortedByDescending { it.isSurprise }
     }
 }
 

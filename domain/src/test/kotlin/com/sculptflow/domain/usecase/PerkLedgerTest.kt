@@ -152,6 +152,18 @@ class PerkLedgerTest {
     }
 
     @Test
+    fun `an unopened birthday card only pops up on the birthday`() {
+        val logs = listOf(gymDay(284), gymDay(290))
+        val card = perks(logs).byId("perk_birthday@2026")
+        assertTrue(card.canPopUpOn("2026-10-12"))
+        assertEquals(false, card.canPopUpOn("2026-10-13"))
+        assertEquals(false, card.canPopUpOn("2027-10-12"))
+        // It still waits on the Perks tab, and other cards may pop up later.
+        assertTrue(card.isReadyToScratch)
+        assertTrue(card.copy(kind = PerkKind.COMEBACK).canPopUpOn("2026-10-13"))
+    }
+
+    @Test
     fun `the birthday present comes back every year`() {
         val opened = PerkRecord("perk_birthday@2026", unlockedDateIso = "2026-10-12", isScratched = true)
         // The 2026 workout is gone, but its present stays hers.

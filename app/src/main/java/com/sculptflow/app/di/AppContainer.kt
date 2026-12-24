@@ -146,8 +146,11 @@ class AppContainer(context: Context) {
     /** Cards she put off by closing one unscratched. They wait on the Perks tab until the app restarts. */
     val postponedPerkIds: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
 
-    fun perkToPopUp(ready: List<BoyfriendPerk>): BoyfriendPerk? = 
-        ready.sortedByDescending { it.isSurprise }.firstOrNull { it.id !in postponedPerkIds }
+    fun perkToPopUp(ready: List<BoyfriendPerk>): BoyfriendPerk? {
+        val today = java.time.LocalDate.now().toString()
+        return ready.sortedByDescending { it.isSurprise }
+            .firstOrNull { it.id !in postponedPerkIds && it.canPopUpOn(today) }
+    }
 
     val observeGoalProgress = ObserveGoalProgressUseCase(goalRepository, workoutLogRepository, exerciseRepository)
     val saveStrengthGoal = SaveStrengthGoalUseCase(goalRepository, workoutLogRepository, exerciseRepository)
