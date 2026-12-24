@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0 — Ready for everyday use
+
+### New
+- **Release signing & ProGuard hardening.** Signed release builds read `keystore.properties` (never committed), with defensive R8 keep rules for Room, Glance and Health Connect.
+- **Survives background killing (ColorOS / realme).** One-time "Keep dishé running" card in More opens battery settings and shows the ColorOS steps; once allowed, it says "Background activity allowed". Rest timers now also set a backup alarm (`RestDoneReceiver`) so "Rest done" fires even if the service is killed. Daily backup re-enqueues its schedule on app start and highlights in coral with "Back up now" when older than 48 hours.
+- **Offline exercise pictures.** App-wide Coil loader with a 250 MB disk cache (`respectCacheHeaders(false)`), Wi-Fi-only background prefetch for routine exercises and their top swaps (on launch and after routine changes), and a soft sand placeholder/error state instead of an empty grey square.
+- **Restore drill test.** Added `RestoreDrillTest` covering full export → wipe → restore on the latest Room v8 / backup v5+ schema (sessions, sets, goals, check-ins, perks, routine edits, cycle starts, settings) plus older v4 backup compatibility.
+
 ## 0.10.0 — The app is now dishé
 
 ### New

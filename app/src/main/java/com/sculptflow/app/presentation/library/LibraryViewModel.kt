@@ -212,6 +212,7 @@ class LibraryViewModel(
             is LibraryEvent.AddExerciseToDay -> {
                 viewModelScope.launch {
                     container.addExerciseToRoutine(event.dayType, event.exercise.id)
+                    com.sculptflow.app.platform.enqueueExerciseImagePrefetch(container.appContext)
                     pendingPickerFlow.value = null
                     _messages.emit("Added ${event.exercise.name} to ${event.dayType.label}")
                 }
@@ -219,6 +220,7 @@ class LibraryViewModel(
             is LibraryEvent.RemoveExerciseFromDay -> {
                 viewModelScope.launch {
                     container.removeExerciseFromRoutine(event.dayType, event.exercise.id)
+                    com.sculptflow.app.platform.enqueueExerciseImagePrefetch(container.appContext)
                     _messages.emit("Removed ${event.exercise.name} from ${event.dayType.label}")
                 }
             }

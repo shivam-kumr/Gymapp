@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Sideloaded personal app: lets "Keep dishé running" ask ColorOS/Android not to kill timers & daily backup. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Progress photos with the last photo as a guide. Asked only when she opens the camera. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Health Connect, read only, asked only when she turns it on in More. -->
@@ -96,6 +98,10 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".platform.RestDoneReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".platform.SculptStreakWidgetProvider"

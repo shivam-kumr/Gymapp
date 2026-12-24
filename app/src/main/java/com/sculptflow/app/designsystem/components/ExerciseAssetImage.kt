@@ -27,7 +27,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.SculptMotion
@@ -68,10 +68,21 @@ fun ExerciseAssetImage(
     }
     val shape = RoundedCornerShape(cornerRadius)
 
+    val placeholderBg = if (darkTheme) {
+        Color(0xFFF2E6D8).copy(alpha = 0.12f)
+    } else {
+        Color(0xFFF2E6D8)
+    }
+    val placeholderTint = if (darkTheme) {
+        Color(0xFFF2E6D8).copy(alpha = 0.72f)
+    } else {
+        Color(0xFF6B5B4D)
+    }
+
     Box(
         modifier = modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(placeholderBg)
             .border(width = 1.dp, color = outlineColor, shape = shape),
         contentAlignment = Alignment.Center
     ) {
@@ -90,18 +101,46 @@ fun ExerciseAssetImage(
                     )
                 }
                 thumbnailUrl.isNotBlank() -> {
-                    AsyncImage(
+                    SubcomposeAsyncImage(
                         model = thumbnailUrl,
                         contentDescription = contentDescription,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        loading = {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(placeholderBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FitnessCenter,
+                                    contentDescription = null,
+                                    tint = placeholderTint
+                                )
+                            }
+                        },
+                        error = {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(placeholderBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FitnessCenter,
+                                    contentDescription = null,
+                                    tint = placeholderTint
+                                )
+                            }
+                        }
                     )
                 }
                 else -> {
                     Icon(
                         imageVector = Icons.Rounded.FitnessCenter,
                         contentDescription = contentDescription,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = placeholderTint
                     )
                 }
             }

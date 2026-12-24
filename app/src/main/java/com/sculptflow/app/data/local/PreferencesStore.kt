@@ -31,7 +31,8 @@ data class UserPreferences(
     val gymReminderHour: Int = 19,
     val gymReminderMinute: Int = 0,
     val streakSaverEnabled: Boolean = true,
-    val hasSeenWelcome: Boolean = false
+    val hasSeenWelcome: Boolean = false,
+    val batteryPromptDismissed: Boolean = false
 )
 
 class PreferencesStore(context: Context) {
@@ -89,8 +90,14 @@ class PreferencesStore(context: Context) {
             gymReminderHour = prefs.getInt(KEY_REMINDER_HOUR, 19).coerceIn(5, 22),
             gymReminderMinute = prefs.getInt(KEY_REMINDER_MINUTE, 0).coerceIn(0, 59),
             streakSaverEnabled = prefs.getBoolean(KEY_STREAK_SAVER, true),
-            hasSeenWelcome = prefs.getBoolean(KEY_WELCOME_SEEN, false)
+            hasSeenWelcome = prefs.getBoolean(KEY_WELCOME_SEEN, false),
+            batteryPromptDismissed = prefs.getBoolean(KEY_BATTERY_PROMPT_DISMISSED, false)
         )
+    }
+
+    fun dismissBatteryPrompt() {
+        prefs.edit().putBoolean(KEY_BATTERY_PROMPT_DISMISSED, true).apply()
+        _state.value = _state.value.copy(batteryPromptDismissed = true)
     }
 
     fun markWelcomeSeen() {
@@ -250,6 +257,7 @@ class PreferencesStore(context: Context) {
         private const val KEY_REMINDER_MINUTE = "gym_reminder_minute"
         private const val KEY_STREAK_SAVER = "streak_saver_enabled"
         private const val KEY_WELCOME_SEEN = "welcome_seen"
+        private const val KEY_BATTERY_PROMPT_DISMISSED = "battery_prompt_dismissed"
         const val KEY_WIDGET_SPLIT = "widget_split_label"
         const val KEY_WIDGET_STREAK = "widget_streak_days"
         const val KEY_WIDGET_FREEZES = "widget_freezes_left"

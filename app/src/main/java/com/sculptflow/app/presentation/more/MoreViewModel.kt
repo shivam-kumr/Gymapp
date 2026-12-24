@@ -60,7 +60,8 @@ data class MoreUiState(
     val cycle: CycleInsights = CycleInsights(),
     val healthStatus: HealthConnectStatus = HealthConnectStatus.OFF,
     val cycleSync: CycleSyncState = CycleSyncState(),
-    val autoBackup: AutoBackupState = AutoBackupState()
+    val autoBackup: AutoBackupState = AutoBackupState(),
+    val batteryPromptDismissed: Boolean = false
 )
 
 private class LinkedState(
@@ -109,6 +110,7 @@ sealed interface MoreEvent {
     data class TurnOnAutoBackup(val uri: Uri) : MoreEvent
     data object BackUpNow : MoreEvent
     data object TurnOffAutoBackup : MoreEvent
+    data object DismissBatteryPrompt : MoreEvent
 }
 
 sealed interface MoreEffect {
@@ -157,7 +159,8 @@ class MoreViewModel(
             cycle = linked.cycle,
             healthStatus = linked.health,
             cycleSync = linked.cycleSync,
-            autoBackup = linked.autoBackup
+            autoBackup = linked.autoBackup,
+            batteryPromptDismissed = prefs.batteryPromptDismissed
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -308,6 +311,7 @@ class MoreViewModel(
                     _effects.emit(MoreEffect.StatusMessage("Daily backup is off. The last backup file stays where it is."))
                 }
             }
+            is MoreEvent.DismissBatteryPrompt -> container.preferencesStore.dismissBatteryPrompt()
             is MoreEvent.DeleteAllCycleData -> {
                 viewModelScope.launch {
                     container.cycleSync.setEnabled(false)

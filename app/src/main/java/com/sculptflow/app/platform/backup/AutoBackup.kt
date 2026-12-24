@@ -43,7 +43,15 @@ data class AutoBackupState(
     val isOnThisPhone: Boolean = false,
     val lastBackupAtEpochMs: Long = 0L,
     val problem: BackupProblem? = null
-)
+) {
+    /** True when automatic backup is on, has run before, and the last good copy is over 48 h old. */
+    fun isStale(nowMs: Long = System.currentTimeMillis()): Boolean =
+        isOn && lastBackupAtEpochMs > 0L && (nowMs - lastBackupAtEpochMs) > STALE_MS
+
+    private companion object {
+        const val STALE_MS = 48 * 60 * 60 * 1000L
+    }
+}
 
 /**
  * Writes the normal backup file once a day to one file she picked in Android's own save screen
@@ -110,6 +118,11 @@ class AutoBackup(
         edit.apply()
         _state.value = readState()
         result
+    }
+
+    /** Cheap and idempotent: keeps the periodic schedule alive if the OS dropped it. */
+    fun ensureScheduled() {
+        if (target != null) schedule(ExistingPeriodicWorkPolicy.KEEP)
     }
 
     /**

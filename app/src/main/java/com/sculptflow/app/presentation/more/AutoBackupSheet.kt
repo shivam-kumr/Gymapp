@@ -60,11 +60,12 @@ internal fun friendlyTime(
 }
 
 /** Short status line for the More row. */
-internal fun autoBackupSubtitle(state: AutoBackupState): String = when {
+internal fun autoBackupSubtitle(state: AutoBackupState, nowMs: Long = System.currentTimeMillis()): String = when {
     !state.isOn -> "Save to Google Drive every day · off"
     state.problem == BackupProblem.ACCESS_LOST -> "Stopped · choose where to save again"
     state.lastBackupAtEpochMs == 0L && state.problem != null -> "Not backed up yet · will try again"
     state.lastBackupAtEpochMs == 0L -> "On · starts with your first workout"
+    state.isStale(nowMs) -> "Last backed up ${friendlyTime(state.lastBackupAtEpochMs)} · Back up now"
     else -> "Last backed up ${friendlyTime(state.lastBackupAtEpochMs)}"
 }
 

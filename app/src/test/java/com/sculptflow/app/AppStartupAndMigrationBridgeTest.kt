@@ -19,6 +19,7 @@ class AppStartupAndMigrationBridgeTest {
             DayLabelRepositoryTest::class.java,
             SurprisePerkPopUpTest::class.java,
             BackupRoundTripTest::class.java,
+            RestoreDrillTest::class.java,
             CycleSyncTest::class.java,
             AutoBackupTest::class.java
         )

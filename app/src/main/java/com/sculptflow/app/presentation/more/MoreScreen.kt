@@ -105,6 +105,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.sculptflow.app.SculptFlowApp
+import com.sculptflow.app.designsystem.brand.DisheBrand
+import com.sculptflow.app.platform.BatteryHelp
 import com.sculptflow.app.platform.backup.AutoBackup
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
 import com.sculptflow.app.designsystem.components.SculptSwitch
@@ -157,11 +159,16 @@ fun MoreScreen(
         contract = PermissionController.createRequestPermissionResultContract()
     ) { granted -> onEvent(MoreEvent.CyclePermissionResult(granted)) }
     var showAutoBackupSheet by remember { mutableStateOf(false) }
+    var showBatteryHelpDialog by remember { mutableStateOf(false) }
+    var batteryAllowed by remember { mutableStateOf(BatteryHelp.isIgnoringOptimizations(context)) }
     val autoBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri -> if (uri != null) onEvent(MoreEvent.TurnOnAutoBackup(uri)) }
-    // Coming back from installing Health Connect (or changing access there) updates the row.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onEvent(MoreEvent.RefreshHealthConnect) }
+    // Coming back from installing Health Connect (or changing battery/access settings) updates the rows.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        onEvent(MoreEvent.RefreshHealthConnect)
+        batteryAllowed = BatteryHelp.isIgnoringOptimizations(context)
+    }
     val bottomClearance = rememberBottomNavClearance(28.dp)
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -356,6 +363,71 @@ fun MoreScreen(
                                 maxLines = 1,
                                 softWrap = false
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (batteryAllowed) {
+            item(key = "battery_allowed_line") {
+                Text(
+                    text = "Background activity allowed",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            }
+        } else if (!state.batteryPromptDismissed) {
+            item(key = "keep_dishe_running") {
+                LiquidGlassSurface(shape = SculptShapes.CardRadius) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Keep dishé running",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = DisheBrand.Sora,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Your phone may pause dishé in the background. Allow background activity so the rest timer, lock-screen workout and daily backup keep working.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Button(
+                                onClick = { BatteryHelp.openSettings(context) },
+                                shape = SculptShapes.PillRadius,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = accent.primary,
+                                    contentColor = accent.onPrimary
+                                ),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = "Open settings",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            TextButton(onClick = { onEvent(MoreEvent.DismissBatteryPrompt) }) {
+                                Text("Not now", maxLines = 1, softWrap = false)
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
+                            TextButton(onClick = { showBatteryHelpDialog = true }) {
+                                Text("How", maxLines = 1, softWrap = false)
+                            }
                         }
                     }
                 }
@@ -849,7 +921,8 @@ fun MoreScreen(
                     title = "Daily backup",
                     subtitle = autoBackupSubtitle(state.autoBackup),
                     accentColor = accent.primary,
-                    trailingBadge = if (state.autoBackup.isOn && state.autoBackup.problem == null) "On" else null,
+                    subtitleColor = if (state.autoBackup.isStale()) DisheBrand.Coral else null,
+                    trailingBadge = if (state.autoBackup.isOn && state.autoBackup.problem == null && !state.autoBackup.isStale()) "On" else null,
                     onClick = { showAutoBackupSheet = true }
                 )
 
@@ -955,6 +1028,36 @@ fun MoreScreen(
                 onEvent(MoreEvent.SetUserHeightCm(heightCm))
                 onEvent(MoreEvent.SetUserProfile(age, actLevel, focus))
                 showProfileSheet = false
+            }
+        )
+    }
+
+    if (showBatteryHelpDialog) {
+        AlertDialog(
+            onDismissRequest = { showBatteryHelpDialog = false },
+            title = {
+                Text(
+                    "Allow background activity",
+                    fontFamily = DisheBrand.Sora,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    "On realme / OPPO (ColorOS):\n\n" +
+                        "Settings > Battery > App battery management > dishé > Allow background activity, Allow foreground activity, Allow auto launch."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showBatteryHelpDialog = false
+                        BatteryHelp.openSettings(context)
+                    }
+                ) { Text("Open settings", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatteryHelpDialog = false }) { Text("Close") }
             }
         )
     }
@@ -1152,6 +1255,7 @@ private fun SettingsRowItem(
     subtitle: String,
     accentColor: Color,
     trailingBadge: String? = null,
+    subtitleColor: Color? = null,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -1178,7 +1282,7 @@ private fun SettingsRowItem(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = subtitleColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2
             )
         }

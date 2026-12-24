@@ -788,6 +788,7 @@ class TrainViewModel(
             is TrainEvent.AddCustomExercise -> {
                 viewModelScope.launch {
                     container.addExerciseToRoutine(event.dayType, event.exerciseId)
+                    com.sculptflow.app.platform.enqueueExerciseImagePrefetch(container.appContext)
                     _effects.emit(TrainEffect.ShowMessage("Added exercise to ${event.dayType.label}"))
                 }
             }
@@ -795,6 +796,7 @@ class TrainViewModel(
                 val currentDay = uiState.value.selectedDayType
                 viewModelScope.launch {
                     container.removeExerciseFromRoutine(currentDay, event.exerciseId)
+                    com.sculptflow.app.platform.enqueueExerciseImagePrefetch(container.appContext)
                     activeGuideFlow.value = null
                     _effects.emit(TrainEffect.ShowMessage("Removed exercise from ${currentDay.label}"))
                 }

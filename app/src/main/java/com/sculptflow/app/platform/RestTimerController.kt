@@ -1,6 +1,9 @@
 package com.sculptflow.app.platform
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -66,6 +69,7 @@ class RestTimerController(
             label = label,
             nextExerciseName = nextExerciseName
         )
+        scheduleDoneAlarm(seconds, label)
 
         // The ongoing notification follows [state]; LiveWorkoutCoordinator renders it.
         launchCountdownLoop()
@@ -84,6 +88,7 @@ class RestTimerController(
                 remainingSeconds = nextRemaining,
                 totalSeconds = nextTotal
             )
+            scheduleDoneAlarm(nextRemaining, current.label)
         }
     }
 
@@ -96,7 +101,40 @@ class RestTimerController(
     fun stop() {
         timerJob?.cancel()
         timerJob = null
+        cancelDoneAlarm()
         _state.value = RestTimerState()
+    }
+
+    private fun doneAlarmPendingIntent(label: String): PendingIntent {
+        val intent = Intent(appContext, RestDoneReceiver::class.java)
+            .putExtra(RestDoneReceiver.EXTRA_LABEL, label)
+        return PendingIntent.getBroadcast(
+            appContext,
+            ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+    }
+
+    private fun scheduleDoneAlarm(seconds: Int, label: String) {
+        runCatching {
+            val am = appContext.getSystemService(AlarmManager::class.java) ?: return
+            val endAtMillis = System.currentTimeMillis() + seconds * 1_000L
+            val pi = doneAlarmPendingIntent(label)
+            val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+            if (canExact) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAtMillis, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endAtMillis, pi)
+            }
+        }
+    }
+
+    private fun cancelDoneAlarm() {
+        runCatching {
+            val am = appContext.getSystemService(AlarmManager::class.java) ?: return
+            am.cancel(doneAlarmPendingIntent("Rest Timer"))
+        }
     }
 
     private fun launchCountdownLoop() {
@@ -110,6 +148,7 @@ class RestTimerController(
                 }
                 if (secLeft <= 0) {
                     val finishedLabel = current.label
+                    cancelDoneAlarm()
                     _state.value = RestTimerState()
                     signalCompletionFeedback(finishedLabel)
                     _completedEvents.tryEmit("$finishedLabel finished!")
@@ -118,6 +157,10 @@ class RestTimerController(
                 delay(250L)
             }
         }
+    }
+
+    private companion object {
+        const val ALARM_REQUEST_CODE = 42
     }
 
     private fun signalCompletionFeedback(label: String) {
