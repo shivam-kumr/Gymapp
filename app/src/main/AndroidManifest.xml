@@ -12,6 +12,9 @@
     <!-- Health Connect, read only, asked only when she turns it on in More. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <!-- Period dates (for example from Flo), asked separately and only from cycle-aware training. -->
+    <uses-permission android:name="android.permission.health.READ_MENSTRUATION" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
 
     <uses-feature
         android:name="android.hardware.camera.any"

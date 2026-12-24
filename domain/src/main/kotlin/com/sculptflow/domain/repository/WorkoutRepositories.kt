@@ -1,5 +1,7 @@
 package com.sculptflow.domain.repository
 
+import java.time.LocalDate
+import com.sculptflow.domain.usecase.PeriodSyncChanges
 import com.sculptflow.domain.model.BodyMetricEntry
 import com.sculptflow.domain.model.CycleSettings
 import com.sculptflow.domain.model.CycleEnergyTag
@@ -125,16 +127,18 @@ interface CycleRepository {
     suspend fun logPeriodStart(dateIso: String, source: PeriodStartSource = PeriodStartSource.MANUAL)
     suspend fun deletePeriodStart(dateIso: String)
     suspend fun replaceAllPeriodStarts(starts: List<PeriodStart>)
+    /** Synced starts she removed here. A later sync must not bring them back. */
+    fun removedSyncedStarts(): Set<String>
+    suspend fun applySync(changes: PeriodSyncChanges, source: PeriodStartSource)
     /** Removes every period start and turns the feature off. */
     suspend fun deleteAllCycleData()
 }
 
-/**
- * Hook for reading period starts from another app (for example Health Connect). Not wired up yet:
- * when it is, imported starts are saved with their [PeriodStartSource] so she can tell them apart.
- */
+/** Reads period starts another app shared (Health Connect). Throws when the read fails. */
 interface ExternalCycleSource {
-    suspend fun readPeriodStarts(sinceDateIso: String): List<PeriodStart>
+    fun isAvailable(): Boolean
+    suspend fun hasAccess(): Boolean
+    suspend fun readPeriodStarts(since: LocalDate, today: LocalDate): List<LocalDate>
 }
 
 /** Strength goals with a finish line. Kept in the main database, so they back up with workouts. */

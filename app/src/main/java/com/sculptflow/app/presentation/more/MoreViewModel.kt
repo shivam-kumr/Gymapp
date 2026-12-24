@@ -5,10 +5,15 @@ import com.sculptflow.domain.model.HealthConnectStatus
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.sculptflow.app.data.backup.CycleBackup
+import android.net.Uri
+import com.sculptflow.app.data.backup.buildBackup
+import com.sculptflow.app.platform.backup.AutoBackupState
+import com.sculptflow.app.platform.backup.BackupResult
+import com.sculptflow.app.platform.health.CycleSyncState
+import com.sculptflow.app.platform.health.CycleSyncStatus
+import com.sculptflow.app.platform.health.HealthConnectManager
 import com.sculptflow.app.data.backup.WorkoutBackupCodec
 import com.sculptflow.app.data.backup.restore
-import com.sculptflow.app.data.backup.toBackup
 import com.sculptflow.app.di.AppContainer
 import com.sculptflow.app.platform.GymReminderScheduler
 import com.sculptflow.domain.model.ActivityLevel
@@ -53,7 +58,16 @@ data class MoreUiState(
     val perks: List<BoyfriendPerk> = emptyList(),
     val stats: AttendanceStats = AttendanceStats(),
     val cycle: CycleInsights = CycleInsights(),
-    val healthStatus: HealthConnectStatus = HealthConnectStatus.OFF
+    val healthStatus: HealthConnectStatus = HealthConnectStatus.OFF,
+    val cycleSync: CycleSyncState = CycleSyncState(),
+    val autoBackup: AutoBackupState = AutoBackupState()
+)
+
+private class LinkedState(
+    val cycle: CycleInsights,
+    val health: HealthConnectStatus,
+    val cycleSync: CycleSyncState,
+    val autoBackup: AutoBackupState
 )
 
 sealed interface MoreEvent {
@@ -89,6 +103,12 @@ sealed interface MoreEvent {
     data class HealthPermissionResult(val granted: Set<String>) : MoreEvent
     data object DisconnectHealthConnect : MoreEvent
     data object RefreshHealthConnect : MoreEvent
+    /** Health Connect's permission screen for period dates came back with these grants. */
+    data class CyclePermissionResult(val granted: Set<String>) : MoreEvent
+    data object StopCycleSync : MoreEvent
+    data class TurnOnAutoBackup(val uri: Uri) : MoreEvent
+    data object BackUpNow : MoreEvent
+    data object TurnOffAutoBackup : MoreEvent
 }
 
 sealed interface MoreEffect {
@@ -107,9 +127,13 @@ class MoreViewModel(
         container.observeBodyMetrics.observeRawEntries(),
         container.observeBoyfriendPerksLive(),
         container.observeAttendanceStatsLive(),
-        combine(container.observeCycleInsightsLive(), container.healthConnect.status) { c, h -> c to h }
-    ) { prefs, bodyEntries, perks, stats, cycleAndHealth ->
-        val (cycle, healthStatus) = cycleAndHealth
+        combine(
+            container.observeCycleInsightsLive(),
+            container.healthConnect.status,
+            container.cycleSync.state,
+            container.autoBackup.state
+        ) { cycle, health, sync, backup -> LinkedState(cycle, health, sync, backup) }
+    ) { prefs, bodyEntries, perks, stats, linked ->
         MoreUiState(
             themeMode = prefs.themeMode,
             defaultRestSeconds = prefs.defaultRestSeconds,
@@ -130,8 +154,10 @@ class MoreViewModel(
             bodyEntries = bodyEntries,
             perks = perks,
             stats = stats,
-            cycle = cycle,
-            healthStatus = healthStatus
+            cycle = linked.cycle,
+            healthStatus = linked.health,
+            cycleSync = linked.cycleSync,
+            autoBackup = linked.autoBackup
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -203,6 +229,7 @@ class MoreViewModel(
             }
             is MoreEvent.SetCycleAwareEnabled -> {
                 container.cycleRepository.setEnabled(event.enabled)
+                viewModelScope.launch { runCatching { container.cycleSync.sync() } }
             }
             is MoreEvent.SetCycleIncludeInBackup -> {
                 container.cycleRepository.setIncludeInBackup(event.include)
@@ -210,6 +237,8 @@ class MoreViewModel(
             is MoreEvent.LogPeriodStart -> {
                 viewModelScope.launch {
                     container.cycleRepository.logPeriodStart(event.dateIso)
+                    // Her own date replaces a synced one for the same period.
+                    runCatching { container.cycleSync.sync() }
                     _effects.emit(MoreEffect.StatusMessage("Period start saved on this phone"))
                 }
             }
@@ -230,6 +259,8 @@ class MoreViewModel(
             }
             is MoreEvent.DisconnectHealthConnect -> {
                 viewModelScope.launch {
+                    // Health Connect can only take back everything at once, so the period sync stops too.
+                    container.cycleSync.setEnabled(false)
                     container.healthConnect.disconnect()
                     _effects.emit(MoreEffect.StatusMessage("Health Connect turned off and access removed"))
                 }
@@ -237,8 +268,49 @@ class MoreViewModel(
             is MoreEvent.RefreshHealthConnect -> {
                 viewModelScope.launch { runCatching { container.healthConnect.refresh() } }
             }
+            is MoreEvent.CyclePermissionResult -> {
+                viewModelScope.launch {
+                    if (HealthConnectManager.READ_PERIODS in event.granted) container.cycleSync.setEnabled(true)
+                    runCatching { container.cycleSync.sync() }
+                    val sync = container.cycleSync.state.value
+                    val found = sync.foundDates ?: 0
+                    _effects.emit(
+                        MoreEffect.StatusMessage(
+                            when {
+                                sync.status != CycleSyncStatus.ON ->
+                                    "Period sync wasn't turned on. Period dates need to be allowed."
+                                found > 0 -> "Period sync is on. Found $found period ${if (found == 1) "start" else "starts"}."
+                                else -> "Period sync is on, but no period dates were found yet."
+                            }
+                        )
+                    )
+                }
+            }
+            is MoreEvent.StopCycleSync -> {
+                viewModelScope.launch {
+                    container.cycleSync.setEnabled(false)
+                    // Nothing else uses Health Connect then, so the access can go as well.
+                    val keepsAccess = container.healthConnect.isEnabled
+                    if (!keepsAccess) runCatching { container.healthConnect.disconnect() }
+                    _effects.emit(
+                        MoreEffect.StatusMessage(
+                            if (keepsAccess) "Period sync is off. You can also remove the access in Health Connect."
+                            else "Period sync is off and the access is removed"
+                        )
+                    )
+                }
+            }
+            is MoreEvent.TurnOnAutoBackup -> runBackup { container.autoBackup.turnOn(event.uri) }
+            is MoreEvent.BackUpNow -> runBackup { container.autoBackup.backUpNow() }
+            is MoreEvent.TurnOffAutoBackup -> {
+                viewModelScope.launch {
+                    container.autoBackup.turnOff()
+                    _effects.emit(MoreEffect.StatusMessage("Daily backup is off. The last backup file stays where it is."))
+                }
+            }
             is MoreEvent.DeleteAllCycleData -> {
                 viewModelScope.launch {
+                    container.cycleSync.setEnabled(false)
                     container.cycleRepository.deleteAllCycleData()
                     _effects.emit(MoreEffect.StatusMessage("Cycle data deleted and turned off"))
                 }
@@ -246,25 +318,21 @@ class MoreViewModel(
         }
     }
 
-    suspend fun exportBackupJson(): String {
-        val logs = container.workoutLogRepository.getAllLogsOnce()
-        val bodyMetrics = container.bodyMetricsRepository.getAllMetricsOnce()
-        val perks = container.perksRepository.getAllPerkRecordsOnce()
-        val routineAdditions = container.workoutLogRepository.getRoutineAdditionsOnce()
-        // Period starts only go into the file when she switched that on explicitly.
-        val cycleSettings = container.cycleRepository.currentSettings()
-        val cycle = if (cycleSettings.includeInBackup) {
-            CycleBackup(
-                enabled = cycleSettings.enabled,
-                periodStarts = container.cycleRepository.getPeriodStartsOnce()
-            )
-        } else {
-            null
+    /** Runs in the app's own scope, so leaving the More tab doesn't cut a backup short. */
+    private fun runBackup(action: suspend () -> BackupResult) {
+        container.appScope.launch {
+            val message = when (action()) {
+                BackupResult.SAVED -> "Backed up"
+                BackupResult.NOTHING_TO_SAVE -> "Daily backup is on. It starts once there is a workout to save."
+                BackupResult.OFF -> return@launch
+                BackupResult.ACCESS_LOST -> "The app can't write to that file. Choose where to save it again."
+                BackupResult.FAILED -> "Couldn't back up right now. It will try again by itself."
+            }
+            _effects.emit(MoreEffect.StatusMessage(message))
         }
-        val goals = runCatching { container.goalRepository.getGoalsOnce() }.getOrDefault(emptyList())
-        val settings = container.preferencesStore.state.value.toBackup()
-        return WorkoutBackupCodec.encodeFull(logs, bodyMetrics, perks, routineAdditions, cycle, goals, settings)
     }
+
+    suspend fun exportBackupJson(): String = container.buildBackup().json
 
     fun restoreBackupJson(rawJson: String) {
         viewModelScope.launch {

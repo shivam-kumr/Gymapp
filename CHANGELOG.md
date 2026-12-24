@@ -16,6 +16,8 @@
 - **Three more surprises,** hidden until earned: the first workout after seven or more full days away, a workout on her birthday (comes back every year), and 100,000 kg lifted in total.
 - **Backups now include her settings:** theme, units, height, age, body goals, rest timer and reminders. After a restore, "Include cycle data in backups" stays on if it was on.
 - **The rest timer's "Next" line keeps up** when she starts the timer by hand and goes on ticking sets.
+- **Daily backup.** More → Daily backup: she saves one file once (in Google Drive, through Android's own save screen) and the app updates that same file about once a day, with internet. Opening the app catches up when the last one is over a day old. The row shows when it was last backed up and says so when it can't write to the file any more. No Google sign-in, and the app can only open that one file. An empty phone never overwrites a backup. On a new phone, "Restore from backup" can open the file from Drive. Exporting by hand works as before.
+- **Period dates from Health Connect.** In Cycle-aware training, "Read period dates" picks up period starts that Flo (or another app) shares with Health Connect, so she logs them in one app. Off until she turns it on, read only, and asked separately from steps and sleep. Her own dates win, a start she removes stays removed, and logging by hand still works.
 - **209 fun comparisons instead of 49,** ten of them for a lawyer.
 - **Backups are now saved as `dishe_backup_<date>.json`.**
 - Sora and Baloo Tamma 2 are bundled (SIL Open Font License, in `third_party/`), so the Kannada looks the same on every phone, offline.

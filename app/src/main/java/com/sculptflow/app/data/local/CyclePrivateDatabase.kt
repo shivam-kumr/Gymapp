@@ -45,6 +45,12 @@ interface CycleDao {
     suspend fun clearAllPeriodStarts()
 
     @Transaction
+    suspend fun applyChanges(remove: List<String>, add: List<PeriodStartEntity>) {
+        remove.forEach { deletePeriodStart(it) }
+        if (add.isNotEmpty()) upsertAllPeriodStarts(add)
+    }
+
+    @Transaction
     suspend fun replaceAllPeriodStarts(entries: List<PeriodStartEntity>) {
         clearAllPeriodStarts()
         if (entries.isNotEmpty()) upsertAllPeriodStarts(entries)

@@ -54,6 +54,9 @@ import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.domain.model.CycleEstimate
 import com.sculptflow.domain.model.CycleInsights
+import com.sculptflow.domain.model.PeriodStartSource
+import com.sculptflow.app.platform.health.CycleSyncState
+import com.sculptflow.app.platform.health.CycleSyncStatus
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -68,6 +71,8 @@ import java.util.Locale
 @Composable
 fun CycleSettingsSheet(
     insights: CycleInsights,
+    sync: CycleSyncState,
+    onConnectSync: () -> Unit,
     onEvent: (MoreEvent) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -122,8 +127,10 @@ fun CycleSettingsSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     EstimateSummary(insights.estimate)
 
+                    CycleSyncBlock(sync, onConnect = onConnectSync, onStop = { onEvent(MoreEvent.StopCycleSync) })
+
                     Text(
-                        text = "Log a period start",
+                        text = if (sync.status == CycleSyncStatus.ON) "Or log a period start yourself" else "Log a period start",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -168,12 +175,20 @@ fun CycleSettingsSheet(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                 ) {
-                                    Text(
-                                        text = formatLongDate(start.dateIso),
-                                        style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = formatLongDate(start.dateIso),
+                                            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (start.source == PeriodStartSource.HEALTH_CONNECT) {
+                                            Text(
+                                                text = "From Health Connect",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
                                     IconButton(onClick = { pendingDeleteIso = start.dateIso }) {
                                         Icon(
                                             imageVector = Icons.Rounded.DeleteOutline,
@@ -207,7 +222,7 @@ fun CycleSettingsSheet(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Off means exported backups leave out your period starts.",
+                                text = "Off means your backups, the daily one too, leave out your period starts.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -302,6 +317,45 @@ fun CycleSettingsSheet(
                 TextButton(onClick = { confirmDeleteAll = false }) { Text("Cancel") }
             }
         )
+    }
+}
+
+/** Period dates from Flo (or any other app) by way of Health Connect, so she logs them only once. */
+@Composable
+private fun CycleSyncBlock(sync: CycleSyncState, onConnect: () -> Unit, onStop: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "Already use Flo?",
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = when (sync.status) {
+                CycleSyncStatus.OFF ->
+                    "Period dates that Flo shares with Health Connect can show up here by themselves. " +
+                        "First turn on Health Connect in Flo: Menu, App settings, Health Connect."
+                CycleSyncStatus.NOT_INSTALLED -> "This needs the Health Connect app. Install or update it, then come back here."
+                CycleSyncStatus.NEEDS_PERMISSION -> "Allow period dates in Health Connect to keep this going."
+                CycleSyncStatus.ON -> when {
+                    sync.lastSyncedAtEpochMs == 0L -> "On. Health Connect hasn't answered yet."
+                    sync.foundDates == 0 ->
+                        "On, but no period dates found. Check that Flo is allowed to share them in " +
+                            "Health Connect, or log them below. Last checked ${friendlyTime(sync.lastSyncedAtEpochMs)}."
+                    else -> "Synced from Health Connect ${friendlyTime(sync.lastSyncedAtEpochMs)}."
+                }
+            },
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        when (sync.status) {
+            CycleSyncStatus.OFF, CycleSyncStatus.NEEDS_PERMISSION -> OutlinedButton(
+                onClick = onConnect,
+                shape = SculptShapes.PillRadius,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) { Text("Read period dates", fontWeight = FontWeight.Bold) }
+            CycleSyncStatus.ON -> TextButton(onClick = onStop) { Text("Stop syncing", fontWeight = FontWeight.Bold) }
+            CycleSyncStatus.NOT_INSTALLED -> Unit
+        }
     }
 }
 

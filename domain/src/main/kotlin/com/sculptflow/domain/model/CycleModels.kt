@@ -15,7 +15,7 @@ enum class EffortRating(val label: String) {
     }
 }
 
-/** Where a logged period start came from. Only MANUAL exists today; the rest are hooks. */
+/** Where a period start came from: logged by her here, or read from Health Connect. */
 enum class PeriodStartSource {
     MANUAL,
     HEALTH_CONNECT;

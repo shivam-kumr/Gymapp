@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Smartphone
@@ -75,13 +76,14 @@ private fun HealthPrivacyPage(onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Text(
-            text = "Steps and sleep in dishé",
+            text = "Your health data in dishé",
             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onBackground
         )
         Text(
             text = "dishé can read your daily steps and sleep from Health Connect so your " +
-                "Progress tab can show them next to your training. It's off until you turn it on.",
+                "Progress tab can show them next to your training. If you use cycle-aware training, it " +
+                "can also read your period dates. Each is off until you turn it on.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -96,16 +98,23 @@ private fun HealthPrivacyPage(onDone: () -> Unit) {
             body = "How long you slept each night, to show your week and a gentle note after a short night."
         )
         PrivacyPoint(
+            icon = Icons.Rounded.CalendarMonth,
+            title = "Period dates",
+            body = "The days your period started, up to about a year back, so you don't have to log them twice. " +
+                "Asked separately, only from cycle-aware training."
+        )
+        PrivacyPoint(
             icon = Icons.Rounded.Smartphone,
             title = "Read only, on this phone",
             body = "The app never writes to Health Connect. What it reads stays on this phone: it isn't " +
-                "uploaded, shared, put in backup files, or shown on the widget or notifications."
+                "uploaded, shared, or shown on the widget or notifications. It isn't put in backup files " +
+                "either, except period dates if you switch that on yourself."
         )
         PrivacyPoint(
             icon = Icons.Rounded.Lock,
             title = "You stay in control",
-            body = "Turn it off any time in More > Health Connect, or remove access in Health Connect's " +
-                "own settings. Turning it off here also removes the app's access."
+            body = "Turn it off any time in More, or remove access in Health Connect's own settings. " +
+                "Turning off More > Health Connect removes all of the app's access, period dates too."
         )
         Spacer(modifier = Modifier.height(8.dp))
         Button(

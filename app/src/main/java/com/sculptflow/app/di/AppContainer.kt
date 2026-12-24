@@ -33,7 +33,12 @@ import com.sculptflow.app.platform.LiveWorkoutCoordinator
 import com.sculptflow.app.platform.RestTimerController
 import com.sculptflow.domain.model.CycleInsights
 import com.sculptflow.domain.repository.CycleRepository
-import com.sculptflow.domain.repository.ExternalCycleSource
+import com.sculptflow.app.data.backup.buildBackup
+import com.sculptflow.app.platform.backup.AutoBackup
+import com.sculptflow.app.platform.health.CycleSyncManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import com.sculptflow.domain.usecase.LogPlannedSetUseCase
 import com.sculptflow.domain.usecase.ObserveCycleInsightsUseCase
 import com.sculptflow.domain.usecase.SetExerciseEffortUseCase
@@ -161,12 +166,14 @@ class AppContainer(context: Context) {
         workoutLogRepository = workoutLogRepository
     )
 
-    /**
-     * Hook for reading period starts from another app. Still null on purpose: Health Connect is now
-     * linked for steps and sleep only ([healthConnect]); reading periods would need its own,
-     * separately asked permission.
-     */
-    val externalCycleSource: ExternalCycleSource? = null
+    /** Period starts from Health Connect (for example from Flo), so she logs them in one app only. */
+    val cycleSync = CycleSyncManager(appContext, cycleRepository, healthConnect.cycleSource)
+
+    // ---- Daily backup to a file she picked (Google Drive) --------------------------------
+    val autoBackup = AutoBackup(appContext) { buildBackup() }
+
+    /** For work that should finish even when she leaves the screen that started it. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Bumped when the home screen widget asks to open Train on today. */
     val openTodayRequests = MutableStateFlow(0L)

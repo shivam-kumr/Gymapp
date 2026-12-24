@@ -5,8 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.MenstruationFlowRecord
+import androidx.health.connect.client.records.MenstruationPeriodRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
@@ -16,6 +20,8 @@ import com.sculptflow.domain.model.DailyActivity
 import com.sculptflow.domain.model.HealthConnectStatus
 import com.sculptflow.domain.model.RecoverySummary
 import com.sculptflow.domain.repository.HealthActivitySource
+import com.sculptflow.domain.repository.ExternalCycleSource
+import com.sculptflow.domain.usecase.PeriodStartDeriver
 import com.sculptflow.domain.usecase.RecoverySummarizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,12 +29,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 import java.time.LocalDate
 import java.time.Period
 import java.time.ZoneId
+import kotlin.reflect.KClass
 
 /**
- * Read-only link to Health Connect for daily steps and sleep.
+ * Read-only link to Health Connect for daily steps and sleep. Period dates are a separate, separately
+ * asked permission ([cycleSource]), so saying yes to one never says yes to the other.
  *
  * Off until she turns it on in More, and nothing is read until she grants access in Health
  * Connect's own screen. Data is read on demand, kept in memory only, never written back and never
@@ -88,6 +98,70 @@ class HealthConnectManager(private val context: Context) : HealthActivitySource 
             prefs.edit().putBoolean(KEY_ENABLED, true).apply()
         }
         refresh()
+    }
+
+    /** Period dates other apps (such as Flo) put in Health Connect. Used only by [CycleSyncManager]. */
+    val cycleSource: ExternalCycleSource = object : ExternalCycleSource {
+        override fun isAvailable(): Boolean = this@HealthConnectManager.isAvailable()
+
+        override suspend fun hasAccess(): Boolean = READ_PERIODS in grantedPermissions()
+
+        override suspend fun readPeriodStarts(since: LocalDate, today: LocalDate): List<LocalDate> =
+            withContext(Dispatchers.IO) {
+                val client = clientOrNull() ?: error("Health Connect isn't available")
+                val zone = ZoneId.systemDefault()
+                // Without the history permission Health Connect only hands out about the last 30 days.
+                val from = if (HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY in grantedPermissions()) {
+                    since
+                } else {
+                    maxOf(since, today.minusDays(DAYS_WITHOUT_HISTORY))
+                }
+                val range = TimeRangeFilter.between(
+                    from.atStartOfDay(zone).toInstant(),
+                    today.plusDays(1).atStartOfDay(zone).toInstant()
+                )
+                val days = HashSet<LocalDate>()
+                client.readAll(MenstruationPeriodRecord::class, range).forEach { record ->
+                    val first = record.startTime.localDate(record.startZoneOffset, zone)
+                    // The end is a moment, so a period ending at midnight doesn't count the next day.
+                    val last = record.endTime.minusMillis(1).localDate(record.endZoneOffset, zone)
+                    generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.forEach(days::add)
+                }
+                client.readAll(MenstruationFlowRecord::class, range).forEach { record ->
+                    days += record.time.localDate(record.zoneOffset, zone)
+                }
+                PeriodStartDeriver.deriveStarts(days, from, today)
+            }
+    }
+
+    /** Period dates, plus older history where this version of Health Connect offers it. */
+    fun periodPermissions(): Set<String> {
+        val historyOffered = runCatching {
+            clientOrNull()?.features?.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) ==
+                HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+        }.getOrDefault(false)
+        return if (historyOffered) {
+            setOf(READ_PERIODS, HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY)
+        } else {
+            setOf(READ_PERIODS)
+        }
+    }
+
+    private suspend fun grantedPermissions(): Set<String> =
+        runCatching { clientOrNull()?.permissionController?.getGrantedPermissions() }.getOrNull().orEmpty()
+
+    private fun Instant.localDate(offset: ZoneOffset?, zone: ZoneId): LocalDate =
+        atOffset(offset ?: zone.rules.getOffset(this)).toLocalDate()
+
+    private suspend fun <T : Record> HealthConnectClient.readAll(type: KClass<T>, range: TimeRangeFilter): List<T> {
+        val all = mutableListOf<T>()
+        var pageToken: String? = null
+        do {
+            val page = readRecords(ReadRecordsRequest(recordType = type, timeRangeFilter = range, pageToken = pageToken))
+            all += page.records
+            pageToken = page.pageToken
+        } while (!pageToken.isNullOrEmpty())
+        return all
     }
 
     /** Turns the link off here and asks Health Connect to drop this app's access. */
@@ -178,6 +252,10 @@ class HealthConnectManager(private val context: Context) : HealthActivitySource 
         const val PROVIDER_PACKAGE = "com.google.android.apps.healthdata"
         private const val PREFS_FILE = "sculpt_health_connect"
         private const val KEY_ENABLED = "enabled"
+        private const val DAYS_WITHOUT_HISTORY = 30L
+
+        /** Covers both period ranges and single period days. */
+        val READ_PERIODS: String = HealthPermission.getReadPermission(MenstruationPeriodRecord::class)
 
         /** Read access only: steps and sleep. Nothing is ever written. */
         val READ_PERMISSIONS: Set<String> = setOf(

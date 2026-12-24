@@ -9,4 +9,5 @@
     <exclude domain="database" path="sculpt_cycle_private.db-shm" />
     <exclude domain="database" path="sculpt_cycle_private.db-journal" />
     <exclude domain="sharedpref" path="sculpt_cycle_private.xml" />
+    <exclude domain="sharedpref" path="dishe_auto_backup.xml" />
 </full-backup-content>

@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.FitnessCenter
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -59,6 +60,7 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -102,6 +104,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.sculptflow.app.SculptFlowApp
+import com.sculptflow.app.platform.backup.AutoBackup
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
 import com.sculptflow.app.designsystem.components.SculptSwitch
 import com.sculptflow.app.designsystem.components.rememberBottomNavClearance
@@ -149,6 +153,13 @@ fun MoreScreen(
     val healthPermissionLauncher = rememberLauncherForActivityResult(
         contract = PermissionController.createRequestPermissionResultContract()
     ) { granted -> onEvent(MoreEvent.HealthPermissionResult(granted)) }
+    val cyclePermissionLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) { granted -> onEvent(MoreEvent.CyclePermissionResult(granted)) }
+    var showAutoBackupSheet by remember { mutableStateOf(false) }
+    val autoBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) onEvent(MoreEvent.TurnOnAutoBackup(uri)) }
     // Coming back from installing Health Connect (or changing access there) updates the row.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onEvent(MoreEvent.RefreshHealthConnect) }
     val bottomClearance = rememberBottomNavClearance(28.dp)
@@ -834,6 +845,17 @@ fun MoreScreen(
                 SettingsRowHairline()
 
                 SettingsRowItem(
+                    icon = Icons.Rounded.CloudUpload,
+                    title = "Daily backup",
+                    subtitle = autoBackupSubtitle(state.autoBackup),
+                    accentColor = accent.primary,
+                    trailingBadge = if (state.autoBackup.isOn && state.autoBackup.problem == null) "On" else null,
+                    onClick = { showAutoBackupSheet = true }
+                )
+
+                SettingsRowHairline()
+
+                SettingsRowItem(
                     icon = Icons.Rounded.Backup,
                     title = "Export full backup (JSON)",
                     subtitle = if (state.cycle.settings.includeInBackup) {
@@ -890,9 +912,35 @@ fun MoreScreen(
         )
     }
 
+    if (showAutoBackupSheet) {
+        AutoBackupSheet(
+            state = state.autoBackup,
+            includesCycle = state.cycle.settings.includeInBackup,
+            onChoosePlace = {
+                showAutoBackupSheet = false
+                runCatching { autoBackupLauncher.launch(AutoBackup.FILE_NAME) }
+                    .onFailure { onNotify("Android's save screen couldn't open on this phone.") }
+            },
+            onBackUpNow = {
+                showAutoBackupSheet = false
+                onEvent(MoreEvent.BackUpNow)
+            },
+            onTurnOff = {
+                showAutoBackupSheet = false
+                onEvent(MoreEvent.TurnOffAutoBackup)
+            },
+            onDismiss = { showAutoBackupSheet = false }
+        )
+    }
+
     if (showCycleSheet) {
         CycleSettingsSheet(
             insights = state.cycle,
+            sync = state.cycleSync,
+            onConnectSync = {
+                runCatching { cyclePermissionLauncher.launch(healthPeriodPermissions(context)) }
+                    .onFailure { onNotify("Health Connect couldn't open. Check it's installed and up to date.") }
+            },
             onEvent = onEvent,
             onDismiss = { showCycleSheet = false }
         )
@@ -1265,3 +1313,6 @@ private fun <U> SettingsUnitRow(
         }
     }
 }
+
+private fun healthPeriodPermissions(context: Context): Set<String> =
+    (context.applicationContext as SculptFlowApp).container.healthConnect.periodPermissions()

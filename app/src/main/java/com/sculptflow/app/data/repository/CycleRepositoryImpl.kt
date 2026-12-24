@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import com.sculptflow.domain.usecase.PeriodStartMerger
+import com.sculptflow.domain.usecase.PeriodSyncChanges
+import java.time.LocalDate
 
 /**
  * Settings sit in their own preferences file ([PREFS_NAME]) and period starts in their own
@@ -51,6 +54,13 @@ class CycleRepositoryImpl(
         dao.getPeriodStartsOnce().map { it.toDomain() }
 
     override suspend fun logPeriodStart(dateIso: String, source: PeriodStartSource) {
+        // Logging a period she removed earlier means she wants it after all.
+        val date = runCatching { LocalDate.parse(dateIso) }.getOrNull()
+        val removed = removedSyncedStarts()
+        val stillRemoved = removed.filterTo(mutableSetOf()) { iso ->
+            date == null || !PeriodStartMerger.samePeriod(LocalDate.parse(iso), date)
+        }
+        if (stillRemoved != removed) prefs.edit().putStringSet(KEY_REMOVED_SYNCED, stillRemoved).apply()
         dao.upsertPeriodStart(
             PeriodStartEntity(
                 dateIso = dateIso,
@@ -61,7 +71,22 @@ class CycleRepositoryImpl(
     }
 
     override suspend fun deletePeriodStart(dateIso: String) {
+        val wasSynced = dao.getPeriodStartsOnce()
+            .any { it.dateIso == dateIso && it.source == PeriodStartSource.HEALTH_CONNECT.name }
+        if (wasSynced) prefs.edit().putStringSet(KEY_REMOVED_SYNCED, removedSyncedStarts() + dateIso).apply()
         dao.deletePeriodStart(dateIso)
+    }
+
+    override fun removedSyncedStarts(): Set<String> =
+        prefs.getStringSet(KEY_REMOVED_SYNCED, emptySet()).orEmpty().toSet()
+
+    override suspend fun applySync(changes: PeriodSyncChanges, source: PeriodStartSource) {
+        if (changes.add.isEmpty() && changes.remove.isEmpty()) return
+        val now = System.currentTimeMillis()
+        dao.applyChanges(
+            remove = changes.remove,
+            add = changes.add.map { PeriodStartEntity(dateIso = it, source = source.name, loggedAtEpochMs = now) }
+        )
     }
 
     override suspend fun replaceAllPeriodStarts(starts: List<PeriodStart>) {
@@ -92,6 +117,7 @@ class CycleRepositoryImpl(
         /** Must match the exclusions in the backup rule files. */
         const val PREFS_NAME = "sculpt_cycle_private"
         private const val KEY_ENABLED = "cycle_aware_enabled"
+        private const val KEY_REMOVED_SYNCED = "cycle_removed_synced_starts"
         private const val KEY_INCLUDE_IN_BACKUP = "cycle_include_in_backup"
     }
 }

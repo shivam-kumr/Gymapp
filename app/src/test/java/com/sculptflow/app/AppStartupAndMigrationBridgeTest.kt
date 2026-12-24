@@ -18,7 +18,9 @@ class AppStartupAndMigrationBridgeTest {
             RoomMigration7To8Test::class.java,
             DayLabelRepositoryTest::class.java,
             SurprisePerkPopUpTest::class.java,
-            BackupRoundTripTest::class.java
+            BackupRoundTripTest::class.java,
+            CycleSyncTest::class.java,
+            AutoBackupTest::class.java
         )
         val details = buildString {
             appendLine("Run count: ${result.runCount}, Failures: ${result.failureCount}")

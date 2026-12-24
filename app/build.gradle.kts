@@ -117,6 +117,8 @@ dependencies {
     // v0.9.0: home screen widget, Health Connect (read-only steps and sleep), progress photo camera.
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.health.connect.client)
+    // Daily backup. Same version the widget library already brings in.
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)

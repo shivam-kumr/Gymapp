@@ -112,6 +112,7 @@ import androidx.activity.compose.BackHandler
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -290,6 +291,8 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
     // so streaks, freezes, hydration and the Train date never stay stuck on yesterday.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         container.refreshToday()
+        container.appScope.launch { runCatching { container.cycleSync.sync() } }
+        container.appScope.launch { runCatching { container.autoBackup.catchUp() } }
     }
     LaunchedEffect(Unit) {
         while (true) {
