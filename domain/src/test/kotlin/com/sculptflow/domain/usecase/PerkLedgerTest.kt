@@ -135,6 +135,29 @@ class PerkLedgerTest {
     }
 
     @Test
+    fun `the first workout after seven full days away is a comeback`() {
+        assertTrue(perks(listOf(gymDay(0), gymDay(7))).none { it.kind == PerkKind.COMEBACK })
+        val back = perks(listOf(gymDay(0), gymDay(8), gymDay(30)))
+        assertEquals("2026-01-09", back.byId("perk_comeback").unlockedDateIso)
+        assertTrue(perks(listOf(gymDay(0)), today = start.plusDays(40)).none { it.isSurprise })
+    }
+
+    @Test
+    fun `a workout on her birthday earns the present`() {
+        val birthday = 284 // October 12
+        assertTrue(perks(listOf(gymDay(birthday - 1), gymDay(birthday + 1))).none { it.kind == PerkKind.BIRTHDAY })
+        assertEquals("2026-10-12", perks(listOf(gymDay(birthday))).byId("perk_birthday").unlockedDateIso)
+    }
+
+    @Test
+    fun `the framed photo comes on the day the lifted total reaches 100,000 kg`() {
+        // 3 sets of 8 reps with 1,000 kg is 24,000 kg a day.
+        val logs = (0 until 5).map { gymDay(it, weightKg = 1_000.0) }
+        assertTrue(perks(logs.take(4)).none { it.kind == PerkKind.TOTAL_LIFTED_KG })
+        assertEquals("2026-01-05", perks(logs).byId("perk_lifted_100000").unlockedDateIso)
+    }
+
+    @Test
     fun `the next perk is the closest one of either kind`() {
         val logs = (0 until 48 step 2).map { gymDay(it) } // 24 gym days, never two in a row
         assertEquals("perk_total_25", perks(logs).nextToEarn()?.id)

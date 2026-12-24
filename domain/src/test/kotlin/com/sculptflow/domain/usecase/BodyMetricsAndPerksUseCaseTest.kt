@@ -74,13 +74,16 @@ class BodyMetricsAndPerksUseCaseTest {
                 "perk_total_25" to "Snack delivery",
                 "perk_total_50" to "Breakfast in bed",
                 "perk_total_100" to "Flowers at your door",
-                "perk_total_150" to "Spa day, on me",
+                "perk_total_150" to "Something sparkly",
                 "perk_total_200" to "New gym outfit",
-                "perk_total_250" to "Day trip together",
-                "perk_total_300" to "A photo book of us",
+                "perk_total_250" to "Manicure and pedicure",
+                "perk_total_300" to "A day out and a bnb stay",
                 "perk_total_365" to "Fancy dinner date",
                 "perk_first_goal" to "A handwritten letter",
-                "perk_records_10" to "You win every argument"
+                "perk_records_10" to "You win every argument",
+                "perk_comeback" to "Your favorite meal, delivered",
+                "perk_birthday" to "One extra birthday present",
+                "perk_lifted_100000" to "A framed photo of us"
             ),
             titles
         )

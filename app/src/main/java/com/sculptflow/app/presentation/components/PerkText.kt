@@ -4,6 +4,7 @@ import com.sculptflow.domain.model.BoyfriendPerk
 import com.sculptflow.domain.model.PerkKind
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Every line that depends on how a perk is earned. */
 object PerkText {
@@ -15,6 +16,9 @@ object PerkText {
         PerkKind.TOTAL_DAYS -> "${perk.target} gym days!"
         PerkKind.FIRST_GOAL -> "Goal reached!"
         PerkKind.RECORDS -> "${perk.target} new bests!"
+        PerkKind.COMEBACK -> "Welcome back!"
+        PerkKind.BIRTHDAY -> "Happy birthday!"
+        PerkKind.TOTAL_LIFTED_KG -> "${kilos(perk)} lifted!"
     }
 
     /** Small line above a card on the Perks tab. */
@@ -23,7 +27,12 @@ object PerkText {
         PerkKind.TOTAL_DAYS -> "${perk.target} gym days"
         PerkKind.FIRST_GOAL -> "First goal"
         PerkKind.RECORDS -> "${perk.target} new bests"
+        PerkKind.COMEBACK -> "Comeback"
+        PerkKind.BIRTHDAY -> "Birthday workout"
+        PerkKind.TOTAL_LIFTED_KG -> kilos(perk)
     }
+
+    private fun kilos(perk: BoyfriendPerk) = String.format(Locale.US, "%,d kg", perk.target)
 
     fun status(perk: BoyfriendPerk): String = when {
         perk.isClaimed -> perk.claimedDateIso?.let { "Claimed ${date(it)}" } ?: "Claimed"
@@ -42,6 +51,9 @@ object PerkText {
             PerkKind.TOTAL_DAYS -> "${perk.target} gym days done!"
             PerkKind.FIRST_GOAL -> "I reached my first goal!"
             PerkKind.RECORDS -> "${perk.target} new personal bests!"
+            PerkKind.COMEBACK -> "I'm back at the gym!"
+            PerkKind.BIRTHDAY -> "I trained on my birthday!"
+            PerkKind.TOTAL_LIFTED_KG -> "I've lifted ${kilos(perk)}!"
         }
         return "$earned I unlocked: ${perk.title}. Your turn to make it happen."
     }

@@ -472,7 +472,16 @@ enum class PerkKind {
     FIRST_GOAL,
 
     /** New personal bests. */
-    RECORDS
+    RECORDS,
+
+    /** The first workout after a week or more away. */
+    COMEBACK,
+
+    /** A workout on her birthday. */
+    BIRTHDAY,
+
+    /** Every kilo she ever lifted, added up. */
+    TOTAL_LIFTED_KG
 }
 
 data class PerkDefinition(
@@ -506,7 +515,7 @@ data class BoyfriendPerk(
     val isScratched: Boolean,
     val isClaimed: Boolean,
     val unlockedDateIso: String? = null,
-    /** Days (or personal bests) counted towards [target] so far. */
+    /** Days, personal bests or kilos counted towards [target] so far. */
     val progress: Int = 0,
     val round: Int = 1,
     val savedForLater: Boolean = false,
@@ -518,7 +527,7 @@ data class BoyfriendPerk(
 
     /** Never shown or hinted at until it is earned. */
     val isSurprise: Boolean
-        get() = kind == PerkKind.FIRST_GOAL || kind == PerkKind.RECORDS
+        get() = kind != PerkKind.STREAK && kind != PerkKind.TOTAL_DAYS
 
     val isReadyToScratch: Boolean
         get() = isUnlocked && !isScratched

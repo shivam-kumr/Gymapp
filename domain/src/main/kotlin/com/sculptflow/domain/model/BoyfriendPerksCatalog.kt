@@ -1,7 +1,14 @@
 package com.sculptflow.domain.model
 
+import java.time.MonthDay
+
 /** The rewards. Each subtitle is a small love note, written as if he wrote it. */
 object BoyfriendPerksCatalog {
+    val herBirthday: MonthDay = MonthDay.of(10, 12)
+
+    /** Full days without a workout before coming back earns a surprise. */
+    const val COMEBACK_AFTER_DAYS_AWAY = 7
+
     val definitions: List<PerkDefinition> = listOf(
         PerkDefinition(
             id = "perk_streak_7",
@@ -71,8 +78,8 @@ object BoyfriendPerksCatalog {
             id = "perk_total_150",
             kind = PerkKind.TOTAL_DAYS,
             target = 150,
-            defaultTitle = "Spa day, on me",
-            defaultSubtitle = "150 days of hard work. Go get pampered, the bill is mine."
+            defaultTitle = "Something sparkly",
+            defaultSubtitle = "150 days of you shining. Pick a piece of jewelry, it's on me."
         ),
         PerkDefinition(
             id = "perk_total_200",
@@ -85,15 +92,15 @@ object BoyfriendPerksCatalog {
             id = "perk_total_250",
             kind = PerkKind.TOTAL_DAYS,
             target = 250,
-            defaultTitle = "Day trip together",
-            defaultSubtitle = "250! You pick the place, I plan the whole day."
+            defaultTitle = "Manicure and pedicure",
+            defaultSubtitle = "250! Hands and feet, fully pampered. Send me the bill."
         ),
         PerkDefinition(
             id = "perk_total_300",
             kind = PerkKind.TOTAL_DAYS,
             target = 300,
-            defaultTitle = "A photo book of us",
-            defaultSubtitle = "Three hundred days. I made you a book of my favorite moments."
+            defaultTitle = "A day out and a bnb stay",
+            defaultSubtitle = "Three hundred days. Pack a bag, I've booked us a little place."
         ),
         PerkDefinition(
             id = "perk_total_365",
@@ -115,6 +122,27 @@ object BoyfriendPerksCatalog {
             target = 10,
             defaultTitle = "You win every argument",
             defaultSubtitle = "For a whole day. Ten records? Fine, you're right about everything."
+        ),
+        PerkDefinition(
+            id = "perk_comeback",
+            kind = PerkKind.COMEBACK,
+            target = 1,
+            defaultTitle = "Your favorite meal, delivered",
+            defaultSubtitle = "You came back. That's the hardest one. Dinner is on its way tonight."
+        ),
+        PerkDefinition(
+            id = "perk_birthday",
+            kind = PerkKind.BIRTHDAY,
+            target = 1,
+            defaultTitle = "One extra birthday present",
+            defaultSubtitle = "You trained on your birthday? Okay, you get one more present."
+        ),
+        PerkDefinition(
+            id = "perk_lifted_100000",
+            kind = PerkKind.TOTAL_LIFTED_KG,
+            target = 100_000,
+            defaultTitle = "A framed photo of us",
+            defaultSubtitle = "One hundred thousand kilos. That belongs on a wall."
         )
     )
 

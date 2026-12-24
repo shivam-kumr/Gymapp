@@ -9,6 +9,8 @@ import com.sculptflow.domain.model.PerkRecord
 import com.sculptflow.domain.model.StrengthGoal
 import com.sculptflow.domain.repository.ExerciseRepository
 import java.time.LocalDate
+import java.time.MonthDay
+import java.time.temporal.ChronoUnit
 
 /**
  * Works out every perk she has or can see, from her logs, goals and saved perk records.
@@ -87,19 +89,48 @@ class PerkLedger(
         today: LocalDate
     ): List<BoyfriendPerk> {
         val groupOf: (String) -> String = { id -> exerciseRepository.getExerciseById(id)?.prGroupId ?: id }
-        return (BoyfriendPerksCatalog.of(PerkKind.FIRST_GOAL) + BoyfriendPerksCatalog.of(PerkKind.RECORDS))
-            .map { definition ->
-                // Counting personal bests reads every set, so skip it once the date is saved.
-                val dates = when {
-                    saved[definition.id]?.unlockedDateIso != null -> emptyList()
-                    definition.kind == PerkKind.FIRST_GOAL -> goals.mapNotNull { goal ->
+        val past = logs.filter { it.dateIso <= today.toString() }.sortedBy { it.dateIso }
+        return BoyfriendPerksCatalog.definitions
+            .mapNotNull { definition ->
+                // Most of these read every set, so skip the work once the date is saved.
+                val isSaved = saved[definition.id]?.unlockedDateIso != null
+                val earnedOn = when (definition.kind) {
+                    PerkKind.STREAK, PerkKind.TOTAL_DAYS -> return@mapNotNull null
+                    PerkKind.FIRST_GOAL -> if (isSaved) null else goals.mapNotNull { goal ->
                         goal.achievedDateIso ?: GoalProjector.progress(goal, logs, groupOf, today).achievedDateIso
-                    }.sorted()
-                    else -> personalRecordDates(logs.filter { it.dateIso <= today.toString() }, groupOf)
+                    }.minOrNull()
+                    PerkKind.RECORDS ->
+                        if (isSaved) null else personalRecordDates(past, groupOf).getOrNull(definition.target - 1)
+                    PerkKind.COMEBACK -> if (isSaved) null else comebackDate(past)
+                    PerkKind.BIRTHDAY -> if (isSaved) null else past.firstOrNull {
+                        it.hasWorkoutActivity &&
+                            MonthDay.from(LocalDate.parse(it.dateIso)) == BoyfriendPerksCatalog.herBirthday
+                    }?.dateIso
+                    PerkKind.TOTAL_LIFTED_KG -> if (isSaved) null else dateLifted(past, definition.target)
                 }
-                perk(definition, saved, dates.getOrNull(definition.target - 1), dates.size)
+                // Only earned ones are ever shown, so there is no progress to report.
+                perk(definition, saved, earnedOn, if (isSaved || earnedOn != null) definition.target else 0)
             }
             .filter { it.isUnlocked }
+    }
+
+    private fun comebackDate(past: List<DailyWorkoutLog>): String? =
+        past.filter { it.hasWorkoutActivity }.map { LocalDate.parse(it.dateIso) }.distinct()
+            .zipWithNext()
+            .firstOrNull { (before, back) ->
+                ChronoUnit.DAYS.between(before, back) > BoyfriendPerksCatalog.COMEBACK_AFTER_DAYS_AWAY
+            }?.second?.toString()
+
+    /** The day her total reached [targetKg], added up the same way as on the Progress page. */
+    private fun dateLifted(past: List<DailyWorkoutLog>, targetKg: Int): String? {
+        var liftedKg = 0.0
+        return past.firstOrNull { day ->
+            liftedKg += day.completedExercises.sumOf { entry ->
+                val exercise = exerciseRepository.getExerciseById(entry.exerciseId)
+                entry.volumeKg(exercise?.defaultSets ?: 3, exercise?.defaultReps ?: 10)
+            }
+            liftedKg >= targetKg
+        }?.dateIso
     }
 
     private fun perk(
