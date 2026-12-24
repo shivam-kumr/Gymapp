@@ -38,10 +38,15 @@ import com.sculptflow.domain.model.BoyfriendPerk
 
 private const val PER_SHELF = 3
 
-/** Claimed treats, newest first. Surprises stay in their own section. */
+/** Claimed treats and surprises, newest first. */
 internal fun List<BoyfriendPerk>.onMemoryShelf(): List<BoyfriendPerk> =
-    filter { it.isClaimed && !it.isSurprise }
+    filter { it.isClaimed }
         .sortedByDescending { it.claimedDateIso ?: it.unlockedDateIso.orEmpty() }
+
+/** Surprises she still has to open or claim: unopened first, then newest first. */
+internal fun List<BoyfriendPerk>.waitingSurprises(): List<BoyfriendPerk> =
+    filter { it.isSurprise && it.isUnlocked && !it.isClaimed }
+        .sortedWith(compareByDescending<BoyfriendPerk> { it.isReadyToScratch }.thenByDescending { it.unlockedDateIso.orEmpty() })
 
 @Composable
 internal fun MemoryShelf(claimed: List<BoyfriendPerk>, onOpen: (BoyfriendPerk) -> Unit) {

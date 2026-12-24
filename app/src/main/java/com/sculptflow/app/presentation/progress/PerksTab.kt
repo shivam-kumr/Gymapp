@@ -10,18 +10,21 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -75,6 +79,9 @@ import com.sculptflow.domain.model.PerkKind
 import com.sculptflow.domain.model.nextToEarn
 
 internal val PerkCardShape = RoundedCornerShape(24.dp)
+
+/** Two and a bit fit on her phone, so it's clear the row goes on. */
+private val SurpriseWidth = 148.dp
 
 @Composable
 internal fun PerksTabContent(
@@ -150,18 +157,31 @@ internal fun PerksTabContent(
                         onClick = { chosenPath = PerkKind.TOTAL_DAYS }
                     )
                 }
-                RewardTrail(perks = state.perks.trail(path), onOpen = openPerk)
+                key(path) {
+                    RewardTrail(
+                        perks = state.perks.trail(path),
+                        cardIsOpen = state.activeScratchPerk != null,
+                        onOpen = openPerk
+                    )
+                }
             }
         }
 
-        val surprises = state.perks.filter { it.isSurprise }
+        val surprises = state.perks.waitingSurprises()
         if (surprises.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PerkSectionTitle("Surprises")
-                surprises.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { SurpriseCard(it, Modifier.weight(1f)) { openPerk(it) } }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    surprises.forEach { perk ->
+                        key(perk.id) {
+                            SurpriseCard(perk, Modifier.width(SurpriseWidth).fillMaxHeight()) { openPerk(perk) }
+                        }
                     }
                 }
             }

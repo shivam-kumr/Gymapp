@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.progress
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,28 +11,44 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,15 +60,27 @@ import androidx.compose.ui.unit.sp
 import com.sculptflow.app.designsystem.components.PerkHeadingFont
 import com.sculptflow.app.designsystem.components.PerkLook
 import com.sculptflow.app.designsystem.components.drawPeach
+import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.sculptPressScale
 import com.sculptflow.app.presentation.components.PerkText
 import com.sculptflow.domain.model.BoyfriendPerk
 import com.sculptflow.domain.model.PerkKind
 import com.sculptflow.domain.model.nextToEarn
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlin.math.roundToInt
 
 private val NodeColumn = 96.dp
 private val StopGap = 12.dp
 private val PeachGap = 28.dp
+
+/** The path shows through a window this tall; the rest is a scroll away. */
+private val TrailWindow = 400.dp
+private val TrailFade = 40.dp
+
+/** How much of the last claimed stop still peeks out at the top. */
+private const val PEEK = 0.55f
 
 /**
  * The perks of one [kind] in the order she earns them. From earlier streak rounds only the ones she
@@ -63,11 +92,73 @@ internal fun List<BoyfriendPerk>.trail(kind: PerkKind): List<BoyfriendPerk> {
     return perks.filter { it.round == currentRound || !it.isClaimed }.sortedWith(compareBy({ it.round }, { it.target }))
 }
 
-/** A winding path of rewards: earned ones on a coloured path, the peach where she is now, then dots. */
+/**
+ * The stop the path rests on: the first one that isn't claimed yet. An opened treat she is meant to
+ * keep for later doesn't hold the path back.
+ */
+internal fun List<BoyfriendPerk>.restingStop(): Int =
+    indexOfFirst { !it.isClaimed && !(it.savedForLater && it.isScratched) }.let { if (it < 0) lastIndex else it }
+
+/**
+ * A winding path of rewards: earned ones on a coloured path, the peach where she is now, then dots.
+ *
+ * Claimed stops slide up out of the window, so it opens on what comes next with the last claimed one
+ * peeking out above. She can scroll through the whole path; claiming a treat moves it on once the
+ * card is closed.
+ */
 @Composable
-internal fun RewardTrail(perks: List<BoyfriendPerk>, onOpen: (BoyfriendPerk) -> Unit) {
+internal fun RewardTrail(perks: List<BoyfriendPerk>, cardIsOpen: Boolean, onOpen: (BoyfriendPerk) -> Unit) {
     val next = perks.nextToEarn()
-    Column(Modifier.fillMaxWidth()) {
+    val scroll = rememberScrollState()
+    val reducedMotion = LocalReducedMotion.current
+    // Top and height of every stop, inside the scrolled path.
+    val stops = remember { mutableStateMapOf<String, Pair<Float, Int>>() }
+    val resting = perks.restingStop()
+    val restingId = perks.getOrNull(resting)?.id
+    val beforeId = perks.getOrNull(resting - 1)?.id
+    var restedOn by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(restingId, cardIsOpen) {
+        if (restingId == null || cardIsOpen || restedOn == restingId) return@LaunchedEffect
+        val isFirst = restedOn == null
+        // Let the card close first, so she sees the path move.
+        if (!isFirst) delay(350)
+        val target = snapshotFlow {
+            val top = stops[restingId]?.first
+            val peek = if (beforeId == null) 0f else stops[beforeId]?.second?.times(PEEK)
+            if (top == null || peek == null || scroll.maxValue == Int.MAX_VALUE) null else (top - peek).roundToInt()
+        }.filterNotNull().first()
+        if (isFirst || reducedMotion) scroll.scrollTo(target) else scroll.animateScrollTo(target, tween(900))
+        restedOn = restingId
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(max = TrailWindow)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                // Fades only where there is more path to scroll to.
+                val fade = TrailFade.toPx()
+                val above = (scroll.value / fade).coerceIn(0f, 1f)
+                val below = ((scroll.maxValue - scroll.value) / fade).coerceIn(0f, 1f)
+                drawRect(
+                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 1f - above), Color.Black), 0f, fade),
+                    size = Size(size.width, fade),
+                    blendMode = BlendMode.DstIn
+                )
+                drawRect(
+                    Brush.verticalGradient(
+                        listOf(Color.Black, Color.Black.copy(alpha = 1f - below)), size.height - fade, size.height
+                    ),
+                    topLeft = Offset(0f, size.height - fade),
+                    size = Size(size.width, fade),
+                    blendMode = BlendMode.DstIn
+                )
+            }
+            .verticalScroll(scroll)
+    ) {
         perks.forEachIndexed { index, perk ->
             TrailStop(
                 perk = perk,
@@ -75,6 +166,7 @@ internal fun RewardTrail(perks: List<BoyfriendPerk>, onOpen: (BoyfriendPerk) -> 
                 following = perks.getOrNull(index + 1),
                 nextId = next?.id,
                 heartOnLeft = index % 2 == 0,
+                modifier = Modifier.onPlaced { stops[perk.id] = it.positionInParent().y to it.size.height },
                 onOpen = { onOpen(perk) }
             )
         }
@@ -88,6 +180,7 @@ private fun TrailStop(
     following: BoyfriendPerk?,
     nextId: String?,
     heartOnLeft: Boolean,
+    modifier: Modifier,
     onOpen: () -> Unit
 ) {
     val look = PerkLook.of(perk)
@@ -98,7 +191,7 @@ private fun TrailStop(
     val interaction = remember(perk.id) { MutableInteractionSource() }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .drawBehind {
                 val heartX = NodeColumn.toPx() / 2

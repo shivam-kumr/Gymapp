@@ -4,7 +4,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.sculptflow.app.designsystem.components.PerkLook
 import com.sculptflow.app.presentation.progress.onMemoryShelf
+import com.sculptflow.app.presentation.progress.restingStop
 import com.sculptflow.app.presentation.progress.trail
+import com.sculptflow.app.presentation.progress.waitingSurprises
 import com.sculptflow.domain.model.BoyfriendPerk
 import com.sculptflow.domain.model.BoyfriendPerksCatalog
 import com.sculptflow.domain.model.PerkKind
@@ -25,6 +27,7 @@ class PerkLookTest {
             isScratched = it.id in claimed,
             isClaimed = it.id in claimed,
             round = round,
+            savedForLater = it.savedForLater,
             claimedDateIso = "2026-01-0${it.target % 9 + 1}".takeIf { _ -> it.id in claimed }
         )
     }
@@ -62,8 +65,23 @@ class PerkLookTest {
     }
 
     @Test
-    fun `surprises never move to the memory shelf`() {
-        val shelf = perks(claimed = setOf("perk_total_25", "perk_total_50", "perk_first_goal")).onMemoryShelf()
-        assertEquals(listOf("perk_total_25", "perk_total_50"), shelf.map { it.id })
+    fun `the path rests on the first unclaimed stop`() {
+        fun List<BoyfriendPerk>.restsOn() = trail(PerkKind.TOTAL_DAYS).let { it[it.restingStop()].id }
+        assertEquals("perk_total_25", perks().restsOn())
+        assertEquals("perk_total_50", perks(claimed = setOf("perk_total_25")).restsOn())
+        // Opened but not claimed: it stays in view. Breakfast in bed is kept for later, so it doesn't.
+        fun opened(id: String) = perks(claimed = setOf("perk_total_25", "perk_total_50", "perk_total_100"))
+            .map { if (it.id == id) it.copy(isClaimed = false) else it }.restsOn()
+        assertEquals("perk_total_100", opened("perk_total_100"))
+        assertEquals("perk_total_150", opened("perk_total_50"))
+        assertEquals("perk_total_365", perks(claimed = perks().map { it.id }.toSet()).restsOn())
+    }
+
+    @Test
+    fun `claimed surprises move to the memory shelf`() {
+        val all = perks(claimed = setOf("perk_total_25", "perk_total_50", "perk_first_goal"))
+            .map { if (it.id == "perk_comeback") it.copy(isUnlocked = true) else it }
+        assertEquals(setOf("perk_total_25", "perk_total_50", "perk_first_goal"), all.onMemoryShelf().map { it.id }.toSet())
+        assertEquals(listOf("perk_comeback"), all.waitingSurprises().map { it.id })
     }
 }

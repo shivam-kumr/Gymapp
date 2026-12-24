@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2
+
+### Changed
+- **The reward path moves on by itself.** It now opens on the next treat, with the last claimed one peeking out above it. Claiming a treat slides the path up; scroll inside it to see the whole path.
+- **Surprises in one row.** They scroll sideways and take less space.
+
+### Fixed
+- **Claimed surprises go to the memory shelf.** They used to stay under Surprises.
+
 ## 1.0.1
 
 ### Fixed
