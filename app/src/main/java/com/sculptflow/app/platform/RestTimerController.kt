@@ -50,6 +50,7 @@ class RestTimerController(
 
     private var timerJob: Job? = null
     private var endElapsedMs: Long = 0L
+    private var finishedElapsedMs: Long? = null
 
     fun start(
         seconds: Int,
@@ -147,11 +148,7 @@ class RestTimerController(
                     _state.value = current.copy(remainingSeconds = secLeft)
                 }
                 if (secLeft <= 0) {
-                    val finishedLabel = current.label
-                    cancelDoneAlarm()
-                    _state.value = RestTimerState()
-                    signalCompletionFeedback(finishedLabel)
-                    _completedEvents.tryEmit("$finishedLabel finished!")
+                    finish(current.label)
                     break
                 }
                 delay(250L)
@@ -159,8 +156,37 @@ class RestTimerController(
         }
     }
 
+    private fun finish(label: String) {
+        cancelDoneAlarm()
+        finishedElapsedMs = SystemClock.elapsedRealtime()
+        _state.value = RestTimerState()
+        signalCompletionFeedback(label)
+        _completedEvents.tryEmit("$label finished!")
+    }
+
+    /**
+     * The backup alarm went off. It usually beats the countdown loop by a fraction of a second, so
+     * both must not announce the same rest. Returns false only when this process never saw the rest
+     * end (Android had killed the app), and the receiver has to announce it.
+     */
+    fun onDoneAlarm(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (_state.value.isRunning) {
+            // Early means an older rest's alarm, or a clock change: the countdown finishes by itself.
+            if (endElapsedMs - now <= ALARM_EARLY_MS) {
+                timerJob?.cancel()
+                timerJob = null
+                finish(_state.value.label)
+            }
+            return true
+        }
+        return finishedElapsedMs?.let { now - it < JUST_FINISHED_MS } ?: false
+    }
+
     private companion object {
         const val ALARM_REQUEST_CODE = 42
+        const val ALARM_EARLY_MS = 1_000L
+        const val JUST_FINISHED_MS = 10_000L
     }
 
     private fun signalCompletionFeedback(label: String) {

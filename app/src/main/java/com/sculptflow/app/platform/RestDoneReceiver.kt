@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import com.sculptflow.app.SculptFlowApp
 
 /**
  * Backup alarm for when a rest timer ends after the OS killed the foreground service process.
@@ -14,6 +15,8 @@ import android.os.VibratorManager
  */
 class RestDoneReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val timer = (context.applicationContext as? SculptFlowApp)?.container?.restTimerController
+        if (timer?.onDoneAlarm() == true) return
         val label = intent.getStringExtra(EXTRA_LABEL) ?: "Rest Timer"
         runCatching {
             val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

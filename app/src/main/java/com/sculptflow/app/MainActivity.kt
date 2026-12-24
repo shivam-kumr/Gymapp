@@ -811,12 +811,15 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
                     )
                 }
 
-                // Prevent Push/Pull Day from flashing while checking whether to show Welcome.
-                if (showWelcome == null) {
+                // Covers Train while checking whether to show Welcome, and for as long as Welcome is up:
+                // the welcome page is still see-through on its first frame, so Train would flash through.
+                if (showWelcome != false) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background)
+                            .background(
+                                if (showWelcome == true) DisheBrand.Carbon else MaterialTheme.colorScheme.background
+                            )
                     )
                 }
 
