@@ -81,13 +81,13 @@ fun DisheAboutPage(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // The welcome page's path, a little shorter so the note sits higher on the screen.
+            // The welcome page's path, shorter, and starting well below the close button.
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 44.dp)
-                        .height(maxWidth * 0.52f)
+                        .padding(top = 88.dp)
+                        .height(maxWidth * 0.46f)
                 ) {
                     drawDisheRisingPath(pathProgress.value)
                 }
@@ -111,8 +111,8 @@ fun DisheAboutPage(
                     style = TextStyle(
                         fontFamily = DisheBrand.Sora,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 40.sp,
-                        lineHeight = 46.sp,
+                        fontSize = 34.sp,
+                        lineHeight = 40.sp,
                         letterSpacing = (-0.03).em,
                         color = DisheBrand.Sand,
                         textAlign = TextAlign.Center
@@ -126,18 +126,18 @@ fun DisheAboutPage(
                         fontFamily = DisheBrand.Sora,
                         fontWeight = FontWeight.SemiBold,
                         fontStyle = FontStyle.Italic,
-                        fontSize = 18.sp,
-                        lineHeight = 26.sp,
+                        fontSize = 16.sp,
+                        lineHeight = 23.sp,
                         color = DisheBrand.Sand,
                         textAlign = TextAlign.Center
                     )
                 )
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(24.dp))
                 val body = TextStyle(
                     fontFamily = JakartaSans,
                     fontWeight = FontWeight.Normal,
-                    fontSize = 17.sp,
-                    lineHeight = 27.sp,
+                    fontSize = 15.sp,
+                    lineHeight = 23.sp,
                     color = DisheBrand.Sand.copy(alpha = 0.86f),
                     textAlign = TextAlign.Center
                 )
@@ -147,19 +147,19 @@ fun DisheAboutPage(
                         "of yourself along the way.",
                     style = body
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "You put in the work. I'll always be in your corner.",
+                    text = "You put in the work.\nI'll always be in your corner.",
                     style = body
                 )
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(24.dp))
                 Text(
                     text = "ನಿನಗಾಗಿ ♡",
                     style = TextStyle(
                         fontFamily = DisheBrand.BalooTamma2,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 30.sp,
-                        lineHeight = 40.sp,
+                        fontSize = 26.sp,
+                        lineHeight = 36.sp,
                         color = DisheBrand.Coral,
                         textAlign = TextAlign.Center,
                         localeList = LocaleList("kn")
@@ -171,8 +171,8 @@ fun DisheAboutPage(
                     style = TextStyle(
                         fontFamily = JakartaSans,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 15.sp,
-                        lineHeight = 22.sp,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
                         color = DisheBrand.Stone,
                         textAlign = TextAlign.Center
                     )

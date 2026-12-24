@@ -1,5 +1,15 @@
 package com.sculptflow.app.presentation.onboarding
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import com.sculptflow.app.designsystem.theme.SplitAccent
 import com.sculptflow.app.designsystem.theme.asTextOn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -122,11 +132,13 @@ fun WelcomeScreen(
         label = "welcomeStage"
     ) { tour ->
         if (tour) {
-            WelcomeTour(
-                weightUnit = weightUnit,
-                onSelectWeightUnit = onSelectWeightUnit,
-                onDone = onDone
-            )
+            CompositionLocalProvider(LocalSplitAccent provides tourAccent()) {
+                WelcomeTour(
+                    weightUnit = weightUnit,
+                    onSelectWeightUnit = onSelectWeightUnit,
+                    onDone = onDone
+                )
+            }
         } else {
             DisheWelcomePage(
                 onStartJourney = { showTour = true },
@@ -137,6 +149,20 @@ fun WelcomeScreen(
         }
     }
 }
+
+/** The tour belongs to the welcome page, so it is coral instead of today's split colour. */
+@Composable
+private fun tourAccent(): SplitAccent {
+    val dark = isDarkBackground()
+    return SplitAccent(
+        primary = DisheBrand.Coral,
+        softContainer = DisheBrand.Coral.copy(alpha = 0.16f).compositeOver(MaterialTheme.colorScheme.background),
+        onSoftContainer = if (dark) DisheBrand.Coral else DisheBrand.Ember.asTextOn(darkTheme = false)
+    )
+}
+
+@Composable
+private fun isDarkBackground(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
 @Composable
 private fun WelcomeTour(
@@ -161,7 +187,7 @@ private fun WelcomeTour(
                 .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.End
         ) {
-            TextButton(onClick = onDone) { Text("Skip") }
+            TextButton(onClick = onDone) { Text("Skip", color = accent.text) }
         }
 
         HorizontalPager(
@@ -172,22 +198,33 @@ private fun WelcomeTour(
         ) { page ->
             when (page) {
                 0 -> WelcomePage(
-                    eyebrow = DisheBrand.NAME,
-                    title = "Your split, ready every day",
+                    eyebrow = buildAnnotatedString {
+                        withStyle(
+                            SpanStyle(
+                                fontFamily = DisheBrand.Sora,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 20.sp,
+                                letterSpacing = (-0.04).em
+                            )
+                        ) {
+                            append(DisheBrand.wordmark(base = MaterialTheme.colorScheme.onBackground))
+                        }
+                    },
+                    title = "Your split,\nready every day",
                     body = "Pull, Push, Legs & Peach, with stretching and rest-day cardio. Open the app and today's workout is already waiting."
                 ) {
                     SplitSwatches()
                 }
                 1 -> WelcomePage(
-                    eyebrow = "Between sets",
+                    eyebrow = AnnotatedString("Between sets"),
                     title = "Log it with one hand",
                     body = "Start a workout to go one exercise at a time. Tick a set with a tap or a swipe, last session's numbers are already there, and the rest timer starts on its own."
                 ) {
                     SetRowPreview()
                 }
                 else -> WelcomePage(
-                    eyebrow = "After the workout",
-                    title = "Watch yourself get stronger",
+                    eyebrow = AnnotatedString("After the workout"),
+                    title = "Watch yourself\nget stronger",
                     body = "Your muscle map, strength trends and personal records live in Progress, and every streak brings the next perk closer."
                 ) {
                     MuscleAnatomyMap(
@@ -257,7 +294,7 @@ private fun WelcomeTour(
 
 @Composable
 private fun WelcomePage(
-    eyebrow: String,
+    eyebrow: AnnotatedString,
     title: String,
     body: String,
     illustration: @Composable () -> Unit
@@ -281,7 +318,7 @@ private fun WelcomePage(
         Text(
             text = eyebrow,
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = LocalSplitAccent.current.primary
+            color = LocalSplitAccent.current.text
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
@@ -302,10 +339,11 @@ private fun WelcomePage(
 
 @Composable
 private fun SplitSwatches() {
+    val dark = isDarkBackground()
     val splits = listOf(
         "Pull" to SculptPalette.PullPrimary,
         "Push" to SculptPalette.PushPrimary,
-        "Legs & Peach" to SculptPalette.PeachPrimary,
+        "Legs & Peach" to SculptPalette.LegsPrimary,
         "Cardio" to SculptPalette.CardioPrimary
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.width(240.dp)) {
@@ -328,7 +366,7 @@ private fun SplitSwatches() {
                             .clip(CircleShape)
                             .background(color)
                     )
-                    Text(text = name, style = MaterialTheme.typography.titleMedium, color = color)
+                    Text(text = name, style = MaterialTheme.typography.titleMedium, color = color.asTextOn(dark))
                 }
             }
         }

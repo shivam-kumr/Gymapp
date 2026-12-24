@@ -34,11 +34,11 @@ fun DrawScope.drawDisheRisingPath(progress: Float) {
         cubicTo(250f * sx, 260f * sy, 250f * sx, 180f * sy, 300f * sx, 150f * sy)
         cubicTo(350f * sx, 120f * sy, 360f * sx, 70f * sy, 352f * sx, 46f * sy)
     }
-    // M-10 410 C 80 410, 90 300, 170 280 S 250 180, 286 158
+    // The same curve as [full], cut at the goal plate, so the line stays on the dots.
     val travelled = Path().apply {
         moveTo(-10f * sx, 410f * sy)
         cubicTo(80f * sx, 410f * sy, 90f * sx, 300f * sy, 170f * sx, 280f * sy)
-        cubicTo(250f * sx, 260f * sy, 250f * sx, 180f * sy, 286f * sx, 158f * sy)
+        cubicTo(242f * sx, 262f * sy, 249.2f * sx, 195.4f * sy, 286.4f * sx, 160.4f * sy)
     }
 
     drawPath(
@@ -67,7 +67,7 @@ fun DrawScope.drawDisheRisingPath(progress: Float) {
     milestone(p(352f, 46f), 7f)
     // The goal plate arrives with the line.
     val goalAlpha = ((progress - 0.85f) / 0.15f).coerceIn(0f, 1f)
-    drawCircle(color = DisheBrand.Coral.copy(alpha = goalAlpha), radius = 11f * s, center = p(286f, 158f))
+    drawCircle(color = DisheBrand.Coral.copy(alpha = goalAlpha), radius = 11f * s, center = p(286.4f, 160.4f))
 }
 
 /**
