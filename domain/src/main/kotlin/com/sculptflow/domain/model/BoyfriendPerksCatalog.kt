@@ -71,15 +71,36 @@ object BoyfriendPerksCatalog {
             id = "perk_total_150",
             kind = PerkKind.TOTAL_DAYS,
             target = 150,
-            defaultTitle = "New gym outfit",
-            defaultSubtitle = "150 days. Pick the set you've been eyeing, it's on me."
+            defaultTitle = "Spa day, on me",
+            defaultSubtitle = "150 days of hard work. Go get pampered, the bill is mine."
         ),
         PerkDefinition(
             id = "perk_total_200",
             kind = PerkKind.TOTAL_DAYS,
             target = 200,
+            defaultTitle = "New gym outfit",
+            defaultSubtitle = "Two hundred! Pick the set you've been eyeing, it's on me."
+        ),
+        PerkDefinition(
+            id = "perk_total_250",
+            kind = PerkKind.TOTAL_DAYS,
+            target = 250,
+            defaultTitle = "Day trip together",
+            defaultSubtitle = "250! You pick the place, I plan the whole day."
+        ),
+        PerkDefinition(
+            id = "perk_total_300",
+            kind = PerkKind.TOTAL_DAYS,
+            target = 300,
+            defaultTitle = "A photo book of us",
+            defaultSubtitle = "Three hundred days. I made you a book of my favorite moments."
+        ),
+        PerkDefinition(
+            id = "perk_total_365",
+            kind = PerkKind.TOTAL_DAYS,
+            target = 365,
             defaultTitle = "Fancy dinner date",
-            defaultSubtitle = "Two hundred. Dress up, I'm taking you out."
+            defaultSubtitle = "365 workouts, a whole year of you. Dress up, I'm taking you out."
         ),
         PerkDefinition(
             id = "perk_first_goal",

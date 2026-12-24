@@ -255,8 +255,11 @@ fun DrawScope.drawTreat(perkId: String, topLeft: Offset, width: Float) = scaled(
         "perk_total_25" -> snackBag()
         "perk_total_50" -> pancakes()
         "perk_total_100" -> bouquet()
-        "perk_total_150" -> gymOutfit()
-        "perk_total_200" -> dinner()
+        "perk_total_150" -> bubbleBath()
+        "perk_total_200" -> gymOutfit()
+        "perk_total_250" -> roadTrip()
+        "perk_total_300" -> photoBook()
+        "perk_total_365" -> dinner()
         "perk_first_goal" -> letter()
         "perk_records_10" -> crown()
         else -> wishStar()
@@ -376,6 +379,49 @@ private fun DrawScope.bouquet() {
     fill("M96 58L74 114H60L78 63Z", Pink, 0.5f)
     face(42f, 72f, 36f)
     fill("M60 100q-18-11-19 1t19 3q18 9 19-3t-19-1", Color(0xFFD0387A))
+}
+
+private fun DrawScope.bubbleBath() {
+    listOf(
+        Triple(30f, 46f, 14f), Triple(52f, 38f, 17f), Triple(76f, 42f, 15f), Triple(93f, 50f, 11f), Triple(66f, 18f, 7f)
+    ).forEach { (x, y, radius) ->
+        dot(x, y, radius, Color(0xFF8FC6F5))
+        dot(x, y, radius - 2f, Color(0xFFE1F1FF))
+        dot(x - radius * 0.35f, y - radius * 0.35f, radius * 0.2f, Color.White)
+    }
+    drawHeart(Offset(82f, 14f), 14f, Color(0xFFF0567F))
+    oval(34f, 107f, 8f, 6f, Color(0xFFFFD257))
+    oval(86f, 107f, 8f, 6f, Color(0xFFFFD257))
+    fill("M14 60h92q0 42-28 45H42q-28-3-28-45Z", Color(0xFFFFB3CD))
+    fill("M88 60h18q0 42-28 45h-8q18-12 18-45Z", Pink, 0.5f)
+    pill(7f, 53f, 106f, 12f, 6f, Pink)
+    face(39f, 74f, 42f)
+}
+
+private fun DrawScope.roadTrip() {
+    pill(38f, 8f, 44f, 18f, 5f, Color(0xFFC98638))
+    line("M50 9v16M70 9v16", Color(0xFFFFE28C), 4f)
+    fill("M24 56q6-30 20-30h32q14 0 20 30Z", Color(0xFFF0567F))
+    fill("M34 52q4-18 12-18h11v18ZM63 34h11q8 0 12 18H63Z", Color(0xFFD0E8FD))
+    pill(8f, 50f, 104f, 40f, 16f, Color(0xFFF0567F))
+    dot(17f, 66f, 5f, Color(0xFFFFE28C))
+    dot(103f, 66f, 5f, Color(0xFFFFE28C))
+    listOf(34f, 86f).forEach { x ->
+        dot(x, 92f, 14f, FaceInk)
+        dot(x, 92f, 6f, Color(0xFFFFD0E0))
+    }
+    face(39f, 60f, 42f)
+}
+
+private fun DrawScope.photoBook() {
+    pill(20f, 14f, 86f, 96f, 9f, Color(0xFF8455CF))
+    pill(26f, 98f, 78f, 8f, 3f, Color.White)
+    pill(16f, 10f, 86f, 90f, 9f, Color(0xFFC3A6F5))
+    fill("M25 10h7v90h-7q-9 0-9-9V19q0-9 9-9Z", Color(0xFF8455CF))
+    pill(42f, 22f, 50f, 66f, 4f, Color.White)
+    drawHeart(Offset(55f, 29f), 24f, Color(0xFFF0567F))
+    face(48f, 60f, 38f)
+    fill("M78 100h12v18l-6-5-6 5Z", Color(0xFFF0567F))
 }
 
 private fun DrawScope.gymOutfit() {

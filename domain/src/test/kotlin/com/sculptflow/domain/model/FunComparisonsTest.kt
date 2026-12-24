@@ -50,7 +50,9 @@ class FunComparisonsTest {
     @Test
     fun `ids are unique and safe to store`() {
         val ids = FunComparisons.items.map { it.id }
+        assertTrue(ids.size >= 200, "only ${ids.size}")
         assertEquals(ids.size, ids.toSet().size)
+        assertEquals(ids.size, FunComparisons.items.map { it.plural }.toSet().size)
         assertFalse(ids.any { ',' in it })
     }
 }

@@ -12,6 +12,8 @@
 - **A new About page, for Disha.** More → About dishé opens a full brand page (carbon, the rising path, the growing plates mark) with a note for Disha in a centred editorial layout: "For Disha.", "You are the direction behind Dishé.", the note, ನಿನಗಾಗಿ ♡ and "For you, always." It replaces the old About dialog. Close with the × or Back.
 - **Screen titles are now in Sora**, the brand face: Train's day title ("Push Day"), Calendar, Progress, More, Form library, Body check-in and the titles of the three tour pages. Everything else (exercise names, sets, weights, buttons, sheet titles, body text) stays Plus Jakarta Sans.
 - **The tour matches the welcome page:** coral instead of today's split colour, the wordmark with its coral é, clearer small labels, and Legs & Peach in its own purple.
+- **More treats for all her gym days:** 150 spa day, 200 new gym outfit (was 150), 250 day trip, 300 photo book and 365 fancy dinner (was 200), each with its own drawing.
+- **209 fun comparisons instead of 49,** ten of them for a lawyer.
 - **Backups are now saved as `dishe_backup_<date>.json`.**
 - Sora and Baloo Tamma 2 are bundled (SIL Open Font License, in `third_party/`), so the Kannada looks the same on every phone, offline.
 
