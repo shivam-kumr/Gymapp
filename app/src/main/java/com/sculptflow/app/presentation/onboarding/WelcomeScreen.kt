@@ -123,29 +123,36 @@ fun WelcomeScreen(
     // Back from the tour returns to the welcome page; back on the welcome page closes it (MainActivity).
     BackHandler(enabled = showTour) { showTour = false }
 
-    AnimatedContent(
-        targetState = showTour,
-        transitionSpec = {
-            fadeIn(SculptMotion.normalTween(reducedMotion)) togetherWith
-                fadeOut(SculptMotion.fastExitTween(reducedMotion))
-        },
-        label = "welcomeStage"
-    ) { tour ->
-        if (tour) {
-            CompositionLocalProvider(LocalSplitAccent provides tourAccent()) {
-                WelcomeTour(
-                    weightUnit = weightUnit,
-                    onSelectWeightUnit = onSelectWeightUnit,
-                    onDone = onDone
+    // Solid container behind AnimatedContent so nothing underneath can ever flash during crossfades.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(if (showTour) MaterialTheme.colorScheme.background else DisheBrand.Carbon)
+    ) {
+        AnimatedContent(
+            targetState = showTour,
+            transitionSpec = {
+                fadeIn(SculptMotion.normalTween(reducedMotion)) togetherWith
+                    fadeOut(SculptMotion.fastExitTween(reducedMotion))
+            },
+            label = "welcomeStage"
+        ) { tour ->
+            if (tour) {
+                CompositionLocalProvider(LocalSplitAccent provides tourAccent()) {
+                    WelcomeTour(
+                        weightUnit = weightUnit,
+                        onSelectWeightUnit = onSelectWeightUnit,
+                        onDone = onDone
+                    )
+                }
+            } else {
+                DisheWelcomePage(
+                    onStartJourney = { showTour = true },
+                    onRestoreFromBackup = {
+                        restoreLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    }
                 )
             }
-        } else {
-            DisheWelcomePage(
-                onStartJourney = { showTour = true },
-                onRestoreFromBackup = {
-                    restoreLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                }
-            )
         }
     }
 }

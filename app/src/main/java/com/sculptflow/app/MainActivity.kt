@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.sculptflow.app.data.backup.WorkoutBackupCodec
+import com.sculptflow.app.designsystem.brand.DisheBrand
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -16,6 +17,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -808,9 +811,18 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
                     )
                 }
 
+                // Prevent Push/Pull Day from flashing while checking whether to show Welcome.
+                if (showWelcome == null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                    )
+                }
+
                 AnimatedVisibility(
                     visible = showWelcome == true,
-                    enter = fadeIn(SculptMotion.fastTween(reducedMotion)),
+                    enter = fadeIn(tween(0)),
                     exit = if (reducedMotion) {
                         fadeOut(tween(SculptMotion.DURATION_INSTANT_MS))
                     } else {
@@ -823,10 +835,17 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
                         welcomePreview = false
                         showWelcome = false
                     }
-                    BackHandler(onBack = finishWelcome)
+                    BackHandler {
+                        if (welcomePreview) {
+                            finishWelcome()
+                        } else {
+                            (context as? Activity)?.finish()
+                        }
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .background(DisheBrand.Carbon)
                             .pointerInput(Unit) { detectTapGestures { } }
                     ) {
                         WelcomeScreen(

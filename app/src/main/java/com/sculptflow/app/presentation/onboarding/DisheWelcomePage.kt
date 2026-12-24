@@ -27,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -66,7 +67,12 @@ fun DisheWelcomePage(
     val pathProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
     LaunchedEffect(reducedMotion) {
         if (!reducedMotion) {
-            pathProgress.animateTo(1f, tween(durationMillis = 1100, delayMillis = 150, easing = FastOutSlowInEasing))
+            // Wait for the welcome frame to actually paint before animating, so a heavy cold start
+            // doesn't consume the entire animation before she ever sees the line move.
+            withFrameNanos { }
+            withFrameNanos { }
+            pathProgress.snapTo(0f)
+            pathProgress.animateTo(1f, tween(durationMillis = 1200, delayMillis = 120, easing = FastOutSlowInEasing))
         } else {
             pathProgress.snapTo(1f)
         }
