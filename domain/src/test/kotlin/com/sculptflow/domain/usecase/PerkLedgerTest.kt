@@ -146,7 +146,18 @@ class PerkLedgerTest {
     fun `a workout on her birthday earns the present`() {
         val birthday = 284 // October 12
         assertTrue(perks(listOf(gymDay(birthday - 1), gymDay(birthday + 1))).none { it.kind == PerkKind.BIRTHDAY })
-        assertEquals("2026-10-12", perks(listOf(gymDay(birthday))).byId("perk_birthday").unlockedDateIso)
+        val first = perks(listOf(gymDay(birthday))).byId("perk_birthday@2026")
+        assertEquals("2026-10-12", first.unlockedDateIso)
+        assertEquals("perk_birthday", first.definitionId)
+    }
+
+    @Test
+    fun `the birthday present comes back every year`() {
+        val opened = PerkRecord("perk_birthday@2026", unlockedDateIso = "2026-10-12", isScratched = true)
+        // The 2026 workout is gone, but its present stays hers.
+        val birthdays = perks(listOf(gymDay(284 + 365)), listOf(opened)).filter { it.kind == PerkKind.BIRTHDAY }
+        assertEquals(listOf("perk_birthday@2026", "perk_birthday@2027"), birthdays.map { it.id })
+        assertEquals(listOf(false, true), birthdays.map { it.isReadyToScratch })
     }
 
     @Test

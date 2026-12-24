@@ -13,7 +13,9 @@
 - **Screen titles are now in Sora**, the brand face: Train's day title ("Push Day"), Calendar, Progress, More, Form library, Body check-in and the titles of the three tour pages. Everything else (exercise names, sets, weights, buttons, sheet titles, body text) stays Plus Jakarta Sans.
 - **The tour matches the welcome page:** coral instead of today's split colour, the wordmark with its coral é, clearer small labels, and Legs & Peach in its own purple.
 - **More treats for all her gym days:** 150 jewelry, 200 new gym outfit (was 150), 250 manicure and pedicure, 300 a day out with a bnb stay and 365 fancy dinner (was 200), each with its own drawing.
-- **Three more surprises,** hidden until earned and earned once: the first workout after seven or more full days away, a workout on her birthday, and 100,000 kg lifted in total.
+- **Three more surprises,** hidden until earned: the first workout after seven or more full days away, a workout on her birthday (comes back every year), and 100,000 kg lifted in total.
+- **Backups now include her settings:** theme, units, height, age, body goals, rest timer and reminders. After a restore, "Include cycle data in backups" stays on if it was on.
+- **The rest timer's "Next" line keeps up** when she starts the timer by hand and goes on ticking sets.
 - **209 fun comparisons instead of 49,** ten of them for a lawyer.
 - **Backups are now saved as `dishe_backup_<date>.json`.**
 - Sora and Baloo Tamma 2 are bundled (SIL Open Font License, in `third_party/`), so the Kannada looks the same on every phone, offline.

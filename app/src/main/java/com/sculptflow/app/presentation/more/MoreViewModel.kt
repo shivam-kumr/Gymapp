@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sculptflow.app.data.backup.CycleBackup
 import com.sculptflow.app.data.backup.WorkoutBackupCodec
+import com.sculptflow.app.data.backup.restore
+import com.sculptflow.app.data.backup.toBackup
 import com.sculptflow.app.di.AppContainer
 import com.sculptflow.app.platform.GymReminderScheduler
 import com.sculptflow.domain.model.ActivityLevel
@@ -260,7 +262,8 @@ class MoreViewModel(
             null
         }
         val goals = runCatching { container.goalRepository.getGoalsOnce() }.getOrDefault(emptyList())
-        return WorkoutBackupCodec.encodeFull(logs, bodyMetrics, perks, routineAdditions, cycle, goals)
+        val settings = container.preferencesStore.state.value.toBackup()
+        return WorkoutBackupCodec.encodeFull(logs, bodyMetrics, perks, routineAdditions, cycle, goals, settings)
     }
 
     fun restoreBackupJson(rawJson: String) {
@@ -292,6 +295,17 @@ class MoreViewModel(
                         runCatching {
                             container.cycleRepository.replaceAllPeriodStarts(cycle.periodStarts)
                             if (cycle.enabled) container.cycleRepository.setEnabled(true)
+                            // It is only in the file when she wanted it in her backups, so keep it that way.
+                            container.cycleRepository.setIncludeInBackup(true)
+                        }
+                    }
+                    bundle.settings?.let { settings ->
+                        runCatching {
+                            container.preferencesStore.restore(settings)
+                            GymReminderScheduler.syncSchedules(
+                                container.appContext,
+                                container.preferencesStore.state.value
+                            )
                         }
                     }
                     runCatching { container.syncBoyfriendPerks() }

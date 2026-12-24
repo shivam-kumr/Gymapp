@@ -32,7 +32,9 @@ data class BackupPayload(
     /** Only present when she switched on "Include cycle data in backups". */
     val cycle: BackupCycleDto? = null,
     /** Strength goals, from schema 5 (v0.9.0). */
-    val goals: List<BackupGoalDto> = emptyList()
+    val goals: List<BackupGoalDto> = emptyList(),
+    /** From schema 6 (v0.10.0). */
+    val settings: BackupSettingsDto? = null
 )
 
 @Serializable
@@ -140,7 +142,9 @@ data class FullBackupBundle(
     val cycle: CycleBackup? = null,
     val goals: List<StrengthGoal> = emptyList(),
     /** False for backups made before goals existed, so restoring them keeps the phone's goals. */
-    val includesGoals: Boolean = false
+    val includesGoals: Boolean = false,
+    /** Null for backups made before settings were in the file. */
+    val settings: BackupSettingsDto? = null
 )
 
 data class CycleBackup(
@@ -165,10 +169,11 @@ object WorkoutBackupCodec {
         routineAdditions: List<RoutineExerciseAddition> = emptyList(),
         /** Pass only when she opted in; null keeps her period starts out of the file. */
         cycle: CycleBackup? = null,
-        goals: List<StrengthGoal> = emptyList()
+        goals: List<StrengthGoal> = emptyList(),
+        settings: BackupSettingsDto? = null
     ): String {
         val payload = BackupPayload(
-            schemaVersion = 5,
+            schemaVersion = 6,
             exportedAtEpochMs = System.currentTimeMillis(),
             sessions = logs.map { log ->
                 BackupSessionDto(
@@ -259,7 +264,8 @@ object WorkoutBackupCodec {
                     achievedDateIso = g.achievedDateIso,
                     createdAtEpochMs = g.createdAtEpochMs
                 )
-            }
+            },
+            settings = settings
         )
         return json.encodeToString(payload)
     }
@@ -368,6 +374,7 @@ object WorkoutBackupCodec {
                     )
                 },
             includesGoals = includesGoals,
+            settings = payload.settings,
             cycle = payload.cycle?.let { c ->
                 CycleBackup(
                     enabled = c.enabled,

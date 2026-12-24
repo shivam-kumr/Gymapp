@@ -477,7 +477,7 @@ enum class PerkKind {
     /** The first workout after a week or more away. */
     COMEBACK,
 
-    /** A workout on her birthday. */
+    /** A workout on her birthday; comes back every year. */
     BIRTHDAY,
 
     /** Every kilo she ever lifted, added up. */
@@ -505,7 +505,7 @@ data class PerkRecord(
 )
 
 data class BoyfriendPerk(
-    /** Definition id, with "@2" and so on added from the second streak round. */
+    /** Definition id, with "@2" and so on added from the second streak round, or "@2027" for a birthday. */
     val id: String,
     val kind: PerkKind,
     val target: Int,

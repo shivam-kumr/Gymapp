@@ -87,6 +87,12 @@ class RestTimerController(
         }
     }
 
+    /** Another set was ticked while resting: the countdown goes on, only "Next" changes. */
+    fun updateNext(nextExerciseName: String?) {
+        val current = _state.value
+        if (current.isRunning) _state.value = current.copy(nextExerciseName = nextExerciseName)
+    }
+
     fun stop() {
         timerJob?.cancel()
         timerJob = null

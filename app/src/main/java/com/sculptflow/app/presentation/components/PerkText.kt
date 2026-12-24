@@ -28,7 +28,7 @@ object PerkText {
         PerkKind.FIRST_GOAL -> "First goal"
         PerkKind.RECORDS -> "${perk.target} new bests"
         PerkKind.COMEBACK -> "Comeback"
-        PerkKind.BIRTHDAY -> "Birthday workout"
+        PerkKind.BIRTHDAY -> "Birthday ${perk.unlockedDateIso.orEmpty().take(4)}".trim()
         PerkKind.TOTAL_LIFTED_KG -> kilos(perk)
     }
 

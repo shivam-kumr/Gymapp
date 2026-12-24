@@ -243,19 +243,21 @@ class LiveWorkoutCoordinator(private val container: AppContainer) {
             lastActivityMs = System.currentTimeMillis()
             RestTimerService.cancelFinishedNotification(appContext)
             val autoRest = container.preferencesStore.state.value.autoStartRestTimer
+            val nextUp = result.nextTarget?.let { next ->
+                if (next.exerciseId == result.logged.exerciseId) {
+                    "Set ${next.setNumber} of ${next.totalSets} · ${next.exerciseName}"
+                } else {
+                    next.exerciseName
+                }
+            }
             when {
                 result.restSeconds > 0 && autoRest -> container.restTimerController.start(
                     seconds = result.restSeconds,
                     label = "Rest",
-                    nextExerciseName = result.nextTarget?.let { next ->
-                        if (next.exerciseId == result.logged.exerciseId) {
-                            "Set ${next.setNumber} of ${next.totalSets} · ${next.exerciseName}"
-                        } else {
-                            next.exerciseName
-                        }
-                    }
+                    nextExerciseName = nextUp
                 )
                 result.workoutFinished -> container.restTimerController.stop()
+                else -> container.restTimerController.updateNext(nextUp)
             }
             val nextId = result.nextTarget?.exerciseId
             if (nextId != null && nextId != preferredExerciseId.value) {

@@ -695,14 +695,17 @@ class TrainViewModel(
                     detectRecordForNewSets(dateIso, event.exercise, current, event.sets)
                     announceReachedGoals(current.weightUnit)
                     val justFinishedWorkout = isDone && !wasDone && finishesWorkout(current, event.exercise.id)
+                    val ticksBefore = before?.setsDetail.orEmpty().count { it.isCompleted }
+                    val ticksNow = event.sets.count { it.isCompleted }
                     if (event.startRestIfNewlyCompleted) {
                         startAutoRest(current, event.exercise, event.sets, justFinishedWorkout)
+                    } else if (ticksNow != ticksBefore) {
+                        container.restTimerController.updateNext(nextUpAfter(current, event.exercise, event.sets))
                     }
                     // Typing a weight/rep value on an already-logged exercise is a plain edit:
                     // skip the perk/widget sync and never re-open the workout recap for it.
                     // A newly ticked set can reach a goal or a record, so it does sync.
-                    val tickedSet = event.sets.count { it.isCompleted } >
-                        before?.setsDetail.orEmpty().count { it.isCompleted }
+                    val tickedSet = ticksNow > ticksBefore
                     if (hasWork == hadWork && isDone == wasDone && !tickedSet) return@launch
                     val unlocked = container.syncBoyfriendPerks()
                     SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
@@ -829,20 +832,29 @@ class TrainViewModel(
             ex.id == exerciseId || state.logEntriesByExerciseId[ex.id]?.isFullyLogged == true
         }
 
-    /** Starts the rest timer only when "Auto-Start Rest Timer" is on and there is something left to do. */
+    private fun nextUpAfter(state: TrainUiState, exercise: Exercise, setsAfter: List<WorkoutSetEntry>): String? =
+        LiveWorkoutPlanner.nextUpLabel(
+            exerciseName = exercise.name,
+            sets = setsAfter,
+            nextExerciseName = findNextExerciseName(state, exercise.id)
+        )
+
+    /**
+     * Starts the rest timer only when "Auto-Start Rest Timer" is on and there is something left to do.
+     * Otherwise a timer she started by hand keeps running and shows what is next now.
+     */
     private fun startAutoRest(
         state: TrainUiState,
         exercise: Exercise,
         setsAfter: List<WorkoutSetEntry>,
         workoutFinished: Boolean
     ) {
-        if (!state.autoStartRestTimer || workoutFinished || exercise.muscleGroup == MuscleGroup.CARDIO) return
+        val nextUp = nextUpAfter(state, exercise, setsAfter)
+        if (!state.autoStartRestTimer || workoutFinished || exercise.muscleGroup == MuscleGroup.CARDIO) {
+            container.restTimerController.updateNext(nextUp)
+            return
+        }
         val seconds = exercise.defaultRestSeconds.takeIf { it > 0 } ?: state.defaultRestSeconds
-        val nextUp = LiveWorkoutPlanner.nextUpLabel(
-            exerciseName = exercise.name,
-            sets = setsAfter,
-            nextExerciseName = findNextExerciseName(state, exercise.id)
-        )
         container.restTimerController.start(seconds, "Rest", nextUp)
     }
 

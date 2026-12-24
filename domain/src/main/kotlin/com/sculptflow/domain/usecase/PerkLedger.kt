@@ -17,7 +17,7 @@ import java.time.temporal.ChronoUnit
  *
  * - Streak perks come in rounds: the day after the last one is earned, a new round starts from 0.
  * - Total-day perks never reset.
- * - Surprises are left out until they are earned.
+ * - Surprises are left out until they are earned. The birthday one comes back every year.
  *
  * A saved record always wins, so a perk is never taken back when a log is edited or deleted.
  */
@@ -95,24 +95,32 @@ class PerkLedger(
                 // Most of these read every set, so skip the work once the date is saved.
                 val isSaved = saved[definition.id]?.unlockedDateIso != null
                 val earnedOn = when (definition.kind) {
-                    PerkKind.STREAK, PerkKind.TOTAL_DAYS -> return@mapNotNull null
+                    PerkKind.STREAK, PerkKind.TOTAL_DAYS, PerkKind.BIRTHDAY -> return@mapNotNull null
                     PerkKind.FIRST_GOAL -> if (isSaved) null else goals.mapNotNull { goal ->
                         goal.achievedDateIso ?: GoalProjector.progress(goal, logs, groupOf, today).achievedDateIso
                     }.minOrNull()
                     PerkKind.RECORDS ->
                         if (isSaved) null else personalRecordDates(past, groupOf).getOrNull(definition.target - 1)
                     PerkKind.COMEBACK -> if (isSaved) null else comebackDate(past)
-                    PerkKind.BIRTHDAY -> if (isSaved) null else past.firstOrNull {
-                        it.hasWorkoutActivity &&
-                            MonthDay.from(LocalDate.parse(it.dateIso)) == BoyfriendPerksCatalog.herBirthday
-                    }?.dateIso
                     PerkKind.TOTAL_LIFTED_KG -> if (isSaved) null else dateLifted(past, definition.target)
                 }
                 // Only earned ones are ever shown, so there is no progress to report.
                 perk(definition, saved, earnedOn, if (isSaved || earnedOn != null) definition.target else 0)
             }
-            .filter { it.isUnlocked }
+            .filter { it.isUnlocked } + birthdays(past, saved)
     }
+
+    /** One present for every birthday she trained on, kept apart by year: "perk_birthday@2027". */
+    private fun birthdays(past: List<DailyWorkoutLog>, saved: Map<String, PerkRecord>): List<BoyfriendPerk> =
+        BoyfriendPerksCatalog.of(PerkKind.BIRTHDAY).flatMap { definition ->
+            val earned = past
+                .filter { it.hasWorkoutActivity }
+                .filter { MonthDay.from(LocalDate.parse(it.dateIso)) == BoyfriendPerksCatalog.herBirthday }
+                .associate { "${definition.id}@${it.dateIso.take(4)}" to it.dateIso }
+            (earned.keys + saved.keys.filter { it.startsWith("${definition.id}@") }).sorted()
+                .map { id -> perk(definition, saved, earned[id], definition.target, id = id) }
+                .filter { it.isUnlocked }
+        }
 
     private fun comebackDate(past: List<DailyWorkoutLog>): String? =
         past.filter { it.hasWorkoutActivity }.map { LocalDate.parse(it.dateIso) }.distinct()
@@ -138,9 +146,9 @@ class PerkLedger(
         saved: Map<String, PerkRecord>,
         earnedOn: String?,
         progress: Int,
-        round: Int = 1
+        round: Int = 1,
+        id: String = if (round == 1) definition.id else "${definition.id}@$round"
     ): BoyfriendPerk {
-        val id = if (round == 1) definition.id else "${definition.id}@$round"
         val record = saved[id]
         val unlockedOn = record?.unlockedDateIso ?: earnedOn
         return BoyfriendPerk(
