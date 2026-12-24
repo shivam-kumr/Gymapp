@@ -56,8 +56,8 @@ class SwapPickerFlowTest {
         settle()
     }
 
-    @Test
-    fun suggestionsThenAnyExerciseFromTheLibrary() {
+    /** Past the welcome pages, with the pulldown's card on screen. */
+    private fun openTrainAt(lat: String) {
         settle(1_000L)
         // The dishé welcome page comes first; "Start your journey" opens the tour with "Skip".
         if (rule.onAllNodesWithText("Start your journey").fetchSemanticsNodes().isNotEmpty()) {
@@ -69,7 +69,6 @@ class SwapPickerFlowTest {
             rule.onNodeWithText("Skip").performClick()
             settle()
         }
-        val lat = "Lat Pulldown (Shoulder Width)"
         // The day's list loads in the background, so try until the exercise is there.
         rule.waitUntil(10_000L) {
             runCatching {
@@ -79,6 +78,11 @@ class SwapPickerFlowTest {
         rule.onAllNodes(hasScrollToNodeAction()).onFirst()
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 480f) }
         settle()
+    }
+
+    @Test
+    fun suggestionsThenAnyExerciseFromTheLibrary() {
+        openTrainAt("Lat Pulldown (Shoulder Width)")
         click("Sets")
         click("Swap")
 
@@ -105,6 +109,37 @@ class SwapPickerFlowTest {
                 rule.onAllNodes(hasContentDescription("Form guide for Dumbbell Goblet Squats")).fetchSemanticsNodes().isNotEmpty()
         }
     }
+
+    @Test
+    fun guideSwapSearchesTheWholeLibrary() {
+        val lat = "Lat Pulldown (Shoulder Width)"
+        openTrainAt(lat)
+        rule.onAllNodes(hasContentDescription("Form guide for $lat")).onFirst()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        click("Options")
+        click("Choose from all exercises")
+
+        // Straight to the list; going back leaves the guide open.
+        waitFor("Choose any exercise")
+        rule.onNode(hasContentDescription("Back to the guide")).performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        rule.waitUntil(10_000L) { rule.onAllNodesWithText("Choose any exercise").fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithText("Machine busy?").assertExists()
+
+        click("Choose from all exercises")
+        waitFor("Choose any exercise")
+        search("db goblet")
+        waitFor("Dumbbell Goblet Squats")
+        click("Dumbbell Goblet Squats")
+
+        // The list is closed and the guide has moved to the squat, with the way back on it.
+        waitFor("Swapped for this session")
+        rule.waitUntil(10_000L) { rule.onAllNodesWithText("Choose any exercise").fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithText("Replaced $lat").assertExists()
+        click("Restore")
+        waitFor("Machine busy?")
+    }
 }
 
 /** Gradle runs JUnit 5; this starts the Robolectric class above. */
@@ -112,6 +147,6 @@ class SwapPickerFlowBridgeTest {
     @org.junit.jupiter.api.Test
     fun runSwapPickerFlow() {
         val result = JUnitCore.runClasses(SwapPickerFlowTest::class.java)
-        assertTrue(result.wasSuccessful() && result.runCount == 1, result.failures.joinToString("\n") { it.trace })
+        assertTrue(result.wasSuccessful() && result.runCount == 2, result.failures.joinToString("\n") { it.trace })
     }
 }

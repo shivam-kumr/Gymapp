@@ -97,10 +97,12 @@ internal fun MachineSwapSheet(
     options: List<SwapOption>,
     weightUnit: WeightUnit,
     picker: SwapPickerData?,
+    /** Start on the full list; going back from it closes the sheet. */
+    startWithAll: Boolean = false,
     onSwap: (originalId: String, replacement: Exercise?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var choosing by rememberSaveable(shown.id) { mutableStateOf(false) }
+    var choosing by rememberSaveable(shown.id) { mutableStateOf(startWithAll) }
     val accent = LocalSplitAccent.current
     val haptic = LocalHapticFeedback.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -114,12 +116,14 @@ internal fun MachineSwapSheet(
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         if (choosing && picker != null) {
-            BackHandler { choosing = false }
+            val goBack = { if (startWithAll) onDismiss() else choosing = false }
+            BackHandler(onBack = goBack)
             SwapPicker(
                 planned = planned,
                 data = picker,
                 weightUnit = weightUnit,
-                onBack = { choosing = false },
+                backLabel = if (startWithAll) "Back to the guide" else "Back to suggestions",
+                onBack = goBack,
                 onPick = { exercise ->
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onSwap(planned.id, exercise)
@@ -235,6 +239,7 @@ private fun SwapPicker(
     planned: Exercise,
     data: SwapPickerData,
     weightUnit: WeightUnit,
+    backLabel: String,
     onBack: () -> Unit,
     onPick: (Exercise) -> Unit
 ) {
@@ -266,7 +271,7 @@ private fun SwapPicker(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to suggestions")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = backLabel)
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -472,6 +477,7 @@ internal fun MachineSwapSheetHost(state: TrainUiState, onEvent: (TrainEvent) -> 
         options = state.swapOptions,
         weightUnit = state.weightUnit,
         picker = state.swapSearch?.let { SwapPickerData(it, state.idsInTodaysPlan, state.previousHintsByGroup) },
+        startWithAll = state.swapSheetShowsAll,
         onSwap = { originalId, replacement ->
             onEvent(TrainEvent.SwapExercise(originalId, replacement, fromSwapSheet = true))
         },

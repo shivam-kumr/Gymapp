@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
@@ -113,6 +115,8 @@ fun ExerciseGuideSheet(
     swappedFrom: Exercise? = null,
     swapAlternatives: List<Exercise> = emptyList(),
     onSwapExercise: ((originalExerciseId: String, replacement: Exercise?) -> Unit)? = null,
+    /** Opens the full, searchable exercise list to swap from. */
+    onChooseFromAll: (() -> Unit)? = null,
     onMarkHoldComplete: (() -> Unit)? = null,
     isLibraryBrowseMode: Boolean = false,
     addedInDays: Set<WorkoutDayType> = emptySet(),
@@ -367,7 +371,7 @@ fun ExerciseGuideSheet(
 
             // 1-Tap Busy-Gym Swap Strip (Today Only) with clean single-line alignment & compact pill button
             if (onSwapExercise != null && !exercise.isPrePostStretch &&
-                (swappedFrom != null || swapAlternatives.isNotEmpty())
+                (swappedFrom != null || swapAlternatives.isNotEmpty() || onChooseFromAll != null)
             ) {
                 Surface(
                     shape = SculptShapes.RowRadius,
@@ -491,61 +495,83 @@ fun ExerciseGuideSheet(
                             exit = shrinkVertically() + fadeOut(SculptMotion.fastTween(reducedMotion))
                         ) {
                             val originalId = swappedFrom?.id ?: exercise.id
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                swapAlternatives.forEach { alt ->
-                                    val altInteraction = remember(alt.id) { MutableInteractionSource() }
-                                    Surface(
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (swapAlternatives.isNotEmpty()) {
+                                    Row(
                                         modifier = Modifier
-                                            .sculptPressScale(altInteraction, 0.95f)
-                                            .clip(SculptShapes.CardRadius)
-                                            .clickable(
-                                                interactionSource = altInteraction,
-                                                indication = null
-                                            ) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                onSwapExercise(originalId, alt)
-                                            },
-                                        shape = SculptShapes.CardRadius,
-                                        color = MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            ExerciseAssetImage(
-                                                assetFolder = alt.assetFolder,
-                                                frameIndex = 0,
-                                                contentDescription = alt.name,
-                                                modifier = Modifier.size(40.dp),
-                                                cornerRadius = 10.dp,
-                                                thumbnailUrl = alt.thumbnailUrl
-                                            )
-                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(
-                                                    text = alt.name,
-                                                    style = MaterialTheme.typography.labelLarge.copy(
-                                                        fontWeight = FontWeight.Bold
-                                                    ),
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    text = "Use today · ${alt.muscleGroup.label}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = accent.text,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
+                                        swapAlternatives.forEach { alt ->
+                                            val altInteraction = remember(alt.id) { MutableInteractionSource() }
+                                            Surface(
+                                                modifier = Modifier
+                                                    .sculptPressScale(altInteraction, 0.95f)
+                                                    .clip(SculptShapes.CardRadius)
+                                                    .clickable(
+                                                        interactionSource = altInteraction,
+                                                        indication = null
+                                                    ) {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        onSwapExercise(originalId, alt)
+                                                    },
+                                                shape = SculptShapes.CardRadius,
+                                                color = MaterialTheme.colorScheme.surface,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    ExerciseAssetImage(
+                                                        assetFolder = alt.assetFolder,
+                                                        frameIndex = 0,
+                                                        contentDescription = alt.name,
+                                                        modifier = Modifier.size(40.dp),
+                                                        cornerRadius = 10.dp,
+                                                        thumbnailUrl = alt.thumbnailUrl
+                                                    )
+                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text(
+                                                            text = alt.name,
+                                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                                fontWeight = FontWeight.Bold
+                                                            ),
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = "Use today · ${alt.muscleGroup.label}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = accent.text,
+                                                            maxLines = 1,
+                                                            softWrap = false
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
+                                    }
+                                }
+                                if (onChooseFromAll != null) {
+                                    OutlinedButton(
+                                        onClick = onChooseFromAll,
+                                        shape = SculptShapes.PillRadius,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Search,
+                                            contentDescription = null,
+                                            tint = accent.text,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Choose from all exercises", color = accent.text)
                                     }
                                 }
                             }

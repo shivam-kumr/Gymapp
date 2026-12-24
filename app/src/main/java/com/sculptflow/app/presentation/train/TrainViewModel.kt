@@ -99,6 +99,8 @@ data class TrainUiState(
     val isLoaded: Boolean = false,
     /** The exercise the "Machine taken?" sheet is open for, as shown on screen. */
     val swapSheetExercise: Exercise? = null,
+    /** Opened from the exercise guide: go straight to the full list, the guide has the suggestions. */
+    val swapSheetShowsAll: Boolean = false,
     /** 2–3 alternatives for it, her usual swap first. */
     val swapOptions: List<SwapOption> = emptyList(),
     /** The whole exercise list for "Choose from all exercises"; only set while the sheet is open. */
@@ -170,10 +172,10 @@ sealed interface TrainEvent {
     data class SwapExercise(
         val originalExerciseId: String,
         val replacementExercise: Exercise?,
-        /** From the "Machine taken?" sheet: close it and stay on the exercise, no guide. */
+        /** From the swap sheet: close it. A guide open behind it moves to the new exercise; none is opened. */
         val fromSwapSheet: Boolean = false
     ) : TrainEvent
-    data class OpenSwapSheet(val exercise: Exercise) : TrainEvent
+    data class OpenSwapSheet(val exercise: Exercise, val showAll: Boolean = false) : TrainEvent
     data object CloseSwapSheet : TrainEvent
     data class OpenStretchSheet(val open: Boolean) : TrainEvent
     data class ToggleStretch(val stretchId: String) : TrainEvent
@@ -228,7 +230,7 @@ class TrainViewModel(
     private val stretchSheetFlow = MutableStateFlow(false)
     private val hydrationSheetFlow = MutableStateFlow(false)
     private val activeRecapFlow = MutableStateFlow<WorkoutCompletionRecap?>(null)
-    private val swapSheetFlow = MutableStateFlow<Exercise?>(null)
+    private val swapSheetFlow = MutableStateFlow<TrainEvent.OpenSwapSheet?>(null)
 
     // When the live workout was started for a date. The session itself lives in the app-wide
     // LiveWorkoutCoordinator so the lock-screen notification keeps working with the app closed.
@@ -395,7 +397,7 @@ class TrainViewModel(
     )
 
     private data class TrainExtras(
-        val swapSheet: Exercise?,
+        val swapSheet: TrainEvent.OpenSwapSheet?,
         val goals: List<GoalProgress>,
         val recovery: RecoverySummary?
     )
@@ -500,7 +502,7 @@ class TrainViewModel(
         }
 
         // "Machine taken?": alternatives for the exercise as it was planned, her history first.
-        val swapSheetShown = extras.swapSheet?.let { sheet -> displayedExercises.firstOrNull { it.id == sheet.id } }
+        val swapSheetShown = extras.swapSheet?.let { sheet -> displayedExercises.firstOrNull { it.id == sheet.exercise.id } }
         val swapOptions = if (swapSheetShown != null) {
             val original = swappedOriginals[swapSheetShown.id] ?: swapSheetShown
             val repo = container.exerciseRepository
@@ -557,6 +559,7 @@ class TrainViewModel(
             liveFocusRequest = quad.focusRequest,
             isLoaded = true,
             swapSheetExercise = swapSheetShown,
+            swapSheetShowsAll = extras.swapSheet?.showAll == true,
             swapOptions = swapOptions,
             swapSearch = if (swapSheetShown != null) swapSearch else null,
             idsInTodaysPlan = idsInTodaysPlan,
@@ -733,9 +736,8 @@ class TrainViewModel(
                         originalExerciseId = event.originalExerciseId,
                         replacementExerciseId = event.replacementExercise?.id
                     )
-                    if (event.fromSwapSheet) {
-                        swapSheetFlow.value = null
-                    } else {
+                    if (event.fromSwapSheet) swapSheetFlow.value = null
+                    if (!event.fromSwapSheet || activeGuideFlow.value != null) {
                         val nextDisplayed = event.replacementExercise
                             ?: container.exerciseRepository.getExerciseById(event.originalExerciseId)
                         activeGuideFlow.value = nextDisplayed
@@ -748,7 +750,7 @@ class TrainViewModel(
                     _effects.emit(TrainEffect.ShowMessage(message))
                 }
             }
-            is TrainEvent.OpenSwapSheet -> swapSheetFlow.value = event.exercise
+            is TrainEvent.OpenSwapSheet -> swapSheetFlow.value = event
             is TrainEvent.CloseSwapSheet -> swapSheetFlow.value = null
             is TrainEvent.OpenStretchSheet -> stretchSheetFlow.value = event.open
             is TrainEvent.ToggleStretch -> {

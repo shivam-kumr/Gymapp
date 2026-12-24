@@ -962,6 +962,11 @@ fun TrainScreen(
             onSwapExercise = { originalId, replacement ->
                 onEvent(TrainEvent.SwapExercise(originalId, replacement))
             },
+            onChooseFromAll = if (state.exercises.any { it.id == guideExercise.id }) {
+                { onEvent(TrainEvent.OpenSwapSheet(guideExercise, showAll = true)) }
+            } else {
+                null
+            },
             onDismiss = { onEvent(TrainEvent.CloseGuide) },
             onStartTimer = { secs, label ->
                 onEvent(TrainEvent.StartTimer(secs, label))
