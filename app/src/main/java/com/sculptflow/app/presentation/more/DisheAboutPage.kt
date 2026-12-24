@@ -86,7 +86,8 @@ fun DisheAboutPage(
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(maxWidth * 0.72f)
+                        .padding(top = 44.dp)
+                        .height(maxWidth * 0.52f)
                 ) {
                     drawDisheRisingPath(pathProgress.value)
                 }
