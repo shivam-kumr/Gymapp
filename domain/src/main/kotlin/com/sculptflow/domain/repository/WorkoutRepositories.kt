@@ -108,6 +108,8 @@ interface PerksRepository {
     fun observePerkRecords(): Flow<List<PerkRecord>>
     suspend fun getAllPerkRecordsOnce(): List<PerkRecord>
     suspend fun ensureUnlocked(perkId: String, unlockedDateIso: String)
+    /** Takes back an earned date, but only while the perk is unopened and unclaimed. */
+    suspend fun forgetUnopenedUnlock(perkId: String)
     suspend fun markScratched(perkId: String)
     suspend fun toggleClaimed(perkId: String)
     suspend fun updatePerkCustomization(perkId: String, title: String?, subtitle: String?)

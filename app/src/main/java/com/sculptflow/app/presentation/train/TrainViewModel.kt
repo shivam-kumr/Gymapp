@@ -646,6 +646,8 @@ class TrainViewModel(
                             )
                         }
                     } else {
+                        // Un-ticking (or Undo): a treat this exercise had just earned goes back too.
+                        container.syncBoyfriendPerks()
                         SculptWidgetUpdater.refreshSnapshot(container.appContext, container)
                     }
                 }

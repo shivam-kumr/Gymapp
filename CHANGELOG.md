@@ -20,6 +20,7 @@
 - **Lighter screens.** Ticking a set no longer redraws every exercise card; switching days on Train reuses the cards instead of rebuilding the list; a Calendar month change no longer re-measures the screen (the grid is always six weeks tall); the background glow is kept between frames instead of being repainted; and the app under the welcome and setup stops animating.
 
 ### Fixed
+- **A treat no longer stays waiting after an undo.** If ticking a set (or a whole exercise) earns a treat and she undoes it, the unopened treat goes back until she earns it again. A treat she has opened, or earned on an earlier day, is always hers.
 - Under the welcome and setup, TalkBack no longer reaches the screens behind them; the Ready page's targets fit on a 360 dp phone; ruler labels no longer sit under the pointer; the last card on each setup page clears the Next button.
 
 ## 1.0.2
