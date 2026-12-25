@@ -97,6 +97,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import com.sculptflow.app.platform.TickSound
+import com.sculptflow.app.designsystem.components.repeatingClickable
 import android.os.SystemClock
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -575,12 +576,8 @@ private fun NudgeStepButton(
             .sculptPressScale(interaction, 0.90f)
             .size(34.dp)
             .clip(CircleShape)
-            .clickable(
-                enabled = enabled,
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick
-            ),
+            // Held down, it keeps stepping and speeds up.
+            .repeatingClickable(interactionSource = interaction, enabled = enabled, onStep = onClick),
         shape = CircleShape,
         color = Color.Transparent,
         border = BorderStroke(

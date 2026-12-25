@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.domain.model.formatRestSeconds
 import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -469,7 +470,7 @@ fun TrainScreen(
                     exit = SculptMotion.expandRevealExit(reducedMotion)
                 ) {
                     state.cycleDayNote?.let { note ->
-                        Box(modifier = Modifier.padding(bottom = 14.dp)) { CycleDayNoteCard(note = note) }
+                        Box(modifier = Modifier.padding(bottom = 14.dp)) { CycleDayNoteCard(note = note, onDismiss = { onEvent(TrainEvent.DismissCycleNote) }) }
                     }
                 }
 
@@ -666,7 +667,7 @@ fun TrainScreen(
                                     TrainQuickAction(
                                         icon = Icons.Rounded.Timer,
                                         tint = accent.text,
-                                        label = "${state.defaultRestSeconds}s rest",
+                                        label = "${formatRestSeconds(state.defaultRestSeconds)} rest",
                                         onClick = {
                                             onEvent(
                                                 TrainEvent.StartTimer(

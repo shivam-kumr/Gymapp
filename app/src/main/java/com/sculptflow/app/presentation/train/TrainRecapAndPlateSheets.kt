@@ -16,6 +16,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import com.sculptflow.app.designsystem.components.repeatingClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -656,7 +657,11 @@ fun HydrationTrackerSheet(
                     modifier = Modifier
                         .size(46.dp)
                         .clip(CircleShape)
-                        .clickable(enabled = hydrationMl > 0) {
+                        .repeatingClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            enabled = hydrationMl > 0,
+                            onClickLabel = "Remove 250 ml"
+                        ) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onAdjustHydration(-250)
                         }
@@ -709,7 +714,10 @@ fun HydrationTrackerSheet(
                     modifier = Modifier
                         .size(46.dp)
                         .clip(CircleShape)
-                        .clickable {
+                        .repeatingClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            onClickLabel = "Add 250 ml"
+                        ) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onAdjustHydration(250)
                         }
@@ -850,7 +858,7 @@ fun IsometricHoldStopwatchCard(
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
                                     .clip(SculptShapes.PillRadius)
-                                    .clickable {
+                                    .repeatingClickable(interactionSource = remember(delta) { MutableInteractionSource() }) {
                                         val next = (targetSecs + delta).coerceIn(15, 300)
                                         targetSecs = next
                                         remainingSecs = next

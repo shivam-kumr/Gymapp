@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.domain.model.formatRestSeconds
 import com.sculptflow.domain.model.GoalProgress
 
 import com.sculptflow.app.designsystem.theme.asText
@@ -71,6 +72,7 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import com.sculptflow.app.designsystem.components.HoldStepButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -314,6 +316,7 @@ fun LiveWorkoutScreen(
                 CycleDayNoteCard(
                     note = note,
                     compact = true,
+                    onDismiss = { onEvent(TrainEvent.DismissCycleNote) },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
             }
@@ -656,9 +659,16 @@ private fun LiveStepper(
             .padding(2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = { change(-1) }, enabled = canDecrease) {
-            Icon(Icons.Rounded.Remove, contentDescription = if (what == "reps") "Fewer reps" else "Less $what")
-        }
+        // Held down, these keep stepping and speed up.
+        HoldStepButton(
+            icon = Icons.Rounded.Remove,
+            contentDescription = if (what == "reps") "Fewer reps" else "Less $what",
+            enabled = canDecrease,
+            size = 48.dp,
+            container = Color.Transparent,
+            content = MaterialTheme.colorScheme.onSurface,
+            onStep = { change(-1) }
+        )
         Column(
             modifier = Modifier.weight(1f),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -677,9 +687,14 @@ private fun LiveStepper(
                 maxLines = 1
             )
         }
-        IconButton(onClick = { change(1) }) {
-            Icon(Icons.Rounded.Add, contentDescription = "More $what")
-        }
+        HoldStepButton(
+            icon = Icons.Rounded.Add,
+            contentDescription = "More $what",
+            size = 48.dp,
+            container = Color.Transparent,
+            content = MaterialTheme.colorScheme.onSurface,
+            onStep = { change(1) }
+        )
     }
 }
 
@@ -890,7 +905,7 @@ private fun LiveExercisePage(
                 if (exercise.isMustPerform) add("Key lift")
                 add(exercise.methodology.shortTag)
                 add(exercise.setsAndReps)
-                if (exercise.defaultRestSeconds > 0) add("Rest ${exercise.defaultRestSeconds}s")
+                if (exercise.defaultRestSeconds > 0) add("Rest ${formatRestSeconds(exercise.defaultRestSeconds)}")
             }.joinToString("  ·  ")
             Text(
                 text = meta,

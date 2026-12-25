@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import com.sculptflow.app.data.local.PreferencesStore
+import com.sculptflow.app.data.local.CYCLE_NOTE_QUIET_DAYS
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.flowOn
@@ -203,6 +204,8 @@ sealed interface TrainEvent {
     /** Undo for [RemoveFromRoutine] on a built-in exercise. */
     data class RestoreToRoutine(val dayType: WorkoutDayType, val exerciseId: String) : TrainEvent
     data object RestoreRemovedForDay : TrainEvent
+    /** The X on the cycle note: hides it for this stretch of harder days. */
+    data object DismissCycleNote : TrainEvent
     /** One-tap feel rating; null clears it. */
     data class SetExerciseEffort(val exercise: Exercise, val effort: EffortRating?) : TrainEvent
     /** The live screen is now showing this exercise. */
@@ -386,8 +389,9 @@ class TrainViewModel(
 
     private val cycleAndFocusFlow = combine(
         container.observeCycleInsightsLive(),
-        container.liveWorkout.focusRequests
-    ) { insights, focus -> insights to focus }
+        container.liveWorkout.focusRequests,
+        container.preferencesStore.state.map { it.cycleNoteDismissedIso }.distinctUntilChanged()
+    ) { insights, focus, dismissed -> Triple(insights, focus, dismissed) }
 
     private val routineEditsFlow = combine(
         container.observeRoutineAdditions(),
@@ -403,7 +407,7 @@ class TrainViewModel(
         activeRecapFlow,
         cycleAndFocusFlow
     ) { overlay, additions, timer, activeRecap, cycleAndFocus ->
-        Quad4(overlay, additions, timer, activeRecap, cycleAndFocus.first, cycleAndFocus.second)
+        Quad4(overlay, additions, timer, activeRecap, cycleAndFocus.first, cycleAndFocus.second, cycleAndFocus.third)
     }
 
     private data class Quad4<A, B, C, D>(
@@ -412,7 +416,8 @@ class TrainViewModel(
         val third: C,
         val fourth: D,
         val cycle: CycleInsights,
-        val focusRequest: LiveWorkoutCoordinator.FocusRequest?
+        val focusRequest: LiveWorkoutCoordinator.FocusRequest?,
+        val cycleNoteDismissedIso: String?
     )
 
     private data class TrainExtras(
@@ -580,7 +585,9 @@ class TrainViewModel(
             todayCycleTag = currentDayLog?.cyclePhaseTag,
             activeRecap = activeRecap,
             cycleFlexEnabled = quad.cycle.flexEnabled,
-            cycleDayNote = quad.cycle.todayNote?.takeIf { selection.dateIso == LocalDate.now().toString() },
+            cycleDayNote = quad.cycle.todayNote?.takeIf {
+                selection.dateIso == LocalDate.now().toString() && !cycleNoteQuiet(quad.cycleNoteDismissedIso)
+            },
             liveFocusRequest = quad.focusRequest,
             isLoaded = true,
             swapSheetExercise = swapSheetShown,
@@ -856,6 +863,7 @@ class TrainViewModel(
                     )
                 }
             }
+            is TrainEvent.DismissCycleNote -> container.preferencesStore.dismissCycleNote(LocalDate.now().toString())
             is TrainEvent.RestoreToRoutine -> {
                 container.preferencesStore.restoreRoutineExercise(event.dayType, event.exerciseId)
             }
@@ -1070,4 +1078,11 @@ class TrainViewModel(
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = TrainViewModel(container) as T
     }
+}
+
+/** True while a cycle note she closed should stay closed. */
+private fun cycleNoteQuiet(dismissedIso: String?): Boolean {
+    val dismissed = dismissedIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return false
+    val daysSince = java.time.temporal.ChronoUnit.DAYS.between(dismissed, LocalDate.now())
+    return daysSince in 0 until CYCLE_NOTE_QUIET_DAYS
 }

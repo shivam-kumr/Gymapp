@@ -44,7 +44,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
+import com.sculptflow.app.designsystem.components.HoldStepButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -605,13 +605,10 @@ internal fun GoalEditorSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            FilledTonalIconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    targetDisplay = (targetDisplay - stepDisplay).coerceAtLeast(stepDisplay)
-                                },
-                                modifier = Modifier.size(52.dp)
-                            ) { Icon(Icons.Rounded.Remove, contentDescription = "Lower target") }
+                            HoldStepButton(Icons.Rounded.Remove, "Lower target") {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                targetDisplay = (targetDisplay - stepDisplay).coerceAtLeast(stepDisplay)
+                            }
                             Text(
                                 text = "${formatPlain(targetDisplay)} ${weightUnit.suffix}",
                                 style = MaterialTheme.typography.displaySmall.copy(
@@ -621,13 +618,10 @@ internal fun GoalEditorSheet(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 20.dp)
                             )
-                            FilledTonalIconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    targetDisplay += stepDisplay
-                                },
-                                modifier = Modifier.size(52.dp)
-                            ) { Icon(Icons.Rounded.Add, contentDescription = "Raise target") }
+                            HoldStepButton(Icons.Rounded.Add, "Raise target") {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                targetDisplay += stepDisplay
+                            }
                         }
                         Text(
                             text = chosenBestKg?.let { best ->

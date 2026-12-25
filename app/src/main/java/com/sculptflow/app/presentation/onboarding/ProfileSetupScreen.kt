@@ -11,16 +11,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.graphics.TransformOrigin
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.ui.input.pointer.pointerInput
-import kotlinx.coroutines.coroutineScope
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.onClick
+import com.sculptflow.domain.model.clampReminderMinutes
+import com.sculptflow.app.designsystem.components.repeatingClickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -711,54 +703,20 @@ private fun <T> UnitToggle(options: List<Pair<T, String>>, selected: T, onSelect
 @Composable
 private fun RoundStepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onStep: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val latestOnClick by rememberUpdatedState(onStep)
-    val haptic = LocalHapticFeedback.current
     Box(
         modifier = Modifier
             .size(48.dp)
             .sculptPressScale(interaction, 0.9f)
             .clip(CircleShape)
             .background(SetupSurfaceHigh)
-            // One step per tap. Held down, it keeps stepping and speeds up the longer it is held.
-            .pointerInput(Unit) {
-                coroutineScope {
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        val press = PressInteraction.Press(down.position)
-                        interaction.tryEmit(press)
-                        latestOnClick()
-                        val repeating = launch {
-                            delay(HOLD_START_MS)
-                            var gap = HOLD_FIRST_GAP_MS
-                            while (true) {
-                                latestOnClick()
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                delay(gap)
-                                gap = (gap * HOLD_SPEED_UP).toLong().coerceAtLeast(HOLD_FASTEST_GAP_MS)
-                            }
-                        }
-                        val up = waitForUpOrCancellation()
-                        repeating.cancel()
-                        interaction.tryEmit(if (up != null) PressInteraction.Release(press) else PressInteraction.Cancel(press))
-                    }
-                }
-            }
-            .semantics {
-                contentDescription = label
-                role = Role.Button
-                onClick { latestOnClick(); true }
-            },
+            // One step per tap; held down, it keeps stepping and speeds up, like + and − everywhere.
+            .repeatingClickable(interactionSource = interaction, onStep = onStep)
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
         Icon(imageVector = icon, contentDescription = null, tint = DisheBrand.Sand)
     }
 }
-
-/** Held down: the first repeat after 0.4 s, then faster and faster, down to about 28 steps a second. */
-private const val HOLD_START_MS = 400L
-private const val HOLD_FIRST_GAP_MS = 180L
-private const val HOLD_FASTEST_GAP_MS = 35L
-private const val HOLD_SPEED_UP = 0.85
 
 /** A big number between − and +, for age, target weight and the reminder time. */
 @Composable
@@ -1367,19 +1325,19 @@ private fun WeekStep(
                 ) {
                     val hour = reminder?.hour ?: 19
                     val minute = reminder?.minute ?: 0
-                    // Quarter hours, inside what Reminders allows (5:00 to 22:45).
+                    // Five minutes a step (faster while held), inside what Reminders allows (5:00 to 22:59).
                     fun shift(deltaMinutes: Int) = onUpdate { a ->
                         val current = a.reminder ?: SetupReminder(enabled = true)
-                        val total = (current.hour * 60 + current.minute + deltaMinutes).coerceIn(5 * 60, 22 * 60 + 45)
+                        val total = clampReminderMinutes(current.hour * 60 + current.minute + deltaMinutes)
                         a.copy(reminder = current.copy(hour = total / 60, minute = total % 60))
                     }
                     NumberStepper(
                         value = ProfileSetupAnswers.formatClock(hour, minute).substringBeforeLast(' '),
                         unit = ProfileSetupAnswers.formatClock(hour, minute).substringAfterLast(' '),
-                        onMinus = { shift(-15) },
-                        onPlus = { shift(15) },
-                        minusLabel = "15 minutes earlier",
-                        plusLabel = "15 minutes later"
+                        onMinus = { shift(-5) },
+                        onPlus = { shift(5) },
+                        minusLabel = "5 minutes earlier",
+                        plusLabel = "5 minutes later"
                     )
                 }
                 if (notificationsBlocked) {
