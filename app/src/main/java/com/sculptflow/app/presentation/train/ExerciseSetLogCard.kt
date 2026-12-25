@@ -91,7 +91,10 @@ import com.sculptflow.domain.model.MuscleGroup
 import com.sculptflow.domain.model.PreviousPerformanceHint
 import com.sculptflow.domain.model.WeightUnit
 import com.sculptflow.domain.model.WorkoutSetEntry
-import com.sculptflow.domain.model.isLikelyBarbellOrRack
+import com.sculptflow.domain.model.EffortRating
+import com.sculptflow.domain.model.PlateLoading
+import com.sculptflow.domain.model.plateLoading
+import com.sculptflow.domain.usecase.NextTimeSuggester
 import com.sculptflow.domain.usecase.SetTarget
 import com.sculptflow.domain.usecase.SetTargetPlanner
 import java.util.Locale
@@ -116,14 +119,18 @@ fun ExerciseWorkoutCard(
     onOpenGuide: () -> Unit,
     modifier: Modifier = Modifier,
     swappedFromName: String? = null,
-    /** Cycle-aware easing, so open sets are planned exactly as in the live workout. */
+    /** Cycle-aware training is on (kept for the planner; Hard eases either way). */
     flexEnabled: Boolean = false,
     /** "Machine taken?": opens the swap sheet. Null hides the button. */
     onOpenSwap: (() -> Unit)? = null,
     /** The day's name for the remove question, like "Push". */
     routineDayLabel: String? = null,
     /** Long-pressing the card asks to take it out of the routine. Null: no long press. */
-    onRemoveFromRoutine: (() -> Unit)? = null
+    onRemoveFromRoutine: (() -> Unit)? = null,
+    /** The one Plates rule (equipment, or her switch in the guide). */
+    plateLoading: PlateLoading = exercise.plateLoading,
+    /** Easy / Right / Hard under the sets, the same row as the live workout. Null hides it. */
+    onSetEffort: ((EffortRating?) -> Unit)? = null
 ) {
     val isCompleted = logEntry?.isFullyLogged == true
     var askRemove by remember(exercise.id) { mutableStateOf(false) }
@@ -135,42 +142,6 @@ fun ExerciseWorkoutCard(
     val reducedMotion = LocalReducedMotion.current
     val haptic = LocalHapticFeedback.current
     val isResistance = !exercise.isPrePostStretch && exercise.muscleGroup != MuscleGroup.CARDIO
-
-    var showPlateCalc by remember(exercise.id) { mutableStateOf(false) }
-
-    val seedSets = remember(exercise.id, logEntry, previousHint) {
-        val existingDetail = logEntry?.setsDetail.orEmpty()
-        if (existingDetail.isNotEmpty()) {
-            existingDetail
-        } else {
-            val count = (logEntry?.completedSets ?: exercise.defaultSets).coerceIn(1, 8)
-            // Open sets carry no numbers of their own: they show the plan ([setTarget]) until used.
-            val baseWeight = logEntry?.weightKg
-            val baseReps = logEntry?.completedReps
-                ?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() }
-                ?: if (isCompleted) exercise.defaultReps.coerceAtLeast(1) else null
-            (1..count).map { num ->
-                WorkoutSetEntry(
-                    setNumber = num,
-                    weightKg = baseWeight,
-                    reps = baseReps,
-                    isCompleted = isCompleted
-                )
-            }
-        }
-    }
-
-    // The same planner as the live workout and the notification, so all three show and log one number.
-    val setTarget = remember(exercise.id, seedSets, previousHint, flexEnabled, logEntry?.effort) {
-        SetTargetPlanner.targetFor(
-            previousWeightKg = previousHint?.weightKg,
-            previousRepsLabel = previousHint?.repsLabel,
-            defaultReps = exercise.defaultReps,
-            flexEnabled = flexEnabled,
-            effort = logEntry?.effort,
-            todaySets = seedSets
-        )
-    }
 
     val cardBg by animateColorAsState(
         targetValue = if (isCompleted) {
@@ -466,38 +437,138 @@ fun ExerciseWorkoutCard(
                 enter = SculptMotion.expandRevealEnter(reducedMotion),
                 exit = SculptMotion.expandRevealExit(reducedMotion)
             ) {
-                InlineHevySetTable(
+                ExerciseSetLogger(
                     exercise = exercise,
-                    sets = seedSets,
-                    target = setTarget,
+                    logEntry = logEntry,
                     previousHint = previousHint,
                     weightUnit = weightUnit,
-                    accentColor = accent.primary,
-                    darkTheme = darkTheme,
-                    onSetsChanged = onSaveSets,
-                    onStartRest = {
-                        val secs = exercise.defaultRestSeconds.takeIf { it > 0 } ?: 90
-                        onStartTimer(secs, "Rest · ${exercise.name}")
-                    },
-                    onOpenPlateCalculator = { showPlateCalc = true },
+                    flexEnabled = flexEnabled,
+                    plateLoading = plateLoading,
+                    onSaveSets = onSaveSets,
+                    onSetEffort = onSetEffort,
+                    onStartTimer = onStartTimer,
                     onOpenGuide = onOpenGuide,
                     onOpenSwap = onOpenSwap
                 )
             }
         }
     }
+}
+
+/** The sets she has for this exercise today, or its planned sets when she hasn't logged any. */
+internal fun seedSetsFor(exercise: Exercise, logEntry: ExerciseLogEntry?): List<WorkoutSetEntry> {
+    val existingDetail = logEntry?.setsDetail.orEmpty()
+    if (existingDetail.isNotEmpty()) return existingDetail
+    val isCompleted = logEntry?.isFullyLogged == true
+    val count = (logEntry?.completedSets ?: exercise.defaultSets).coerceIn(1, 8)
+    // Open sets carry no numbers of their own: they show the plan (the set target) until used.
+    // An exercise saved as a whole keeps its numbers, so old history reads as it was logged.
+    val baseWeight = logEntry?.weightKg
+    val baseReps = logEntry?.completedReps
+        ?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() }
+        ?: if (isCompleted) exercise.defaultReps.coerceAtLeast(1) else null
+    return (1..count).map { num ->
+        WorkoutSetEntry(setNumber = num, weightKg = baseWeight, reps = baseReps, isCompleted = isCompleted)
+    }
+}
+
+/**
+ * The shared per-set rows: the Train card's Sets and the Form Guide's log both use this, with the
+ * same target as the live workout, the same Easy / Right / Hard row, BW and the one Plates rule.
+ */
+@Composable
+internal fun ExerciseSetLogger(
+    exercise: Exercise,
+    logEntry: ExerciseLogEntry?,
+    previousHint: PreviousPerformanceHint?,
+    weightUnit: WeightUnit,
+    flexEnabled: Boolean,
+    plateLoading: PlateLoading,
+    onSaveSets: (List<WorkoutSetEntry>, Boolean) -> Unit,
+    onSetEffort: ((EffortRating?) -> Unit)?,
+    onStartTimer: (Int, String) -> Unit,
+    onOpenGuide: (() -> Unit)?,
+    onOpenSwap: (() -> Unit)?,
+    showTopDivider: Boolean = true
+) {
+    val accent = LocalSplitAccent.current
+    val darkTheme = LocalDarkTheme.current
+    var showPlateCalc by remember(exercise.id) { mutableStateOf(false) }
+
+    val seedSets = remember(exercise.id, logEntry) { seedSetsFor(exercise, logEntry) }
+
+    // The same planner as the live workout and the notification, so all three show and log one number.
+    val setTarget = remember(exercise.id, seedSets, previousHint, flexEnabled, logEntry?.effort) {
+        SetTargetPlanner.targetFor(
+            previousWeightKg = previousHint?.weightKg,
+            previousRepsLabel = previousHint?.repsLabel,
+            defaultReps = exercise.defaultReps,
+            flexEnabled = flexEnabled,
+            effort = logEntry?.effort,
+            todaySets = seedSets
+        )
+    }
+    val nextTime = remember(previousHint, exercise.defaultReps) {
+        NextTimeSuggester.suggest(previousHint, exercise.defaultReps)
+    }
+    val hasTickedSet = seedSets.any { it.isCompleted }
+
+    InlineHevySetTable(
+        exercise = exercise,
+        sets = seedSets,
+        target = setTarget,
+        previousHint = previousHint,
+        weightUnit = weightUnit,
+        accentColor = accent.primary,
+        darkTheme = darkTheme,
+        showPlates = plateLoading.usesPlates,
+        showTopDivider = showTopDivider,
+        onSetsChanged = onSaveSets,
+        onStartRest = {
+            val secs = exercise.defaultRestSeconds.takeIf { it > 0 } ?: 90
+            onStartTimer(secs, "Rest · ${exercise.name}")
+        },
+        onOpenPlateCalculator = { showPlateCalc = true },
+        onOpenGuide = onOpenGuide,
+        onOpenSwap = onOpenSwap,
+        headerContent = {
+            if (nextTime != null && !hasTickedSet) {
+                NextTimeHintLine(
+                    suggestion = nextTime,
+                    weightUnit = weightUnit,
+                    showUse = !nextTimeApplied(seedSets, nextTime),
+                    onUse = { onSaveSets(applyNextTime(seedSets, nextTime), false) },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                )
+            }
+        },
+        footerContent = {
+            if (onSetEffort != null && hasTickedSet) {
+                EffortRatingRow(
+                    selected = logEntry?.effort,
+                    easedTargetLabel = easedTargetText(setTarget, seedSets, weightUnit),
+                    onSelect = onSetEffort,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
+        }
+    )
 
     if (showPlateCalc) {
-        val currentWeightKg = seedSets.mapNotNull { it.weightKg }.maxOrNull()
+        val currentWeightKg = seedSets.filter { !it.isCompleted }.firstNotNullOfOrNull { it.weightKg?.takeIf { kg -> kg > 0.0 } }
             ?: setTarget.weightKg
+            ?: seedSets.mapNotNull { it.weightKg }.maxOrNull()
+            ?: plateLoading.defaultBarKg.takeIf { it > 0.0 }
             ?: 20.0
         BarbellPlateCalculatorSheet(
             targetWeightKg = currentWeightKg,
+            loading = plateLoading,
             onApplyWarmupWeight = { warmupKg ->
-                val updated = seedSets.mapIndexed { idx, s ->
-                    if (idx == 0) s.copy(weightKg = warmupKg) else s
+                // The warm-up goes on the first set she hasn't done yet.
+                val first = seedSets.indexOfFirst { !it.isCompleted }
+                if (first >= 0) {
+                    onSaveSets(seedSets.mapIndexed { idx, set -> if (idx == first) set.copy(weightKg = warmupKg) else set }, false)
                 }
-                onSaveSets(updated, false)
             },
             onDismiss = { showPlateCalc = false }
         )
@@ -513,11 +584,15 @@ private fun InlineHevySetTable(
     weightUnit: WeightUnit,
     accentColor: Color,
     darkTheme: Boolean,
+    showPlates: Boolean,
+    showTopDivider: Boolean,
     onSetsChanged: (List<WorkoutSetEntry>, Boolean) -> Unit,
     onStartRest: () -> Unit,
     onOpenPlateCalculator: () -> Unit,
-    onOpenGuide: () -> Unit,
-    onOpenSwap: (() -> Unit)? = null
+    onOpenGuide: (() -> Unit)?,
+    onOpenSwap: (() -> Unit)? = null,
+    headerContent: @Composable () -> Unit = {},
+    footerContent: @Composable () -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
     val prevShort = remember(previousHint, weightUnit) {
@@ -534,10 +609,12 @@ private fun InlineHevySetTable(
             .fillMaxWidth()
             .padding(bottom = 12.dp)
     ) {
-        HorizontalDivider(
-            thickness = 0.7.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
-        )
+        if (showTopDivider) {
+            HorizontalDivider(
+                thickness = 0.7.dp,
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
+            )
+        }
 
         // Rest & Plate Calculator quick bar. "Form guide" is measured first so it always reads in
         // full; the pills share what is left and scroll sideways if they ever need more room.
@@ -545,14 +622,14 @@ private fun InlineHevySetTable(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
           Row(
             modifier = Modifier
                 .weight(1f)
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
             val restSecs = exercise.defaultRestSeconds.takeIf { it > 0 } ?: 90
@@ -562,10 +639,11 @@ private fun InlineHevySetTable(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(SculptShapes.PillRadius)
+                    .semantics { contentDescription = "Start ${formatRestSeconds(restSecs)} rest timer" }
                     .clickable(onClick = onStartRest)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -576,14 +654,43 @@ private fun InlineHevySetTable(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "Rest: ${formatRestSeconds(restSecs)}",
+                        text = formatRestSeconds(restSecs),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
 
-            if (exercise.isLikelyBarbellOrRack) {
+            if (sets.any { !it.isCompleted }) {
+                val bwOn = isBodyweightOpen(sets)
+                Surface(
+                    shape = SculptShapes.PillRadius,
+                    color = if (bwOn) LocalSplitAccent.current.softContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(SculptShapes.PillRadius)
+                        .semantics {
+                            contentDescription = if (bwOn) "Bodyweight on for the sets left. Tap to go back to the plan" else "Bodyweight for the sets left"
+                        }
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSetsChanged(toggleBodyweight(sets), false)
+                        }
+                ) {
+                    Text(
+                        text = "BW",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (bwOn) LocalSplitAccent.current.onSoftContainer else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
+            if (showPlates) {
                 Surface(
                     shape = SculptShapes.PillRadius,
                     color = MaterialTheme.colorScheme.surfaceVariant,
@@ -593,7 +700,7 @@ private fun InlineHevySetTable(
                         .clickable(onClick = onOpenPlateCalculator)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -606,7 +713,9 @@ private fun InlineHevySetTable(
                         Text(
                             text = "Plates",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -622,7 +731,7 @@ private fun InlineHevySetTable(
                         .clickable(onClick = onOpenSwap)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -635,7 +744,9 @@ private fun InlineHevySetTable(
                         Text(
                             text = "Swap",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -643,18 +754,22 @@ private fun InlineHevySetTable(
 
           }
 
-            Text(
-                text = "Form guide",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = accentColor.asText(),
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .clip(SculptShapes.InnerThumbRadius)
-                    .clickable(onClick = onOpenGuide)
-                    .padding(horizontal = 6.dp, vertical = 14.dp)
-            )
+            if (onOpenGuide != null) {
+                Text(
+                    text = "Form guide",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = accentColor.asText(),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .clip(SculptShapes.InnerThumbRadius)
+                        .clickable(onClick = onOpenGuide)
+                        .padding(horizontal = 6.dp, vertical = 14.dp)
+                )
+            }
         }
+
+        headerContent()
 
         // Table Header: SET | PREVIOUS | KG/LBS | REPS | ✓
         Row(
@@ -714,7 +829,10 @@ private fun InlineHevySetTable(
             val shownWeightKg = setRow.weightKg ?: target.weightKg.takeIf { !setRow.isCompleted }
             val shownReps = setRow.reps ?: target.reps
             val displayWeightText = remember(shownWeightKg, weightUnit) {
-                shownWeightKg?.takeIf { it > 0.0 }?.let { weightUnit.formatValue(it) } ?: "0"
+                when {
+                    shownWeightKg == 0.0 -> "BW"
+                    else -> shownWeightKg?.takeIf { it > 0.0 }?.let { weightUnit.formatValue(it) } ?: "0"
+                }
             }
             // The field owns what the user is typing. Saved values only flow back in when they
             // really differ (e.g. "copy last session"), never because of storage rounding, so
@@ -732,15 +850,21 @@ private fun InlineHevySetTable(
                 }
                 val savedKg = shownWeightKg?.takeIf { it > 0.0 }
                 val isOwnEcho = sentWeightsKg.any { sent ->
-                    val s = sent?.takeIf { it > 0.0 }
-                    (s == null && savedKg == null) ||
-                        (s != null && savedKg != null && abs(s - savedKg) <= 0.01)
+                    when {
+                        shownWeightKg == 0.0 -> sent == 0.0
+                        else -> {
+                            val s = sent?.takeIf { it > 0.0 }
+                            (s == null && savedKg == null) ||
+                                (s != null && savedKg != null && abs(s - savedKg) <= 0.01)
+                        }
+                    }
                 }
                 if (isOwnEcho) return@LaunchedEffect
                 val typedKg = weightInput.replace(',', '.').toDoubleOrNull()
                     ?.let { weightUnit.toKg(it) }
                     ?.takeIf { it > 0.0 }
-                val differs = when {
+                val isBwChanged = (shownWeightKg == 0.0) != (weightInput == "BW")
+                val differs = isBwChanged || when {
                     typedKg == null && savedKg == null -> false
                     typedKg == null || savedKg == null -> true
                     else -> abs(typedKg - savedKg) > 0.01
@@ -910,6 +1034,8 @@ private fun InlineHevySetTable(
                 )
             }
         }
+
+        footerContent()
     }
 }
 

@@ -323,7 +323,9 @@ data class PreviousPerformanceHint(
     val prGroupId: String,
     val weightKg: Double?,
     val repsLabel: String?,
-    val dateIso: String
+    val dateIso: String,
+    /** How the last two sessions of this movement felt, newest first (only the ones she rated or logged). */
+    val recentEfforts: List<PastEffort> = emptyList()
 ) {
     fun formatLabel(): String = buildString {
         append("Last: ")
@@ -341,6 +343,13 @@ data class PreviousPerformanceHint(
         return weightKg != null && weightKg > 0.0 && loggedReps >= targetDefaultReps
     }
 }
+
+/** One past session's rating. [onHarderCycleDay] is filled in only while cycle-aware training is on. */
+data class PastEffort(
+    val dateIso: String,
+    val effort: EffortRating?,
+    val onHarderCycleDay: Boolean = false
+)
 
 data class WeeklyVolumePoint(
     val weekLabel: String,

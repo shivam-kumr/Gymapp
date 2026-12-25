@@ -99,6 +99,10 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.material3.minimumInteractiveComponentSize
+import com.sculptflow.domain.model.PlateLoading
+import com.sculptflow.domain.usecase.NextTimeSuggester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -236,7 +240,7 @@ fun LiveWorkoutScreen(
             ?: LiveWorkoutPlanner.isFullyLogged(state.logEntriesByExerciseId[exercise.id])
 
     // The same planner the lock-screen "Done" uses, so a set ticked here or there logs identically.
-    // With cycle-aware training on, a Hard rating eases what the untouched sets are planned at.
+    // A Hard rating eases what the untouched sets are planned at.
     fun targetOf(exercise: Exercise): SetTarget {
         val hint = state.previousHintsByGroup[exercise.prGroupId]
         return SetTargetPlanner.targetFor(
@@ -349,7 +353,8 @@ fun LiveWorkoutScreen(
                     goal = state.goalsByGroup[exercise.prGroupId],
                     onOpenSwap = if (exercise.isPrePostStretch) null else {
                         { onEvent(TrainEvent.OpenSwapSheet(exercise)) }
-                    }
+                    },
+                    plateLoading = state.plateLoadingFor(exercise)
                 )
             }
 
@@ -438,7 +443,16 @@ fun LiveWorkoutScreen(
             routineDayLabel = state.selectedDayType.label,
             onRemoveFromRoutine = {
                 onEvent(TrainEvent.RemoveFromRoutine(guideExercise.id))
-            }
+            },
+            onSaveSets = { sets, startRest ->
+                onEvent(TrainEvent.SaveExerciseSets(guideExercise, sets, startRest))
+            },
+            onSetEffort = { effort -> onEvent(TrainEvent.SetExerciseEffort(guideExercise, effort)) },
+            flexEnabled = state.cycleFlexEnabled,
+            plateLoading = state.plateLoadingFor(guideExercise),
+            onSetPlatesShown = { shown -> onEvent(TrainEvent.SetPlatesShown(guideExercise.id, shown)) },
+            onSaveNote = { notes -> onEvent(TrainEvent.SaveExerciseNote(guideExercise, notes)) },
+            onStartRest = { secs, label -> onEvent(TrainEvent.StartTimer(secs, label)) }
         )
     }
 }
@@ -853,11 +867,17 @@ private fun LiveExercisePage(
     onStartTimer: (Int, String) -> Unit,
     onOpenGuide: () -> Unit,
     goal: GoalProgress? = null,
-    onOpenSwap: (() -> Unit)? = null
+    onOpenSwap: (() -> Unit)? = null,
+    /** The one Plates rule: equipment, or her switch in the guide. */
+    plateLoading: PlateLoading = PlateLoading.NONE
 ) {
     val accent = LocalSplitAccent.current
     val haptic = LocalHapticFeedback.current
     val isResistance = !exercise.isPrePostStretch && exercise.muscleGroup != MuscleGroup.CARDIO
+    var showPlateCalc by remember(exercise.id) { mutableStateOf(false) }
+    val nextTime = remember(previousHint, exercise.defaultReps) {
+        NextTimeSuggester.suggest(previousHint, exercise.defaultReps)
+    }
 
     val reducedMotion = LocalReducedMotion.current
     val ghostWeightKg = target.weightKg
@@ -939,6 +959,19 @@ private fun LiveExercisePage(
                         .clickable(onClick = onOpenGuide)
                         .padding(horizontal = 10.dp, vertical = 14.dp)
                 )
+                if (isResistance && plateLoading.usesPlates) {
+                    LivePill(label = "Plates", selected = false, onClick = { showPlateCalc = true })
+                }
+                if (isResistance && sets.any { !it.isCompleted }) {
+                    LivePill(
+                        label = "BW",
+                        selected = isBodyweightOpen(sets),
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onEditSets { all -> toggleBodyweight(all) }
+                        }
+                    )
+                }
                 if (onOpenSwap != null) {
                     Text(
                         text = "Machine taken?",
@@ -954,6 +987,32 @@ private fun LiveExercisePage(
             if (goal != null && isResistance) {
                 LiveGoalChip(goal = goal, weightUnit = weightUnit)
             }
+            if (isResistance && !hasTickedSet && nextTime != null) {
+                NextTimeHintLine(
+                    suggestion = nextTime,
+                    weightUnit = weightUnit,
+                    showUse = !nextTimeApplied(sets, nextTime),
+                    onUse = { onEditSets { all -> applyNextTime(all, nextTime) } }
+                )
+            }
+        }
+
+        if (showPlateCalc) {
+            val loadKg = sets.getOrNull(openIndex)?.weightKg?.takeIf { it > 0.0 }
+                ?: ghostWeightKg
+                ?: sets.mapNotNull { it.weightKg }.maxOrNull()
+                ?: plateLoading.defaultBarKg.takeIf { it > 0.0 }
+                ?: 20.0
+            BarbellPlateCalculatorSheet(
+                targetWeightKg = loadKg,
+                loading = plateLoading,
+                onApplyWarmupWeight = { warmupKg ->
+                    if (openIndex >= 0) {
+                        onEditSets { all -> all.mapIndexed { i, s -> if (i == openIndex) s.copy(weightKg = warmupKg) else s } }
+                    }
+                },
+                onDismiss = { showPlateCalc = false }
+            )
         }
 
         if (isResistance) {
@@ -1252,7 +1311,7 @@ private fun LiveSetRow(
                 LiveNumberField(
                     value = weightText,
                     ghost = when {
-                        set.weightKg == 0.0 -> "0"
+                        set.weightKg == 0.0 -> "BW"
                         else -> ghostWeightKg?.let { weightUnit.formatValue(it) } ?: "–"
                     },
                     isDecimal = true,
@@ -1316,6 +1375,28 @@ private fun LiveSetRow(
                 }
             }
         }
+    }
+}
+
+/** A small pill next to "Form guide", for Plates and BW. */
+@Composable
+private fun LivePill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val accent = LocalSplitAccent.current
+    Surface(
+        shape = SculptShapes.PillRadius,
+        color = if (selected) accent.softContainer else MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clip(SculptShapes.PillRadius)
+            .clickable(onClick = onClick)
+            .semantics { this.selected = selected }
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = if (selected) accent.onSoftContainer else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        )
     }
 }
 

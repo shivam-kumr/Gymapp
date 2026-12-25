@@ -4,6 +4,7 @@ import com.sculptflow.app.designsystem.components.SculptChip
 import com.sculptflow.app.presentation.components.PerkText
 import com.sculptflow.app.designsystem.theme.SculptText
 import com.sculptflow.domain.model.WeightUnit
+import com.sculptflow.domain.model.PlateLoading
 import com.sculptflow.app.presentation.components.FunFactCard
 import com.sculptflow.app.presentation.components.formatVolume
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -381,13 +382,17 @@ private fun RecapStatCard(
 @Composable
 fun BarbellPlateCalculatorSheet(
     targetWeightKg: Double,
+    /** What is loaded: sets the starting bar (20 kg bar, 10 kg EZ bar, no bar on a machine). */
+    loading: PlateLoading = PlateLoading.BARBELL,
     onApplyWarmupWeight: ((Double) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val accent = LocalSplitAccent.current
     val darkTheme = LocalDarkTheme.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var barWeightKg by remember { mutableDoubleStateOf(20.0) }
+    var barWeightKg by remember(loading) {
+        mutableDoubleStateOf(if (loading == PlateLoading.NONE) 20.0 else loading.defaultBarKg)
+    }
     val breakdown = remember(targetWeightKg, barWeightKg) {
         BarbellPlateCalculator.compute(targetWeightKg, barWeightKg)
     }
@@ -408,14 +413,10 @@ fun BarbellPlateCalculatorSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column {
                     Text(
-                        text = "Barbell plate calculator",
+                        text = if (loading == PlateLoading.PLATE_MACHINE) "Plates to load" else "Plate calculator",
                         style = SculptText.SheetTitle,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -425,10 +426,20 @@ fun BarbellPlateCalculatorSheet(
                         color = accent.text
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(20.0 to "20 kg bar", 15.0 to "15 kg bar").forEach { (w, lbl) ->
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(20.0 to "20 kg bar", 15.0 to "15 kg bar", 10.0 to "10 kg EZ bar", 0.0 to "No bar").forEach { (w, lbl) ->
                         SculptChip(label = lbl, selected = barWeightKg == w, onClick = { barWeightKg = w })
                     }
+                }
+                loading.note?.let { note ->
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -491,7 +502,11 @@ fun BarbellPlateCalculatorSheet(
 
                     if (breakdown.platesPerSide.isEmpty()) {
                         Text(
-                            text = "Empty bar (${formatCleanKg(barWeightKg)} kg) - no plates needed.",
+                            text = if (barWeightKg > 0.0) {
+                                "Empty bar (${formatCleanKg(barWeightKg)} kg). No plates needed."
+                            } else {
+                                "No plates needed."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

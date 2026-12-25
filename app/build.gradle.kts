@@ -22,8 +22,8 @@ android {
         applicationId = "com.sculptflow.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "1.2.2"
+        versionCode = 19
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -41,7 +41,7 @@ object BarbellPlateCalculator {
         val remainder = ((safeTarget - achieved) * 100.0).roundToInt() / 100.0
 
         val warmups = buildList {
-            add(WarmupRampStep("Empty bar", barWeightKg, 10))
+            if (barWeightKg > 0.0) add(WarmupRampStep("Empty bar", barWeightKg, 10))
             if (safeTarget >= barWeightKg + 15.0) {
                 add(WarmupRampStep("60% Feeder", roundToNearestPlateStep(safeTarget * 0.60, barWeightKg), 6))
             }
@@ -168,10 +168,9 @@ val Exercise.defaultHoldSeconds: Int
         }
     }
 
+/** True where plates go on: see [PlateLoading]. Her own switch in the guide is applied by callers. */
 val Exercise.isLikelyBarbellOrRack: Boolean
-    get() {
-        val lower = "$name $assetFolder".lowercase()
-        return ("barbell" in lower || "hip thrust" in lower || "rdl" in lower ||
-            "squat" in lower || "deadlift" in lower || "bench press" in lower ||
-            "bent-over" in lower) && "dumbbell" !in lower && "cable" !in lower
-    }
+    get() = plateLoading.usesPlates
+
+val Exercise.plateLoading: PlateLoading
+    get() = PlateLoading.of(name, assetFolder)

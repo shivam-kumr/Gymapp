@@ -36,8 +36,9 @@ import com.sculptflow.domain.model.EffortRating
 
 /**
  * "How did that feel?" with three one-tap answers. Tapping the selected answer again clears it.
- * When cycle-aware training is on, Hard eases the exercise's remaining planned sets, and the line
- * under the chips says exactly what changed.
+ * Hard eases the exercise's remaining planned sets (with or without cycle-aware training), and the
+ * line under the chips says exactly what changed. Live Workout, the Train set table and the Form
+ * Guide all show this same row.
  */
 @Composable
 fun EffortRatingRow(

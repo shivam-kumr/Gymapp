@@ -875,6 +875,8 @@ fun TrainScreen(
                         onRemoveFromRoutine = if (exercise.isPrePostStretch) null else {
                             { onEvent(TrainEvent.RemoveFromRoutine(exercise.id)) }
                         },
+                        plateLoading = state.plateLoadingFor(exercise),
+                        onSetEffort = { effort -> onEvent(TrainEvent.SetExerciseEffort(exercise, effort)) },
                         // No fade-out: when the day changes, the old day's cards leave at once, so
                         // their slots are reused for the new day's cards (see contentType) and the
                         // new list is not built on top of a list that is still fading away.
@@ -1017,7 +1019,16 @@ fun TrainScreen(
             routineDayLabel = state.selectedDayType.label,
             onRemoveFromRoutine = {
                 onEvent(TrainEvent.RemoveFromRoutine(guideExercise.id))
-            }
+            },
+            onSaveSets = { sets, startRest ->
+                onEvent(TrainEvent.SaveExerciseSets(guideExercise, sets, startRest))
+            },
+            onSetEffort = { effort -> onEvent(TrainEvent.SetExerciseEffort(guideExercise, effort)) },
+            flexEnabled = state.cycleFlexEnabled,
+            plateLoading = state.plateLoadingFor(guideExercise),
+            onSetPlatesShown = { shown -> onEvent(TrainEvent.SetPlatesShown(guideExercise.id, shown)) },
+            onSaveNote = { notes -> onEvent(TrainEvent.SaveExerciseNote(guideExercise, notes)) },
+            onStartRest = { secs, label -> onEvent(TrainEvent.StartTimer(secs, label)) }
         )
     }
 

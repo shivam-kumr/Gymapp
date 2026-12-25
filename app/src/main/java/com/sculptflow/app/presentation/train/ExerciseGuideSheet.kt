@@ -58,6 +58,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import com.sculptflow.domain.model.EffortRating
+import com.sculptflow.domain.model.PlateLoading
+import com.sculptflow.domain.model.WorkoutSetEntry
+import com.sculptflow.domain.model.plateLoading
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -127,7 +132,21 @@ fun ExerciseGuideSheet(
     canRemoveFromRoutine: Boolean = false,
     /** Shown on the button, like "Push". */
     routineDayLabel: String? = null,
-    onRemoveFromRoutine: (() -> Unit)? = null
+    onRemoveFromRoutine: (() -> Unit)? = null,
+    /**
+     * The same per-set rows as the Train card. When set, "Log sets" opens them here instead of the
+     * old single weight for every set, so her per-set numbers are never flattened.
+     */
+    onSaveSets: ((List<WorkoutSetEntry>, Boolean) -> Unit)? = null,
+    onSetEffort: ((EffortRating?) -> Unit)? = null,
+    flexEnabled: Boolean = false,
+    plateLoading: PlateLoading = exercise.plateLoading,
+    /** Her Plates switch for this exercise; null follows the equipment again. Null hides the switch. */
+    onSetPlatesShown: ((Boolean?) -> Unit)? = null,
+    /** Saves the note on its own, without touching her sets. */
+    onSaveNote: ((String) -> Unit)? = null,
+    /** Rest from the set rows: starts the timer and keeps the guide open. */
+    onStartRest: ((seconds: Int, label: String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val accent = LocalSplitAccent.current
@@ -775,7 +794,7 @@ fun ExerciseGuideSheet(
                             }
                         }
                     }
-                } else {
+                } else if (onSaveSets == null) {
                     StepperCardContainer {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -842,7 +861,7 @@ fun ExerciseGuideSheet(
                                         }
                                     }
                                 }
-                                if (weightKg >= 20.0) {
+                                if (plateLoading.usesPlates) {
                                     Surface(
                                         shape = SculptShapes.PillRadius,
                                         color = MaterialTheme.colorScheme.surface,
@@ -995,6 +1014,19 @@ fun ExerciseGuideSheet(
                             }
                         }
                     }
+                } else {
+                    GuideSetLogSection(
+                        exercise = exercise,
+                        existingLog = existingLog,
+                        previousHint = previousHint,
+                        weightUnit = weightUnit,
+                        flexEnabled = flexEnabled,
+                        plateLoading = plateLoading,
+                        onSaveSets = onSaveSets,
+                        onSetEffort = onSetEffort,
+                        onStartTimer = onStartRest ?: onStartTimer,
+                        onSetPlatesShown = onSetPlatesShown
+                    )
                 }
 
                 // Exercise explanation & form cues placed cleanly below steppers
@@ -1042,7 +1074,24 @@ fun ExerciseGuideSheet(
                     maxLines = 2
                 )
 
-                Button(
+                if (!isCardio && onSaveSets != null) {
+                    // Her sets save as she logs them above, so this only keeps the note and closes.
+                    Button(
+                        onClick = {
+                            onSaveNote?.invoke(notes.trim())
+                            onDismiss()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accent.primary,
+                            contentColor = accent.onPrimary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                    ) {
+                        Text(text = "Done", maxLines = 1, softWrap = false)
+                    }
+                } else Button(
                     onClick = {
                         if (isCardio) {
                             onSaveMetrics(null, 1, "$durationMinutes min", notes.trim())
@@ -1138,6 +1187,7 @@ fun ExerciseGuideSheet(
     if (showPlateCalc) {
         BarbellPlateCalculatorSheet(
             targetWeightKg = weightKg,
+            loading = plateLoading,
             onApplyWarmupWeight = { w -> weightKg = w },
             onDismiss = { showPlateCalc = false }
         )
@@ -1233,6 +1283,120 @@ private fun SheetStepButton(
                 maxLines = 1,
                 softWrap = false
             )
+        }
+    }
+}
+
+/**
+ * The guide's log: a "Log sets" button that opens the same per-set rows as the Train card, with
+ * the same rating row, BW and Plates, plus her Plates switch for this exercise.
+ */
+@Composable
+private fun GuideSetLogSection(
+    exercise: Exercise,
+    existingLog: ExerciseLogEntry?,
+    previousHint: PreviousPerformanceHint?,
+    weightUnit: WeightUnit,
+    flexEnabled: Boolean,
+    plateLoading: PlateLoading,
+    onSaveSets: (List<WorkoutSetEntry>, Boolean) -> Unit,
+    onSetEffort: ((EffortRating?) -> Unit)?,
+    onStartTimer: (seconds: Int, label: String) -> Unit,
+    onSetPlatesShown: ((Boolean?) -> Unit)?
+) {
+    val accent = LocalSplitAccent.current
+    val reducedMotion = LocalReducedMotion.current
+    val haptic = LocalHapticFeedback.current
+    // Open straight away when she already logged sets today, so she sees them.
+    var showSets by remember(exercise.id) {
+        mutableStateOf(existingLog?.setsDetail.orEmpty().any { it.isCompleted })
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (previousHint != null) {
+            Text(
+                text = "Last: ${previousHint.shortLabel(weightUnit)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (!showSets) {
+            Button(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    showSets = true
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accent.softContainer,
+                    contentColor = accent.onSoftContainer
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text(text = "Log sets", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
+        }
+        AnimatedVisibility(
+            visible = showSets,
+            enter = SculptMotion.expandRevealEnter(reducedMotion),
+            exit = SculptMotion.expandRevealExit(reducedMotion)
+        ) {
+            Surface(
+                shape = SculptShapes.RowRadius,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(modifier = Modifier.padding(top = 4.dp)) {
+                    ExerciseSetLogger(
+                        exercise = exercise,
+                        logEntry = existingLog,
+                        previousHint = previousHint,
+                        weightUnit = weightUnit,
+                        flexEnabled = flexEnabled,
+                        plateLoading = plateLoading,
+                        onSaveSets = onSaveSets,
+                        onSetEffort = onSetEffort,
+                        onStartTimer = onStartTimer,
+                        onOpenGuide = null,
+                        onOpenSwap = null,
+                        showTopDivider = false
+                    )
+                }
+            }
+        }
+        if (onSetPlatesShown != null) {
+            val guess = exercise.plateLoading.usesPlates
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Plates helper",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (plateLoading.usesPlates) {
+                            "Shows which plates to load for this exercise."
+                        } else {
+                            "Off for this exercise. Turn it on if you load plates for it."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = plateLoading.usesPlates,
+                    onCheckedChange = { on ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        // Back to "follow the equipment" when her choice matches it.
+                        onSetPlatesShown(if (on == guess) null else on)
+                    }
+                )
+            }
         }
     }
 }

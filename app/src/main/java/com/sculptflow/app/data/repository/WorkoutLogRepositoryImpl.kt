@@ -370,6 +370,15 @@ class WorkoutLogRepositoryImpl(
         }
     }
 
+    override suspend fun setExerciseNote(dateIso: String, exercise: Exercise, notes: String) {
+        writeLock.withLock {
+            val existing = dao.getExerciseLogById(entryId(dateIso, exercise.id)) ?: return@withLock
+            if (existing.notes != notes) {
+                dao.upsertExerciseLog(existing.copy(notes = notes))
+            }
+        }
+    }
+
     override suspend fun toggleStretchCompleted(dateIso: String, stretchId: String) {
         writeLock.withLock {
             val existing = dao.getSessionForDate(dateIso)
