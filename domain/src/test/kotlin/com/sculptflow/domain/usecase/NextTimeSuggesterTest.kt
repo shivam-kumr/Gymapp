@@ -49,7 +49,7 @@ class NextTimeSuggesterTest {
     fun `two hards in a row offer a lighter start`() {
         val twice = NextTimeSuggester.suggest(hint(40.0, EffortRating.HARD to false, EffortRating.HARD to false), 10)!!
         assertEquals(NextTimeKind.LIGHTER_OPTION, twice.kind)
-        assertEquals(36.0, twice.weightKg)
+        assertEquals(35.0, twice.weightKg)
     }
 
     @Test

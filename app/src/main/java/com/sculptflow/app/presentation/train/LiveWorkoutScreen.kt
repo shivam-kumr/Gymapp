@@ -60,7 +60,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -96,6 +98,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -104,6 +107,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import com.sculptflow.domain.model.PlateLoading
 import com.sculptflow.domain.usecase.NextTimeSuggester
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -287,11 +291,34 @@ fun LiveWorkoutScreen(
         }
     }
 
+    val focusManager = LocalFocusManager.current
+    var confirmEndWorkout by remember { mutableStateOf(false) }
+    val doneCount = exercises.count(::isDone)
+    val requestFinish: () -> Unit = {
+        focusManager.clearFocus()
+        if (state.hasLoggedWork && doneCount < exercises.size) {
+            confirmEndWorkout = true
+        } else {
+            onFinish()
+        }
+    }
+
+    LaunchedEffect(pagerState.currentPage) {
+        focusManager.clearFocus()
+    }
+
     val density = LocalDensity.current
     val ime = WindowInsets.ime
     val isTyping by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+    val clearFocusInteraction = remember { MutableInteractionSource() }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(interactionSource = clearFocusInteraction, indication = null) {
+                focusManager.clearFocus()
+            }
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -303,8 +330,11 @@ fun LiveWorkoutScreen(
                 sessionStartedAtMs = sessionStartedAtMs,
                 exerciseIndex = currentIndex,
                 exerciseCount = exercises.size,
-                onMinimize = onMinimize,
-                onFinish = onFinish,
+                onMinimize = {
+                    focusManager.clearFocus()
+                    onMinimize()
+                },
+                onFinish = requestFinish,
                 hasLoggedWork = state.hasLoggedWork
             )
 
@@ -409,6 +439,31 @@ fun LiveWorkoutScreen(
         }
     }
     MachineSwapSheetHost(state = state, onEvent = onEvent)
+
+    if (confirmEndWorkout) {
+        AlertDialog(
+            onDismissRequest = { confirmEndWorkout = false },
+            title = { Text("End today's workout?") },
+            text = {
+                Text("You've finished $doneCount of ${exercises.size} exercises. Unchecked sets stay unlogged.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmEndWorkout = false
+                        onFinish()
+                    }
+                ) {
+                    Text("End workout", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmEndWorkout = false }) {
+                    Text("Keep going")
+                }
+            }
+        )
+    }
 
     state.activeGuideExercise?.let { guideExercise ->
         ExerciseGuideSheet(
@@ -776,7 +831,12 @@ private fun LiveHeader(
         }
         // Always available, so a workout started by mistake can be ended. Nothing is saved then.
         TextButton(onClick = onFinish) {
-            Text(if (hasLoggedWork) "Finish" else "End", fontWeight = FontWeight.Bold)
+            Text(
+                text = if (hasLoggedWork) "End workout" else "End",
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }
@@ -873,6 +933,7 @@ private fun LiveExercisePage(
 ) {
     val accent = LocalSplitAccent.current
     val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
     val isResistance = !exercise.isPrePostStretch && exercise.muscleGroup != MuscleGroup.CARDIO
     var showPlateCalc by remember(exercise.id) { mutableStateOf(false) }
     val nextTime = remember(previousHint, exercise.defaultReps) {
@@ -956,17 +1017,28 @@ private fun LiveExercisePage(
                     color = accent.text,
                     modifier = Modifier
                         .clip(SculptShapes.PillRadius)
-                        .clickable(onClick = onOpenGuide)
+                        .clickable {
+                            focusManager.clearFocus()
+                            onOpenGuide()
+                        }
                         .padding(horizontal = 10.dp, vertical = 14.dp)
                 )
                 if (isResistance && plateLoading.usesPlates) {
-                    LivePill(label = "Plates", selected = false, onClick = { showPlateCalc = true })
+                    LivePill(
+                        label = "Plates",
+                        selected = false,
+                        onClick = {
+                            focusManager.clearFocus()
+                            showPlateCalc = true
+                        }
+                    )
                 }
                 if (isResistance && sets.any { !it.isCompleted }) {
                     LivePill(
                         label = "BW",
                         selected = isBodyweightOpen(sets),
                         onClick = {
+                            focusManager.clearFocus()
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onEditSets { all -> toggleBodyweight(all) }
                         }
@@ -979,7 +1051,10 @@ private fun LiveExercisePage(
                         color = accent.text,
                         modifier = Modifier
                             .clip(SculptShapes.PillRadius)
-                            .clickable(onClick = onOpenSwap)
+                            .clickable {
+                                focusManager.clearFocus()
+                                onOpenSwap()
+                            }
                             .padding(horizontal = 10.dp, vertical = 14.dp)
                     )
                 }
@@ -1045,6 +1120,7 @@ private fun LiveExercisePage(
                             onEditSets { all -> all.mapIndexed { i, s -> if (i == index) change(s) else s } }
                         },
                         onToggleDone = {
+                            focusManager.clearFocus()
                             SculptHaptics.completion(haptic, !set.isCompleted)
                             onToggleSet(index)
                         },
@@ -1057,6 +1133,7 @@ private fun LiveExercisePage(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
                     onClick = {
+                        focusManager.clearFocus()
                         onEditSets { all ->
                             val last = all.lastOrNull()
                             all + WorkoutSetEntry(
@@ -1073,7 +1150,10 @@ private fun LiveExercisePage(
                     Text("Add set", fontWeight = FontWeight.Bold)
                 }
                 TextButton(
-                    onClick = { onEditSets { all -> all.dropLast(1) } },
+                    onClick = {
+                        focusManager.clearFocus()
+                        onEditSets { all -> all.dropLast(1) }
+                    },
                     enabled = sets.size > 1 && sets.lastOrNull()?.isCompleted == false
                 ) {
                     Icon(Icons.Rounded.Remove, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -1409,6 +1489,7 @@ private fun LiveNumberField(
     modifier: Modifier = Modifier
 ) {
     val accent = LocalSplitAccent.current
+    val focusManager = LocalFocusManager.current
     val textStyle = MaterialTheme.typography.titleLarge.copy(
         fontSize = 22.sp,
         fontFeatureSettings = "tnum",
@@ -1422,8 +1503,10 @@ private fun LiveNumberField(
         textStyle = textStyle,
         cursorBrush = SolidColor(accent.primary),
         keyboardOptions = KeyboardOptions(
-            keyboardType = if (isDecimal) KeyboardType.Decimal else KeyboardType.Number
+            keyboardType = if (isDecimal) KeyboardType.Decimal else KeyboardType.Number,
+            imeAction = ImeAction.Done
         ),
+        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
         modifier = modifier.padding(horizontal = 4.dp),
         decorationBox = { inner ->
             Box(contentAlignment = Alignment.Center) {

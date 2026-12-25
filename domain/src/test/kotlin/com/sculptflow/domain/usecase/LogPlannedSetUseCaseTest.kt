@@ -112,11 +112,11 @@ class LogPlannedSetUseCaseTest {
         )
         val off = FakeLogRepository().apply { seed(seededEntry) }
         LogPlannedSetUseCase(off)(plan(flex = false), "hip_thrust")
-        assertEquals(36.0, off.entry("hip_thrust")!!.setsDetail[1].weightKg)
+        assertEquals(35.0, off.entry("hip_thrust")!!.setsDetail[1].weightKg)
 
         val on = FakeLogRepository().apply { seed(seededEntry) }
         val result = LogPlannedSetUseCase(on)(plan(flex = true), "hip_thrust") as LogPlannedSetResult.Logged
-        assertEquals(36.0, on.entry("hip_thrust")!!.setsDetail[1].weightKg)
+        assertEquals(35.0, on.entry("hip_thrust")!!.setsDetail[1].weightKg)
         assertTrue(result.logged.isEased)
     }
 

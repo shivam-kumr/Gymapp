@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,6 +49,7 @@ fun EffortRatingRow(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = "How did that feel?",
@@ -60,6 +62,7 @@ fun EffortRatingRow(
                     label = rating.label,
                     isSelected = rating == selected,
                     onClick = {
+                        focusManager.clearFocus()
                         SculptHaptics.confirm(haptic)
                         onSelect(if (rating == selected) null else rating)
                     },
