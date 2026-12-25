@@ -924,7 +924,12 @@ fun FittrVerticalHeightPicker(
                             } else {
                                 cmVal.toString()
                             }
-                            tickLabelPaint.alpha = (255 * alphaFade).roundToInt().coerceIn(0, 255)
+                            // Labels stay readable away from the edges and fade out under the pointer
+                            // line, so it never draws through a number.
+                            val distanceFromPointer = abs(y - centerY)
+                            val clearOfPointer = (distanceFromPointer / 14.dp.toPx()).coerceIn(0f, 1f)
+                            val labelAlpha = alphaFade.coerceAtLeast(if (fracFromEdge < 0.8f) 0.6f else 0f) * clearOfPointer
+                            tickLabelPaint.alpha = (255 * labelAlpha).roundToInt().coerceIn(0, 255)
                             drawContext.canvas.nativeCanvas.drawText(
                                 txt,
                                 size.width - 14.dp.toPx(),

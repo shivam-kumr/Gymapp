@@ -197,7 +197,8 @@ fun ProfileSetupFlow(
                         ProfileSetupStep.CYCLE -> CycleStep(answers, onUpdate)
                         ProfileSetupStep.READY -> ReadyStep(answers, targets)
                     }
-                    Spacer(Modifier.height(24.dp))
+                    // Room above the pinned buttons, so the last card never sits on the edge.
+                    Spacer(Modifier.height(40.dp))
                 }
             }
 
@@ -1261,13 +1262,14 @@ private fun TargetTile(label: String, value: String, unit: String, modifier: Mod
         modifier = modifier
             .clip(SculptShapes.CardRadius)
             .background(CoralSoft)
-            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .padding(horizontal = 10.dp, vertical = 12.dp)
     ) {
         Text(text = label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = DisheBrand.Coral)
         Spacer(Modifier.height(4.dp))
+        // Three tiles share a 360 dp phone's width: 17 sp keeps "120–150" on one line in each.
         Text(
             text = value,
-            style = TextStyle(fontFamily = DisheBrand.Sora, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFeatureSettings = "tnum"),
+            style = TextStyle(fontFamily = DisheBrand.Sora, fontWeight = FontWeight.Bold, fontSize = 17.sp, fontFeatureSettings = "tnum"),
             color = DisheBrand.Sand,
             maxLines = 1,
             softWrap = false

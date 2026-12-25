@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.core.content.ContextCompat
@@ -569,11 +570,14 @@ private fun SculptFlowRoot(
             overridePrimaryAccent = activeRoutePrimary,
             overrideSecondaryAccent = activeRouteSecondary
         ) {
+            // While the welcome or setup covers the app, TalkBack must not reach the screens under it.
+            val hiddenUnderWelcome = if (showWelcome != false) Modifier.clearAndSetSemantics { } else Modifier
             Box(modifier = Modifier.fillMaxSize()) {
                 // Content extends edge-to-edge under the floating tab bar
                 NavHost(
                     navController = navController,
                     startDestination = TrainRoute,
+                    modifier = hiddenUnderWelcome,
                     enterTransition = {
                         val from = routeOrder(initialState.destination.route)
                         val to = routeOrder(targetState.destination.route)
@@ -824,7 +828,9 @@ private fun SculptFlowRoot(
                         slideOutVertically(SculptMotion.fastExitTween(false)) { it } +
                             fadeOut(SculptMotion.fastExitTween(false))
                     },
-                    modifier = Modifier.align(Alignment.BottomCenter)
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .then(hiddenUnderWelcome)
                 ) {
                     SculptBottomBar(
                         selectedTab = selectedTab,
