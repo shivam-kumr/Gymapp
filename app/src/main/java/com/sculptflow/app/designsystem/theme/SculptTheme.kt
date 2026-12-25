@@ -1,13 +1,13 @@
 package com.sculptflow.app.designsystem.theme
 
 import android.app.Activity
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -33,29 +33,22 @@ fun SculptTheme(
     val reducedMotion = rememberReducedMotion()
     val targetAccent = activeDayType.accentColors(darkTheme)
 
-    val animatedPrimary = animateColorAsState(
-        targetValue = targetAccent.primary,
-        animationSpec = SculptMotion.dayColorSpec(reducedMotion),
-        label = "splitPrimary"
-    )
-    val animatedSoft = animateColorAsState(
-        targetValue = targetAccent.softContainer,
-        animationSpec = SculptMotion.dayColorSpec(reducedMotion),
-        label = "splitSoft"
-    )
-    val animatedOnSoft = animateColorAsState(
-        targetValue = targetAccent.onSoftContainer,
-        animationSpec = SculptMotion.dayColorSpec(reducedMotion),
-        label = "splitOnSoft"
-    )
+    // The day's accent switches in one step. It used to fade over the day-colour morph, but the
+    // accent and colour scheme are app-wide theme values: every frame of that fade rebuilt the
+    // whole app (Train, the tab bar and every card), which was most of the day-switch stutter.
+    // The soft colour shift now comes from the background glow, which fades in the draw phase only.
+    val animatedAccent = remember(targetAccent) {
+        SplitAccent(
+            primary = targetAccent.primary,
+            softContainer = targetAccent.softContainer,
+            onSoftContainer = targetAccent.onSoftContainer
+        )
+    }
 
-    val animatedAccent = SplitAccent(
-        primary = animatedPrimary.value,
-        softContainer = animatedSoft.value,
-        onSoftContainer = animatedOnSoft.value
-    )
-
-    val colorScheme = if (darkTheme) {
+    // Remembered, so the scheme only changes when the day or dark mode does: a new scheme makes
+    // every screen recompose.
+    val colorScheme = remember(darkTheme, animatedAccent) {
+    if (darkTheme) {
         darkColorScheme(
             primary = animatedAccent.text,
             onPrimary = readableOn(animatedAccent.text),
@@ -135,6 +128,7 @@ fun SculptTheme(
             inversePrimary = animatedAccent.onSoftContainer,
             scrim = Color.Black
         )
+    }
     }
 
     val view = LocalView.current

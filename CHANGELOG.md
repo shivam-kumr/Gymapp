@@ -12,6 +12,11 @@
 ### Changed
 - The kg / lbs choice moved from the last tour page into setup (weight step), next to the weight dial.
 
+### Smoother day switch and 120 Hz
+- **Switching days on Train no longer stutters.** The day's colour used to fade across the whole app's theme, which rebuilt every screen on every frame of the fade (about half a second). The theme now changes in one step; the soft colour shift comes from the background glow, which fades without rebuilding anything.
+- **Fast screens get fast frames.** On a 90 or 120 Hz phone, dishé asks for the screen's fastest mode. The phone can still lower it to save battery. Nothing changes on a 60 Hz screen.
+- `tools/measure-day-switch.ps1` taps through the day pills and prints the frame numbers, the same way every time (test phone only: it saves the last day it taps as today's plan).
+
 ### Open pages
 - **Height is an open ruler.** No more box: the big number sits on top, a coral pointer marks the middle, and a full-width ruler slides under it from edge to edge. Labels every 10 cm (or on each foot and half foot in ft · in) always stay readable, because the pointer stops above them. The same ruler replaces the boxed one in Body check-in.
 - **Birthday has its own page**, right after height, with her age big above the wheels. Setup is now seven questions.
