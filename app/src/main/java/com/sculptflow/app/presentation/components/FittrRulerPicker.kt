@@ -7,10 +7,11 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -94,6 +95,9 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import android.view.SoundEffectConstants
+import android.os.SystemClock
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -149,12 +153,11 @@ fun CurvedMetricDialSlider(
     secondaryReadout: String? = null,
     allowManualTyping: Boolean = true
 ) {
-    val haptic = LocalHapticFeedback.current
+    val playTick = rememberScaleTick()
     val darkTheme = LocalDarkTheme.current
     val reducedMotion = LocalReducedMotion.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val decaySpec = rememberSplineBasedDecay<Float>()
 
     val totalSteps = remember(minValue, maxValue, step) {
         ((maxValue - minValue) / step).roundToInt().coerceAtLeast(1)
@@ -227,7 +230,7 @@ fun CurvedMetricDialSlider(
                 enabled = value > minValue + 0.001,
                 onClick = {
                     val prev = clampRoundValue(((latestValue - minValue) / step) - 1.0)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    playTick()
                     latestOnValueChange(prev)
                 }
             )
@@ -279,7 +282,7 @@ fun CurvedMetricDialSlider(
                 enabled = value < maxValue - 0.001,
                 onClick = {
                     val next = clampRoundValue(((latestValue - minValue) / step) + 1.0)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    playTick()
                     latestOnValueChange(next)
                 }
             )
@@ -325,7 +328,7 @@ fun CurvedMetricDialSlider(
                             val target = parsed.coerceIn(minValue, maxValue)
                             val snapped = clampRoundValue((target - minValue) / step)
                             latestOnValueChange(snapped)
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            playTick()
                         }
                         isManualEditMode = false
                     },
@@ -350,14 +353,12 @@ fun CurvedMetricDialSlider(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         isDraggingOrFlinging = true
-                        val velocityTracker = VelocityTracker()
                         var lastSnappedTick = animatedStep.value.roundToInt()
 
                         try {
                             horizontalDrag(down.id) { change ->
                                 val deltaX = change.positionChange().x
                                 change.consume()
-                                velocityTracker.addPosition(change.uptimeMillis, change.position)
 
                                 val deltaSteps = -deltaX / pxPerStep
                                 val nextStep = (animatedStep.value + deltaSteps).coerceIn(
@@ -369,33 +370,15 @@ fun CurvedMetricDialSlider(
                                 val currentTick = nextStep.roundToInt().coerceIn(0, totalSteps)
                                 if (currentTick != lastSnappedTick) {
                                     lastSnappedTick = currentTick
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    playTick()
                                     latestOnValueChange(clampRoundValue(currentTick.toDouble()))
                                 }
                             }
 
-                            // Inertial Fling + Snap to exact step tick
-                            val velocityPxPerSec = velocityTracker.calculateVelocity().x
-                            val velocityStepsPerSec = (-velocityPxPerSec / pxPerStep)
+                            // Like a kitchen scale: the dial stops where she lets go and settles on
+                            // the nearest 0.1 in a short, soft move (no coasting past her number).
                             scope.launch {
                                 try {
-                                    if (!reducedMotion && abs(velocityStepsPerSec) > 3.5f) {
-                                        var previousTick = animatedStep.value.roundToInt()
-                                        animatedStep.animateDecay(
-                                            initialVelocity = velocityStepsPerSec.coerceIn(-45f, 45f),
-                                            animationSpec = decaySpec
-                                        ) {
-                                            val clamped = this.value.coerceIn(0f, totalSteps.toFloat())
-                                            val tick = clamped.roundToInt()
-                                            if (tick != previousTick) {
-                                                previousTick = tick
-                                                haptic.performHapticFeedback(
-                                                    HapticFeedbackType.TextHandleMove
-                                                )
-                                                latestOnValueChange(clampRoundValue(tick.toDouble()))
-                                            }
-                                        }
-                                    }
                                     val finalClamped = animatedStep.value
                                         .coerceIn(0f, totalSteps.toFloat())
                                         .roundToInt()
@@ -403,10 +386,7 @@ fun CurvedMetricDialSlider(
                                     if (!reducedMotion) {
                                         animatedStep.animateTo(
                                             targetValue = target,
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                                stiffness = Spring.StiffnessMediumLow
-                                            )
+                                            animationSpec = tween(durationMillis = 140, easing = GlideEasing)
                                         )
                                     } else {
                                         animatedStep.snapTo(target)
@@ -636,7 +616,7 @@ fun FittrVerticalHeightPicker(
     accentColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val playTick = rememberScaleTick()
     val darkTheme = LocalDarkTheme.current
     val reducedMotion = LocalReducedMotion.current
     val density = LocalDensity.current
@@ -777,7 +757,7 @@ fun FittrVerticalHeightPicker(
                         enabled = heightCm > minCm + 0.1,
                         onClick = {
                             val prev = (latestCm - 1.0).coerceIn(minCm, maxCm).roundToInt().toDouble()
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            playTick()
                             latestOnChange(prev)
                         }
                     )
@@ -787,7 +767,7 @@ fun FittrVerticalHeightPicker(
                         enabled = heightCm < maxCm - 0.1,
                         onClick = {
                             val next = (latestCm + 1.0).coerceIn(minCm, maxCm).roundToInt().toDouble()
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            playTick()
                             latestOnChange(next)
                         }
                     )
@@ -825,40 +805,38 @@ fun FittrVerticalHeightPicker(
                                     val currentTick = nextStep.roundToInt().coerceIn(0, totalSteps)
                                     if (currentTick != lastTick) {
                                         lastTick = currentTick
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        playTick()
                                         latestOnChange((minCm + currentTick).coerceIn(minCm, maxCm))
                                     }
                                 }
 
                                 val velocityY = velocityTracker.calculateVelocity().y
-                                val velStepsPerSec = velocityY / pxPerCm
                                 scope.launch {
                                     try {
-                                        if (!reducedMotion && abs(velStepsPerSec) > 3f) {
-                                            var prevTick = animatedCmOffset.value.roundToInt()
-                                            animatedCmOffset.animateDecay(
-                                                initialVelocity = velStepsPerSec.coerceIn(-40f, 40f),
-                                                animationSpec = decaySpec
+                                        // A flick glides on and settles softly on a whole cm, like a
+                                        // ruler sliding to rest (about a second for a hard flick, no bounce).
+                                        val start = animatedCmOffset.value.coerceIn(0f, totalSteps.toFloat())
+                                        val snapped = if (!reducedMotion && abs(velocityY) > MIN_FLING_PX_PER_SEC) {
+                                            flingRestTick(decaySpec, start, velocityY, pxPerCm, totalSteps)
+                                        } else {
+                                            start.roundToInt().coerceIn(0, totalSteps)
+                                        }
+                                        if (!reducedMotion) {
+                                            var prevTick = start.roundToInt()
+                                            animatedCmOffset.animateTo(
+                                                targetValue = snapped.toFloat(),
+                                                animationSpec = tween(
+                                                    durationMillis = glideDurationMs(abs(snapped - start)),
+                                                    easing = GlideEasing
+                                                )
                                             ) {
                                                 val tick = this.value.coerceIn(0f, totalSteps.toFloat()).roundToInt()
                                                 if (tick != prevTick) {
                                                     prevTick = tick
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    playTick()
                                                     latestOnChange((minCm + tick).coerceIn(minCm, maxCm))
                                                 }
                                             }
-                                        }
-                                        val snapped = animatedCmOffset.value
-                                            .coerceIn(0f, totalSteps.toFloat())
-                                            .roundToInt()
-                                        if (!reducedMotion) {
-                                            animatedCmOffset.animateTo(
-                                                targetValue = snapped.toFloat(),
-                                                animationSpec = spring(
-                                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                                    stiffness = Spring.StiffnessMediumLow
-                                                )
-                                            )
                                         } else {
                                             animatedCmOffset.snapTo(snapped.toFloat())
                                         }
@@ -924,7 +902,12 @@ fun FittrVerticalHeightPicker(
                             } else {
                                 cmVal.toString()
                             }
-                            tickLabelPaint.alpha = (255 * alphaFade).roundToInt().coerceIn(0, 255)
+                            // Labels stay readable away from the edges and fade out under the pointer
+                            // line, so it never draws through a number.
+                            val distanceFromPointer = abs(y - centerY)
+                            val clearOfPointer = (distanceFromPointer / 14.dp.toPx()).coerceIn(0f, 1f)
+                            val labelAlpha = alphaFade.coerceAtLeast(if (fracFromEdge < 0.8f) 0.6f else 0f) * clearOfPointer
+                            tickLabelPaint.alpha = (255 * labelAlpha).roundToInt().coerceIn(0, 255)
                             drawContext.canvas.nativeCanvas.drawText(
                                 txt,
                                 size.width - 14.dp.toPx(),
@@ -1407,3 +1390,55 @@ internal fun formatDialDecimal(value: Double, step: Double): String {
         "%.1f".format(value)
     }
 }
+
+/** Below this a release is a drop, not a flick: the ruler just settles on the nearest tick. */
+internal const val MIN_FLING_PX_PER_SEC = 250f
+
+/** Ease-out with a long, soft end: the glide starts at finger speed and never overshoots. */
+internal val GlideEasing = CubicBezierEasing(0.25f, 1f, 0.5f, 1f)
+
+/**
+ * Where a flick at [velocityPxPerSec] from [startSteps] comes to rest, rounded to a whole tick.
+ * The decay is worked out in pixels (the units Android's fling physics use) and only then turned
+ * into ticks; working it out in ticks made a hard flick travel about one tick.
+ */
+internal fun flingRestTick(
+    decay: DecayAnimationSpec<Float>,
+    startSteps: Float,
+    velocityPxPerSec: Float,
+    pxPerStep: Float,
+    totalSteps: Int
+): Int {
+    val endPx = decay.calculateTargetValue(startSteps * pxPerStep, velocityPxPerSec)
+    return (endPx / pxPerStep).roundToInt().coerceIn(0, totalSteps)
+}
+
+/** Longer throws glide longer: about 0.3 s for a nudge, at most 1.1 s for a hard flick. */
+internal fun glideDurationMs(distanceSteps: Float): Int =
+    (280f + distanceSteps * 22f).roundToInt().coerceIn(280, 1100)
+
+/**
+ * One tick of the ruler or dial: the short vibration it always had, plus Android's own soft key
+ * click. The click follows the phone's settings: none when the phone is on silent or vibrate, or
+ * when Touch sounds is off. A fast glide plays at most one click every 35 ms, so it purrs rather
+ * than rattles. No sound file is bundled.
+ */
+@Composable
+internal fun rememberScaleTick(): () -> Unit {
+    val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
+    return remember(haptic, view) {
+        var lastSoundAt = 0L
+        val tick: () -> Unit = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            val now = SystemClock.uptimeMillis()
+            if (now - lastSoundAt >= MIN_TICK_SOUND_GAP_MS) {
+                lastSoundAt = now
+                view.playSoundEffect(SoundEffectConstants.CLICK)
+            }
+        }
+        tick
+    }
+}
+
+private const val MIN_TICK_SOUND_GAP_MS = 35L

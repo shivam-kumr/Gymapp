@@ -59,11 +59,21 @@ class SwapPickerFlowTest {
     /** Past the welcome pages, with the pulldown's card on screen. */
     private fun openTrainAt(lat: String) {
         settle(1_000L)
-        // The dishé welcome page comes first; "Start your journey" opens the tour with "Skip".
+        // The dishé welcome page comes first; "Start your journey" opens the "about you" setup
+        // ("Skip setup"), then the tour ("Skip").
         if (rule.onAllNodesWithText("Start your journey").fetchSemanticsNodes().isNotEmpty()) {
             rule.onNodeWithText("Start your journey").performClick()
             rule.mainClock.advanceTimeBy(500L)
-            rule.waitForIdle()
+            rule.waitUntil(5_000L) {
+                rule.onAllNodesWithText("Skip setup").fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        if (rule.onAllNodesWithText("Skip setup").fetchSemanticsNodes().isNotEmpty()) {
+            rule.onNodeWithText("Skip setup").performClick()
+            rule.mainClock.advanceTimeBy(500L)
+            rule.waitUntil(5_000L) {
+                rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()
+            }
         }
         if (rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()) {
             rule.onNodeWithText("Skip").performClick()

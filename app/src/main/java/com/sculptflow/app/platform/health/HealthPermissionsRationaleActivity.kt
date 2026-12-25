@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -82,7 +83,8 @@ private fun HealthPrivacyPage(onDone: () -> Unit) {
         )
         Text(
             text = "dishé can read your daily steps and sleep from Health Connect so your " +
-                "Progress tab can show them next to your training. If you use cycle-aware training, it " +
+                "Progress tab can show them next to your training. If you allow it, it can also read your " +
+                "scale's weight and your resting heart rate and HRV. If you use cycle-aware training, it " +
                 "can also read your period dates. Each is off until you turn it on.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -96,6 +98,12 @@ private fun HealthPrivacyPage(onDone: () -> Unit) {
             icon = Icons.Rounded.Bedtime,
             title = "Sleep",
             body = "How long you slept each night, to show your week and a gentle note after a short night."
+        )
+        PrivacyPoint(
+            icon = Icons.Rounded.MonitorWeight,
+            title = "Weight and heart",
+            body = "Your scale's newest weight, offered when you log a body check-in, and your resting heart " +
+                "rate and HRV for the last 7 days, to show next to your sleep. Optional: steps and sleep work without it."
         )
         PrivacyPoint(
             icon = Icons.Rounded.CalendarMonth,

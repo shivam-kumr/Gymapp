@@ -40,6 +40,7 @@ import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.core.content.ContextCompat
@@ -102,8 +104,8 @@ import com.sculptflow.domain.model.BoyfriendPerk
 import kotlinx.serialization.Serializable
 import com.sculptflow.domain.usecase.PersonalRecordHit
 import com.sculptflow.app.presentation.train.LiveWorkoutScreen
+import com.sculptflow.app.presentation.onboarding.ProfileSetupViewModel
 import com.sculptflow.app.presentation.onboarding.WelcomeScreen
-import com.sculptflow.app.presentation.more.MoreEvent
 import com.sculptflow.app.presentation.components.PersonalRecordCelebration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -135,6 +137,9 @@ class MainActivity : ComponentActivity() {
     /** Bumped by the welcome preview intent (see [EXTRA_PREVIEW_WELCOME]). */
     private val previewWelcomeRequests = mutableIntStateOf(0)
 
+    /** Bumped by the setup preview intent (see [EXTRA_PREVIEW_SETUP]). */
+    private val previewSetupRequests = mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -143,6 +148,7 @@ class MainActivity : ComponentActivity() {
             handleLiveWorkoutIntent(intent)
             handleWidgetIntent(intent)
             handlePreviewWelcomeIntent(intent)
+            handlePreviewSetupIntent(intent)
         }
         // The window behind the first frame follows the app's own theme, not only the phone's.
         val dark = when (container.preferencesStore.state.value.themeMode) {
@@ -157,7 +163,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             SculptFlowRoot(
                 container = container,
-                previewWelcomeRequest = previewWelcomeRequests.intValue
+                previewWelcomeRequest = previewWelcomeRequests.intValue,
+                previewSetupRequest = previewSetupRequests.intValue
             )
         }
     }
@@ -167,18 +174,30 @@ class MainActivity : ComponentActivity() {
         handleLiveWorkoutIntent(intent)
         handleWidgetIntent(intent)
         handlePreviewWelcomeIntent(intent)
+        handlePreviewSetupIntent(intent)
     }
 
     /**
      * Shows the welcome page again on a phone that already has workouts, to check the brand page
      * without clearing data. Started from a computer:
      * adb shell am start -n com.sculptflow.app/.MainActivity --ez dishe_preview_welcome true
-     * The preview changes nothing: restore and the kg/lbs choice are switched off while it shows.
+     * The preview changes nothing: restore is off and the setup's answers are not saved.
      */
     private fun handlePreviewWelcomeIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_PREVIEW_WELCOME, false) != true) return
         intent.removeExtra(EXTRA_PREVIEW_WELCOME)
         previewWelcomeRequests.intValue += 1
+    }
+
+    /**
+     * Opens the "about you" setup straight away, as a preview that saves nothing, on a phone that
+     * already has her data. Started from a computer:
+     * adb shell am start -S -n com.sculptflow.app/.MainActivity --ez dishe_preview_setup true
+     */
+    private fun handlePreviewSetupIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_PREVIEW_SETUP, false) != true) return
+        intent.removeExtra(EXTRA_PREVIEW_SETUP)
+        previewSetupRequests.intValue += 1
     }
 
     /**
@@ -210,6 +229,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_DAY_TYPE = "day_type"
         const val EXTRA_PREVIEW_WELCOME = "dishe_preview_welcome"
+        const val EXTRA_PREVIEW_SETUP = "dishe_preview_setup"
     }
 
     /** A tap on the live workout notification (or its Edit button) opens the workout here. */
@@ -221,12 +241,17 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int = 0) {
+private fun SculptFlowRoot(
+    container: AppContainer,
+    previewWelcomeRequest: Int = 0,
+    previewSetupRequest: Int = 0
+) {
     val trainViewModel: TrainViewModel = viewModel(factory = TrainViewModel.Factory(container))
     val calendarViewModel: CalendarViewModel = viewModel(factory = CalendarViewModel.Factory(container))
     val progressViewModel: ProgressViewModel = viewModel(factory = ProgressViewModel.Factory(container))
     val moreViewModel: MoreViewModel = viewModel(factory = MoreViewModel.Factory(container))
     val libraryViewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory(container))
+    val profileSetupViewModel: ProfileSetupViewModel = viewModel(factory = ProfileSetupViewModel.Factory(container))
 
     // The Train state changes every second while the rest timer runs. Only the pieces the root
     // needs are observed here (deduplicated), so the whole app no longer recomposes each tick.
@@ -257,6 +282,8 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
     var showWelcome by remember { mutableStateOf<Boolean?>(null) }
     // A preview of the welcome page on a phone that has history (adb intent): changes nothing.
     var welcomePreview by remember { mutableStateOf(false) }
+    // The setup preview (adb intent) opens the welcome flow straight on the setup's first page.
+    var previewStartsInSetup by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val prefs = container.preferencesStore.state.value
         val firstOpen = if (prefs.hasSeenWelcome) {
@@ -272,6 +299,16 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
     LaunchedEffect(previewWelcomeRequest) {
         if (previewWelcomeRequest > 0) {
             welcomePreview = true
+            previewStartsInSetup = false
+            profileSetupViewModel.startOver()
+            showWelcome = true
+        }
+    }
+    LaunchedEffect(previewSetupRequest) {
+        if (previewSetupRequest > 0) {
+            welcomePreview = true
+            previewStartsInSetup = true
+            profileSetupViewModel.startOver()
             showWelcome = true
         }
     }
@@ -534,172 +571,180 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
             overridePrimaryAccent = activeRoutePrimary,
             overrideSecondaryAccent = activeRouteSecondary
         ) {
+            // While the welcome or setup covers the app, TalkBack must not reach the screens under it.
+            val hiddenUnderWelcome = if (showWelcome != false) Modifier.clearAndSetSemantics { } else Modifier
+            val motionUnderCover = reducedMotion || showWelcome != false
             Box(modifier = Modifier.fillMaxSize()) {
                 // Content extends edge-to-edge under the floating tab bar
-                NavHost(
-                    navController = navController,
-                    startDestination = TrainRoute,
-                    enterTransition = {
-                        val from = routeOrder(initialState.destination.route)
-                        val to = routeOrder(targetState.destination.route)
-                        SculptMotion.navEnter(forward = to >= from, reducedMotion = reducedMotion)
-                    },
-                    exitTransition = {
-                        val from = routeOrder(initialState.destination.route)
-                        val to = routeOrder(targetState.destination.route)
-                        SculptMotion.navExit(forward = to >= from, reducedMotion = reducedMotion)
-                    },
-                    popEnterTransition = {
-                        SculptMotion.navPopEnter(reducedMotion = reducedMotion)
-                    },
-                    popExitTransition = {
-                        SculptMotion.navPopExit(reducedMotion = reducedMotion)
-                    },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                ) {
-                    composable<TrainRoute>(
+                // While the welcome or setup covers the app, the screens under it hold still: the streak
+                // flame and other loops would otherwise keep redrawing the hidden app 60 times a second.
+                CompositionLocalProvider(LocalReducedMotion provides motionUnderCover) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = TrainRoute,
+                        enterTransition = {
+                            val from = routeOrder(initialState.destination.route)
+                            val to = routeOrder(targetState.destination.route)
+                            SculptMotion.navEnter(forward = to >= from, reducedMotion = reducedMotion)
+                        },
                         exitTransition = {
-                            if (targetState.destination.hasRoute<LiveWorkoutRoute>()) {
-                                SculptMotion.modalBackdropExit(reducedMotion)
-                            } else {
-                                val from = routeOrder(initialState.destination.route)
-                                val to = routeOrder(targetState.destination.route)
-                                SculptMotion.navExit(forward = to >= from, reducedMotion = reducedMotion)
-                            }
+                            val from = routeOrder(initialState.destination.route)
+                            val to = routeOrder(targetState.destination.route)
+                            SculptMotion.navExit(forward = to >= from, reducedMotion = reducedMotion)
                         },
                         popEnterTransition = {
-                            if (initialState.destination.hasRoute<LiveWorkoutRoute>()) {
-                                SculptMotion.modalBackdropPopEnter(reducedMotion)
-                            } else {
-                                SculptMotion.navPopEnter(reducedMotion)
-                            }
-                        }
+                            SculptMotion.navPopEnter(reducedMotion = reducedMotion)
+                        },
+                        popExitTransition = {
+                            SculptMotion.navPopExit(reducedMotion = reducedMotion)
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .then(hiddenUnderWelcome)
                     ) {
-                        val trainState by trainViewModel.uiState.collectAsStateWithLifecycle()
-                        TrainScreen(
-                            state = trainState,
-                            onEvent = trainViewModel::onEvent,
-                            liveStartedAtMs = liveSession
-                                ?.takeIf { it.dateIso == trainState.selectedDateIso }
-                                ?.startedAtMs,
-                            onOpenUnlockedPerk = { perk ->
-                                if (heldPerk?.id == perk.id) heldPerk = null
-                                pendingCelebrationPerk = perk
+                        composable<TrainRoute>(
+                            exitTransition = {
+                                if (targetState.destination.hasRoute<LiveWorkoutRoute>()) {
+                                    SculptMotion.modalBackdropExit(reducedMotion)
+                                } else {
+                                    val from = routeOrder(initialState.destination.route)
+                                    val to = routeOrder(targetState.destination.route)
+                                    SculptMotion.navExit(forward = to >= from, reducedMotion = reducedMotion)
+                                }
                             },
-                            onStartLiveWorkout = {
-                                trainViewModel.markLiveSessionStarted()
-                                navController.navigate(LiveWorkoutRoute) { launchSingleTop = true }
-                            },
-                            onOpenAddExercises = { dayType ->
-                                libraryViewModel.onEvent(LibraryEvent.SetTargetRoutineDay(dayType))
-                                navController.navigate(LibraryRoute) {
-                                    launchSingleTop = true
+                            popEnterTransition = {
+                                if (initialState.destination.hasRoute<LiveWorkoutRoute>()) {
+                                    SculptMotion.modalBackdropPopEnter(reducedMotion)
+                                } else {
+                                    SculptMotion.navPopEnter(reducedMotion)
                                 }
                             }
-                        )
-                    }
-                    composable<LiveWorkoutRoute>(
-                        enterTransition = { SculptMotion.modalEnter(reducedMotion) },
-                        exitTransition = { SculptMotion.modalExit(reducedMotion) },
-                        popEnterTransition = { SculptMotion.modalEnter(reducedMotion) },
-                        popExitTransition = { SculptMotion.modalExit(reducedMotion) }
-                    ) {
-                        val trainState by trainViewModel.uiState.collectAsStateWithLifecycle()
-                        val liveStart by trainViewModel.liveSessionStart.collectAsStateWithLifecycle()
-                        val view = LocalView.current
-                        DisposableEffect(view) {
-                            // Keep the screen on for the whole live session.
-                            view.keepScreenOn = true
-                            onDispose { view.keepScreenOn = false }
+                        ) {
+                            val trainState by trainViewModel.uiState.collectAsStateWithLifecycle()
+                            TrainScreen(
+                                state = trainState,
+                                onEvent = trainViewModel::onEvent,
+                                liveStartedAtMs = liveSession
+                                    ?.takeIf { it.dateIso == trainState.selectedDateIso }
+                                    ?.startedAtMs,
+                                onOpenUnlockedPerk = { perk ->
+                                    if (heldPerk?.id == perk.id) heldPerk = null
+                                    pendingCelebrationPerk = perk
+                                },
+                                onStartLiveWorkout = {
+                                    trainViewModel.markLiveSessionStarted()
+                                    navController.navigate(LiveWorkoutRoute) { launchSingleTop = true }
+                                },
+                                onOpenAddExercises = { dayType ->
+                                    libraryViewModel.onEvent(LibraryEvent.SetTargetRoutineDay(dayType))
+                                    navController.navigate(LibraryRoute) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            )
                         }
-                        LiveWorkoutScreen(
-                            state = trainState,
-                            sessionStartedAtMs = liveStart
-                                ?.takeIf { it.first == trainState.selectedDateIso }
-                                ?.second,
-                            onEvent = trainViewModel::onEvent,
-                            onPanelHeightChange = { livePanelHeightPx = it },
-                            onMinimize = { navController.popBackStack() },
-                            onFinish = {
-                                if (trainState.hasLoggedWork) {
-                                    trainViewModel.onEvent(TrainEvent.OpenRecap)
-                                }
-                                // The in-app recap is the summary; this clears the notification.
-                                trainViewModel.onEvent(TrainEvent.FinishLiveWorkout)
-                                navController.popBackStack()
+                        composable<LiveWorkoutRoute>(
+                            enterTransition = { SculptMotion.modalEnter(reducedMotion) },
+                            exitTransition = { SculptMotion.modalExit(reducedMotion) },
+                            popEnterTransition = { SculptMotion.modalEnter(reducedMotion) },
+                            popExitTransition = { SculptMotion.modalExit(reducedMotion) }
+                        ) {
+                            val trainState by trainViewModel.uiState.collectAsStateWithLifecycle()
+                            val liveStart by trainViewModel.liveSessionStart.collectAsStateWithLifecycle()
+                            val view = LocalView.current
+                            DisposableEffect(view) {
+                                // Keep the screen on for the whole live session.
+                                view.keepScreenOn = true
+                                onDispose { view.keepScreenOn = false }
                             }
-                        )
-                    }
-                    composable<CalendarRoute> {
-                        CalendarScreen(
-                            state = calendarState,
-                            onEvent = calendarViewModel::onEvent,
-                            onQuickStartDateInTrain = { dateIso, dayType ->
-                                trainViewModel.onEvent(TrainEvent.SelectDate(dateIso))
-                                if (dayType != null) {
-                                    trainViewModel.onEvent(TrainEvent.SelectDayType(dayType))
+                            LiveWorkoutScreen(
+                                state = trainState,
+                                sessionStartedAtMs = liveStart
+                                    ?.takeIf { it.first == trainState.selectedDateIso }
+                                    ?.second,
+                                onEvent = trainViewModel::onEvent,
+                                onPanelHeightChange = { livePanelHeightPx = it },
+                                onMinimize = { navController.popBackStack() },
+                                onFinish = {
+                                    if (trainState.hasLoggedWork) {
+                                        trainViewModel.onEvent(TrainEvent.OpenRecap)
+                                    }
+                                    // The in-app recap is the summary; this clears the notification.
+                                    trainViewModel.onEvent(TrainEvent.FinishLiveWorkout)
+                                    navController.popBackStack()
                                 }
-                                navController.navigate(TrainRoute) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
+                            )
+                        }
+                        composable<CalendarRoute> {
+                            CalendarScreen(
+                                state = calendarState,
+                                onEvent = calendarViewModel::onEvent,
+                                onQuickStartDateInTrain = { dateIso, dayType ->
+                                    trainViewModel.onEvent(TrainEvent.SelectDate(dateIso))
+                                    if (dayType != null) {
+                                        trainViewModel.onEvent(TrainEvent.SelectDayType(dayType))
+                                    }
+                                    navController.navigate(TrainRoute) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
                                 }
-                            }
-                        )
-                    }
-                    composable<ProgressRoute> {
-                        ProgressScreen(
-                            state = progressState,
-                            onEvent = progressViewModel::onEvent,
-                            onOpenBodyCheckIn = { metric, openHeight ->
-                                checkInInitialMetric = metric
-                                checkInOpenHeight = openHeight
-                                navController.navigate(BodyCheckInRoute) {
-                                    launchSingleTop = true
+                            )
+                        }
+                        composable<ProgressRoute> {
+                            ProgressScreen(
+                                state = progressState,
+                                onEvent = progressViewModel::onEvent,
+                                onOpenBodyCheckIn = { metric, openHeight ->
+                                    checkInInitialMetric = metric
+                                    checkInOpenHeight = openHeight
+                                    navController.navigate(BodyCheckInRoute) {
+                                        launchSingleTop = true
+                                    }
                                 }
-                            }
-                        )
-                    }
-                    composable<MoreRoute> {
-                        MoreScreen(
-                            state = moreState,
-                            onEvent = moreViewModel::onEvent,
-                            onExportBackup = { moreViewModel.exportBackupJson() },
-                            onImportBackup = { raw -> moreViewModel.restoreBackupJson(raw) },
-                            onNotify = { msg -> moreViewModel.notifyMessage(msg) },
-                            onOpenBodyCheckIn = {
-                                checkInInitialMetric = BodyMetricType.WEIGHT
-                                checkInOpenHeight = false
-                                navController.navigate(BodyCheckInRoute) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            onOpenFormLibrary = {
-                                libraryViewModel.onEvent(LibraryEvent.SetTargetRoutineDay(null))
-                                navController.navigate(LibraryRoute)
-                            },
-                            onOpenAbout = { showAbout = true }
-                        )
-                    }
-                    composable<BodyCheckInRoute> {
-                        BodyCheckInScreen(
-                            state = moreState,
-                            initialMetric = checkInInitialMetric,
-                            openHeightTab = checkInOpenHeight,
-                            onEvent = moreViewModel::onEvent,
-                            onBack = { navController.popBackStack() }
-                        )
-                    }
-                    composable<LibraryRoute> {
-                        val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
-                        LibraryScreen(
-                            state = libraryState,
-                            onEvent = libraryViewModel::onEvent,
-                            weightUnit = moreState.weightUnit,
-                            onBack = { navController.popBackStack() }
-                        )
+                            )
+                        }
+                        composable<MoreRoute> {
+                            MoreScreen(
+                                state = moreState,
+                                onEvent = moreViewModel::onEvent,
+                                onExportBackup = { moreViewModel.exportBackupJson() },
+                                onImportBackup = { raw -> moreViewModel.restoreBackupJson(raw) },
+                                onNotify = { msg -> moreViewModel.notifyMessage(msg) },
+                                onOpenBodyCheckIn = {
+                                    checkInInitialMetric = BodyMetricType.WEIGHT
+                                    checkInOpenHeight = false
+                                    navController.navigate(BodyCheckInRoute) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                                onOpenFormLibrary = {
+                                    libraryViewModel.onEvent(LibraryEvent.SetTargetRoutineDay(null))
+                                    navController.navigate(LibraryRoute)
+                                },
+                                onOpenAbout = { showAbout = true }
+                            )
+                        }
+                        composable<BodyCheckInRoute> {
+                            BodyCheckInScreen(
+                                state = moreState,
+                                initialMetric = checkInInitialMetric,
+                                openHeightTab = checkInOpenHeight,
+                                onEvent = moreViewModel::onEvent,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+                        composable<LibraryRoute> {
+                            val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
+                            LibraryScreen(
+                                state = libraryState,
+                                onEvent = libraryViewModel::onEvent,
+                                weightUnit = moreState.weightUnit,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
                     }
                 }
 
@@ -775,40 +820,45 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
                 LaunchedEffect(routeTab) { routeTab?.let { selectedTab = it } }
 
                 // Floating tab bar (slides out on full-screen sub-routes)
-                AnimatedVisibility(
-                    visible = !isFullScreenSubRoute,
-                    enter = if (reducedMotion) {
-                        fadeIn(tween(SculptMotion.DURATION_INSTANT_MS))
-                    } else {
-                        slideInVertically(SculptMotion.fastTween(false)) { it } +
-                            fadeIn(SculptMotion.fastTween(false))
-                    },
-                    exit = if (reducedMotion) {
-                        fadeOut(tween(SculptMotion.DURATION_INSTANT_MS))
-                    } else {
-                        slideOutVertically(SculptMotion.fastExitTween(false)) { it } +
-                            fadeOut(SculptMotion.fastExitTween(false))
-                    },
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                ) {
-                    SculptBottomBar(
-                        selectedTab = selectedTab,
-                        onSelectTab = { tab ->
-                            val route: Any = when (tab) {
-                                SculptTab.TRAIN -> TrainRoute
-                                SculptTab.CALENDAR -> CalendarRoute
-                                SculptTab.PROGRESS -> ProgressRoute
-                                SculptTab.MORE -> MoreRoute
-                            }
-                            navController.navigate(route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                // Same as the screens: the reward dot stops pulsing while the welcome covers it.
+                CompositionLocalProvider(LocalReducedMotion provides motionUnderCover) {
+                    AnimatedVisibility(
+                        visible = !isFullScreenSubRoute,
+                        enter = if (reducedMotion) {
+                            fadeIn(tween(SculptMotion.DURATION_INSTANT_MS))
+                        } else {
+                            slideInVertically(SculptMotion.fastTween(false)) { it } +
+                                fadeIn(SculptMotion.fastTween(false))
                         },
-                        timerRemainingSec = { timerSecondsState.value },
-                        rewardReady = progressState.readyToScratchCount > 0
-                    )
+                        exit = if (reducedMotion) {
+                            fadeOut(tween(SculptMotion.DURATION_INSTANT_MS))
+                        } else {
+                            slideOutVertically(SculptMotion.fastExitTween(false)) { it } +
+                                fadeOut(SculptMotion.fastExitTween(false))
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .then(hiddenUnderWelcome)
+                    ) {
+                        SculptBottomBar(
+                            selectedTab = selectedTab,
+                            onSelectTab = { tab ->
+                                val route: Any = when (tab) {
+                                    SculptTab.TRAIN -> TrainRoute
+                                    SculptTab.CALENDAR -> CalendarRoute
+                                    SculptTab.PROGRESS -> ProgressRoute
+                                    SculptTab.MORE -> MoreRoute
+                                }
+                                navController.navigate(route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            timerRemainingSec = { timerSecondsState.value },
+                            rewardReady = progressState.readyToScratchCount > 0
+                        )
+                    }
                 }
 
                 // Covers Train while checking whether to show Welcome, and for as long as Welcome is up:
@@ -836,6 +886,7 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
                     val finishWelcome = {
                         if (!welcomePreview) container.preferencesStore.markWelcomeSeen()
                         welcomePreview = false
+                        previewStartsInSetup = false
                         showWelcome = false
                     }
                     BackHandler {
@@ -852,10 +903,9 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
                             .pointerInput(Unit) { detectTapGestures { } }
                     ) {
                         WelcomeScreen(
-                            weightUnit = moreState.weightUnit,
-                            onSelectWeightUnit = { unit ->
-                                if (!welcomePreview) moreViewModel.onEvent(MoreEvent.SetWeightUnit(unit))
-                            },
+                            setup = profileSetupViewModel,
+                            preview = welcomePreview,
+                            startInSetup = previewStartsInSetup,
                             onRestoreBackup = { raw ->
                                 // First open has no workouts yet, so there is nothing to replace and no confirm step.
                                 // The result (restored counts, or why it failed) shows as a message in the app.

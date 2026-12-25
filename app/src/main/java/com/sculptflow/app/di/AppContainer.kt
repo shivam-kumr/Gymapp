@@ -29,7 +29,9 @@ import com.sculptflow.domain.usecase.DeleteStrengthGoalUseCase
 import com.sculptflow.domain.usecase.ObserveGoalProgressUseCase
 import com.sculptflow.domain.usecase.SaveStrengthGoalUseCase
 import com.sculptflow.domain.usecase.SyncGoalAchievementsUseCase
+import com.sculptflow.app.platform.GymReminderScheduler
 import com.sculptflow.app.platform.LiveWorkoutCoordinator
+import com.sculptflow.app.presentation.onboarding.ProfileSetupSaver
 import com.sculptflow.app.platform.RestTimerController
 import com.sculptflow.domain.model.CycleInsights
 import com.sculptflow.domain.repository.CycleRepository
@@ -177,6 +179,17 @@ class AppContainer(context: Context) {
 
     /** For work that should finish even when she leaves the screen that started it. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** The "about you" setup after the welcome page writes through here (see ProfileSetupSaver). */
+    val profileSetupSaver: ProfileSetupSaver by lazy {
+        ProfileSetupSaver(
+            prefs = preferencesStore,
+            saveCheckIn = { entry -> upsertBodyMetric(entry) },
+            cycle = cycleRepository,
+            onRemindersChanged = { prefs -> GymReminderScheduler.syncSchedules(appContext, prefs) },
+            onCycleChanged = { cycleSync.sync() }
+        )
+    }
 
     /** Bumped when the home screen widget asks to open Train on today. */
     val openTodayRequests = MutableStateFlow(0L)

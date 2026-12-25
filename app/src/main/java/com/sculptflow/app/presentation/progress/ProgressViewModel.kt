@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.progress
 
+import com.sculptflow.domain.model.bodyFatHistory
 import com.sculptflow.domain.model.Exercise
 import com.sculptflow.domain.model.GoalProgress
 import com.sculptflow.domain.model.HealthConnectStatus
@@ -289,7 +290,8 @@ class ProgressViewModel(
             userHeightCm = bodyData.prefs.userHeightCm,
             latestWaistCm = latestWaist,
             latestHipCm = latestHip,
-            latestNeckCm = latestNeck
+            latestNeckCm = latestNeck,
+            bodyFatTrend = bodyFatHistory(bodyData.rawEntries, bodyData.prefs.userHeightCm)
         )
         val metabolicTargets = container.observeBodyMetrics.computeMetabolicTargets(
             weightKg = latestWeight,

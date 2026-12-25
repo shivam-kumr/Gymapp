@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +57,7 @@ internal fun RecoveryCard(summary: RecoverySummary) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Sleep and steps",
+                    text = if (summary.hasHeartData) "Sleep, steps and heart" else "Sleep and steps",
                     style = SculptText.CardTitle,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
@@ -93,6 +95,27 @@ internal fun RecoveryCard(summary: RecoverySummary) {
                     caption = summary.stepsAverage?.let { "Daily avg ${RecoverySummarizer.formatSteps(it)}" },
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            if (summary.hasHeartData) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RecoveryTile(
+                        icon = Icons.Rounded.Favorite,
+                        tint = SculptPalette.GluteRose.asText(),
+                        label = "Resting heart",
+                        value = summary.restingHeartRateToday?.let { "$it bpm" } ?: "No data",
+                        caption = summary.restingHeartRateAverage?.let { "Usually $it bpm" },
+                        modifier = Modifier.weight(1f)
+                    )
+                    RecoveryTile(
+                        icon = Icons.Rounded.MonitorHeart,
+                        tint = accent.text,
+                        label = "HRV",
+                        value = summary.hrvToday?.let { "$it ms" } ?: "No data",
+                        caption = summary.hrvAverage?.let { "Usually $it ms" },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             SleepWeekBars(summary = summary, color = accent.primary)

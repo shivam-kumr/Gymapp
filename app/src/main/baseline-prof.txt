@@ -1,0 +1,9 @@
+# Baseline Profile for dishé's own code (androidx libraries ship their own).
+# Every class and method in the app and domain modules is marked hot and used at startup, so
+# ART compiles them ahead of time instead of running them interpreted on first use.
+# The app is small, so the whole of it fits comfortably. Regenerate with a Macrobenchmark
+# Baseline Profile generator later if it ever grows large.
+HSPLcom/sculptflow/app/**->**(**)**
+HSPLcom/sculptflow/domain/**->**(**)**
+Lcom/sculptflow/app/**;
+Lcom/sculptflow/domain/**;

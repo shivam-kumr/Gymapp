@@ -54,6 +54,13 @@ class PerksRepositoryImpl(
         }
     }
 
+    override suspend fun forgetUnopenedUnlock(perkId: String) {
+        val current = dao.getPerkById(perkId) ?: return
+        if (current.unlockedDateIso != null && !current.isScratched && !current.isClaimed) {
+            dao.upsertPerk(current.copy(unlockedDateIso = null))
+        }
+    }
+
     override suspend fun markScratched(perkId: String) {
         val current = dao.getPerkById(perkId) ?: BoyfriendPerkEntity(perkId = perkId)
         dao.upsertPerk(current.copy(isScratched = true))

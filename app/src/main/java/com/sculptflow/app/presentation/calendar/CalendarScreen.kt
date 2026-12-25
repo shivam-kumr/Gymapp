@@ -550,7 +550,7 @@ fun CalendarScreen(
                                 SculptMotion.directionalTabTransform(
                                     forward = targetState.isAfter(initialState),
                                     reducedMotion = reducedMotion
-                                )
+                                ) using null
                             },
                             modifier = Modifier.weight(1f),
                             label = "monthTitleSlide"
@@ -587,20 +587,23 @@ fun CalendarScreen(
                         }
                     }
 
+                    // The grid is always six weeks tall and the slide has no size animation: a month
+                    // change then moves pixels only, instead of re-measuring the whole screen on
+                    // every frame while a five-week month grows into a six-week one.
                     AnimatedContent(
                         targetState = state.displayedMonth,
                         transitionSpec = {
                             SculptMotion.directionalTabTransform(
                                 forward = targetState.isAfter(initialState),
                                 reducedMotion = reducedMotion
-                            )
+                            ) using null
                         },
                         label = "monthGridSlide"
                     ) { month ->
                         val firstOfMonth = month.atDay(1)
                         val offset = (firstOfMonth.dayOfWeek.value - 1).coerceAtLeast(0)
                         val totalDays = month.lengthOfMonth()
-                        val totalCells = ((offset + totalDays + 6) / 7) * 7
+                        val totalCells = MONTH_GRID_CELLS
 
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             for (rowStart in 0 until totalCells step 7) {
@@ -709,7 +712,7 @@ fun CalendarScreen(
                                                 }
                                             }
                                         } else {
-                                            Spacer(modifier = Modifier.weight(1f))
+                                            Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
                                         }
                                     }
                                 }
@@ -1363,3 +1366,6 @@ private fun WrappedDetailRow(label: String, value: String) {
         )
     }
 }
+
+/** Six weeks of seven days: enough for any month, so the grid never changes height. */
+private const val MONTH_GRID_CELLS = 42

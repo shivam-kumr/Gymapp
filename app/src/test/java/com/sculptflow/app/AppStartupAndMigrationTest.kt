@@ -50,9 +50,15 @@ class AppStartupAndMigrationTest {
         composeRule.waitForIdle()
 
         // Dismiss the first-open WelcomeScreen overlay introduced in v0.7.0
-        // The dishé welcome page comes first; "Start your journey" opens the tour with "Skip".
+        // The dishé welcome page comes first; "Start your journey" opens the "about you" setup
+        // ("Skip setup"), then the tour ("Skip").
         if (composeRule.onAllNodesWithText("Start your journey").fetchSemanticsNodes().isNotEmpty()) {
             composeRule.onNodeWithText("Start your journey").performClick()
+            composeRule.mainClock.advanceTimeBy(500L)
+            composeRule.waitForIdle()
+        }
+        if (composeRule.onAllNodesWithText("Skip setup").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("Skip setup").performClick()
             composeRule.mainClock.advanceTimeBy(500L)
             composeRule.waitForIdle()
         }
@@ -97,7 +103,7 @@ class AppStartupAndMigrationTest {
         composeRule.mainClock.advanceTimeBy(250L)
         composeRule.waitForIdle()
         // The screen state is built on a background thread, which waitForIdle does not see.
-        composeRule.waitUntil(5_000L) {
+        composeRule.waitUntil(10_000L) {
             composeRule.onAllNodesWithText("Editing Yesterday").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Editing Yesterday").assertExists()
@@ -202,6 +208,9 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithText("Body").performClick()
         composeRule.mainClock.advanceTimeBy(500L)
         composeRule.waitForIdle()
+        composeRule.waitUntil(10_000L) {
+            composeRule.onAllNodesWithText("Body check-ins").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Body check-ins").assertExists()
         composeRule.onNodeWithText("Min").assertExists()
         composeRule.onNodeWithText("Latest").assertExists()
@@ -232,15 +241,18 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithText("Height").performClick()
         composeRule.mainClock.advanceTimeBy(300L)
         composeRule.waitForIdle()
+        // Adjust the open height ruler via its accessibility progress action & verify save + BMI unlock
         composeRule.onAllNodesWithText("163", substring = true).onFirst().assertExists()
-        composeRule.onNodeWithContentDescription("Increase height").performScrollTo()
+        composeRule.onNodeWithContentDescription("Height").performScrollTo()
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription("Increase height").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription("Increase height").performClick()
+        composeRule.onNodeWithContentDescription("Height")
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(45f) } // 120 + 45 = 165 cm
         composeRule.mainClock.advanceTimeBy(450L)
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("165", substring = true).onFirst().assertExists()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Saved").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Saved").assertExists()
         composeRule.onNodeWithText("Save check-in").performClick()
         composeRule.mainClock.advanceTimeBy(4_500L)

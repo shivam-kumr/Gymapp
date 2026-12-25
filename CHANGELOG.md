@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.1.0 — About you
+
+### New
+- **A short "about you" setup on a new phone.** After the welcome page, "Start your journey" now asks six quick questions before the tour, one per screen, in the welcome page's carbon look: height and age (the height ruler, cm or ft·in), today's weight (the weight dial, kg or lbs), tape measurements (waist, glutes / hips, thigh, arm, neck, each optional, with "How to measure"), goal (and an optional target weight), how often she trains (and a daily gym reminder), and cycle-aware training (opt-in, with the last period start). A Ready page shows her answers and her daily calories, protein and water.
+- **Quick and forgiving.** Every question has "Not now", "Skip setup" jumps to the tour, a progress bar shows where she is, Back goes to the previous question (and from the first one to the welcome page, never into the app), and Back from the tour returns to the Ready page.
+- **Nothing new is stored.** Each answer goes where More already keeps it (Goals and profile, Body check-in, Reminders, Cycle-aware training), so all of it can be changed later from More and is in backups exactly as before. Weight and measurements become the first body check-in ("Starting point"); doing setup again the same day updates that check-in instead of adding another.
+- **Who sees it.** Only a phone with no workouts sees the welcome and setup. "Restore from backup" skips both. Phones that already have workouts never see it.
+- **Preview without changing anything:** `adb shell am start -S -n com.sculptflow.app/.MainActivity --ez dishe_preview_setup true` opens the setup straight away and saves nothing (`dishe_preview_welcome` still opens the welcome page, now followed by the setup).
+
+### Changed
+- The kg / lbs choice moved from the last tour page into setup (weight step), next to the weight dial.
+
+### Open pages
+- **Height is an open ruler.** No more box: the big number sits on top, a coral pointer marks the middle, and a full-width ruler slides under it from edge to edge. Labels every 10 cm (or on each foot and half foot in ft · in) always stay readable, because the pointer stops above them. The same ruler replaces the boxed one in Body check-in.
+- **Birthday has its own page**, right after height, with her age big above the wheels. Setup is now seven questions.
+- **The weight dial sits open on the page** too, with no card around it.
+- The Stretch day is called **Stretch** everywhere it is shown, so it no longer cuts off as "Stretch & Mo…".
+
+### From Fittr's feel, in dishé's design
+- **Body fat trend.** The body fat card on Progress (worked out from height, waist, hips and neck) now shows how it moved since her first estimate ("−1.2% since 12 Nov") and a small trend line. A check-in that only re-measures the waist still counts; the other two carry over from her last check-in. The Ready page in setup shows the estimate too when she gave all three.
+- **Scale and heart from Health Connect.** Optional, asked beside steps and sleep (or with **Add scale and heart** in More › Health Connect when already connected). Body check-in offers the weight her scale saved that day ("From your scale: 58.4 kg · Use"). The recovery card on Progress adds resting heart rate and HRV next to her usual, with a soft note when her heart is working harder than usual. Read only, kept on the phone, never in backups.
+- **Setup polish.** Picking a goal moves on by itself, and so does "No, thanks" on cycle-aware training. Age is now a birthday wheel (day, month, year) that starts on her birthday, and her age then grows by itself every year. A short "Putting your plan together" moment comes before the Ready page (tap to skip). The welcome page's second line takes turns with a few short lines.
+- Target weight moved from the Goal page to the Weight page, under today's weight, so the Goal page is one tap.
+
+### Smoother
+- **Setup moves like a page turn.** Next pushes the whole page left in about a fifth of a second; the new page's words then rise into place (the Ready page a little slower). Back is instant.
+- **The height ruler glides after a flick** for up to about a second and settles exactly on a whole cm, with a tick on each cm and no bounce. Before, a hard flick moved it about one cm. Also in Body check-in.
+- **A soft tick you can hear.** The height ruler and weight dial now give a quiet click on each step along with the vibration, in setup and Body check-in. It uses the phone's own key click (no sound file) and stays silent when the phone is on silent or vibrate, or Touch sounds is off.
+- **The weight dial stops where she lets go** and settles on the nearest 0.1, like a kitchen scale, instead of coasting past her number.
+- **Faster to start.** dishé now ships a startup profile, so its own code is ready on first open instead of being compiled while she uses it (the first Train day switch was the slowest frame).
+- **Lighter screens.** Ticking a set no longer redraws every exercise card; switching days on Train reuses the cards instead of rebuilding the list; a Calendar month change no longer re-measures the screen (the grid is always six weeks tall); the background glow is kept between frames instead of being repainted; and the app under the welcome and setup stops animating.
+
+### Fixed
+- **A treat no longer stays waiting after an undo.** If ticking a set (or a whole exercise) earns a treat and she undoes it, the unopened treat goes back until she earns it again. A treat she has opened, or earned on an earlier day, is always hers.
+- Under the welcome and setup, TalkBack no longer reaches the screens behind them; the Ready page's targets fit on a 360 dp phone; ruler labels no longer sit under the pointer; the last card on each setup page clears the Next button.
+
 ## 1.0.2
 
 ### Changed

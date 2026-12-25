@@ -41,6 +41,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.sculptflow.app.designsystem.theme.asText
+import kotlin.math.roundToInt
+import com.sculptflow.app.SculptFlowApp
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -204,6 +208,10 @@ fun BodyCheckInScreen(
     var goalFieldText by remember { mutableStateOf("") }
     var activeGuideType by remember { mutableStateOf<BodyMetricType?>(null) }
     var pendingDeleteEntry by remember { mutableStateOf<BodyMetricEntry?>(null) }
+    val appContext = LocalContext.current.applicationContext
+    val scaleWeight by remember(appContext) {
+        (appContext as SculptFlowApp).container.healthConnect.scaleWeight
+    }.collectAsState()
 
     // Sync date draft whenever the user picks a different calendar date
     LaunchedEffect(selectedDateIso, state.bodyEntries) {
@@ -395,6 +403,29 @@ fun BodyCheckInScreen(
                 showGoalEditor = false
             }
         )
+
+        // Her scale's weight from Health Connect, when it was measured on the day she is logging and
+        // differs from the dial. One tap puts it on the dial; nothing is saved until she taps Save.
+        val scale = scaleWeight
+        val dialWeight = canonicalValues[BodyMetricType.WEIGHT]
+        if (scale != null &&
+            activeTab == CheckInPickerTab.Metric(BodyMetricType.WEIGHT) &&
+            scale.dateIso == selectedDateIso &&
+            (dialWeight == null || abs(dialWeight - scale.weightKg) >= 0.05 || enabledMetrics[BodyMetricType.WEIGHT] != true)
+        ) {
+            item(key = "checkin_scale_weight") {
+                ScaleWeightPill(
+                    label = "From your scale: ${state.weightUnit.formatValue(scale.weightKg)} ${state.weightUnit.suffix}",
+                    accent = accent.primary,
+                    onUse = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        canonicalValues[BodyMetricType.WEIGHT] = (scale.weightKg * 10.0).roundToInt() / 10.0
+                        enabledMetrics[BodyMetricType.WEIGHT] = true
+                        if (entriesByDate[selectedDateIso] == null) touchedMetrics[BodyMetricType.WEIGHT] = true
+                    }
+                )
+            }
+        }
 
         bodyCheckInDialCardItem(
             state = state,
@@ -642,5 +673,31 @@ fun BodyCheckInScreen(
                 }
             }
         )
+    }
+}
+
+/** "From your scale: 58.4 kg" with a Use button; the dial moves to it. */
+@Composable
+private fun ScaleWeightPill(label: String, accent: Color, onUse: () -> Unit) {
+    Surface(
+        shape = SculptShapes.PillRadius,
+        color = accent.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onUse) {
+                Text("Use", fontWeight = FontWeight.Bold, color = accent.asText())
+            }
+        }
     }
 }

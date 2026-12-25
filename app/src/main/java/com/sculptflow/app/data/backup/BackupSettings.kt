@@ -18,6 +18,8 @@ data class BackupSettingsDto(
     val bodyGoals: Map<String, Double>? = null,
     val heightCm: Double? = null,
     val ageYears: Int? = null,
+    /** From 1.1.0; older backups simply don't have it. */
+    val birthDateIso: String? = null,
     val activityLevel: String? = null,
     val goalFocus: String? = null,
     val weightUnit: String? = null,
@@ -36,6 +38,7 @@ fun UserPreferences.toBackup() = BackupSettingsDto(
     bodyGoals = metricGoals.mapNotNull { (type, goal) -> goal?.let { type.name to it } }.toMap(),
     heightCm = userHeightCm,
     ageYears = userAgeYears,
+    birthDateIso = userBirthDateIso,
     activityLevel = activityLevel.name,
     goalFocus = goalFocus.name,
     weightUnit = weightUnit.name,
@@ -59,6 +62,7 @@ fun PreferencesStore.restore(backup: BackupSettingsDto) {
         activityLevel = named(backup.activityLevel, now.activityLevel),
         goalFocus = named(backup.goalFocus, now.goalFocus)
     )
+    backup.birthDateIso?.let(::setUserBirthDate)
     named(backup.weightUnit, now.weightUnit).let(::setWeightUnit)
     named(backup.lengthUnit, now.lengthUnit).let(::setLengthUnit)
     setReminderConfig(

@@ -1,5 +1,6 @@
 package com.sculptflow.domain.usecase
 
+import com.sculptflow.domain.model.navyBodyFatPercent
 import com.sculptflow.domain.model.ActivityLevel
 import com.sculptflow.domain.model.BodyDateComparison
 import com.sculptflow.domain.model.BodyEvaluationTone
@@ -18,7 +19,6 @@ import com.sculptflow.domain.repository.BodyMetricsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.time.LocalDate
-import kotlin.math.log10
 import kotlin.math.roundToInt
 
 class ObserveBodyMetricsUseCase(
@@ -259,7 +259,8 @@ class ObserveBodyMetricsUseCase(
         userHeightCm: Double?,
         latestWaistCm: Double?,
         latestHipCm: Double?,
-        latestNeckCm: Double? = null
+        latestNeckCm: Double? = null,
+        bodyFatTrend: List<BodyMetricPoint> = emptyList()
     ): List<BodyHealthMetricEvaluation> {
         val results = mutableListOf<BodyHealthMetricEvaluation>()
 
@@ -438,14 +439,7 @@ class ObserveBodyMetricsUseCase(
             latestWaistCm != null && latestHipCm != null && latestNeckCm != null &&
             (latestWaistCm + latestHipCm - latestNeckCm) > 20.0
         ) {
-            val waistIn = latestWaistCm / 2.54
-            val hipIn = latestHipCm / 2.54
-            val neckIn = latestNeckCm / 2.54
-            val heightIn = userHeightCm / 2.54
-            val bfRaw = 163.205 * log10((waistIn + hipIn - neckIn).coerceAtLeast(1.0)) -
-                97.684 * log10(heightIn.coerceAtLeast(1.0)) -
-                78.387
-            val bf = roundTenth(bfRaw.coerceIn(8.0, 55.0))
+            val bf = navyBodyFatPercent(userHeightCm, latestWaistCm, latestHipCm, latestNeckCm) ?: 0.0
             val leanMassText = latestWeightKg?.let { w ->
                 val lbm = roundTenth(w * (1.0 - bf / 100.0))
                 " (approx. $lbm kg lean mass)"
@@ -474,7 +468,9 @@ class ObserveBodyMetricsUseCase(
                 minScale = 14.0,
                 maxScale = 45.0,
                 markerValue = bf.coerceIn(14.0, 45.0),
-                bands = bfBands
+                bands = bfBands,
+                trendPoints = bodyFatTrend.takeIf { it.size >= 2 }.orEmpty(),
+                changeLabel = bodyFatChangeLabel(bodyFatTrend)
             )
         }
 
@@ -489,6 +485,22 @@ class ObserveBodyMetricsUseCase(
     )
 
     private fun roundTenth(value: Double): Double = (value * 10.0).roundToInt() / 10.0
+}
+
+/** "−1.2% since 12 Nov", "No change since 12 Nov", or null with fewer than two estimates. */
+internal fun bodyFatChangeLabel(trend: List<BodyMetricPoint>): String? {
+    if (trend.size < 2) return null
+    val first = trend.first()
+    val delta = ((trend.last().value - first.value) * 10.0).roundToInt() / 10.0
+    val since = runCatching {
+        java.time.LocalDate.parse(first.dateIso)
+            .format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH))
+    }.getOrDefault(first.dateIso)
+    return when {
+        delta == 0.0 -> "No change since $since"
+        delta < 0 -> "\u2212${"%.1f".format(java.util.Locale.ENGLISH, -delta)}% since $since"
+        else -> "+${"%.1f".format(java.util.Locale.ENGLISH, delta)}% since $since"
+    }
 }
 
 class UpsertBodyMetricUseCase(
