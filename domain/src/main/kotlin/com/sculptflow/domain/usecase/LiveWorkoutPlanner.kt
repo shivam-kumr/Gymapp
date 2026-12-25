@@ -34,9 +34,14 @@ object SetTargetPlanner {
         return SetTarget(weightKg = weight, reps = reps.coerceAtLeast(1))
     }
 
-    /** Targets only ever soften when the feature is on AND she said it felt hard. */
+    /**
+     * Hard always eases the sets she hasn't done yet. Cycle-aware training only adds the cycle
+     * notes and learns her pattern; it no longer decides whether Hard does anything.
+     * [flexEnabled] is kept so callers don't change, but it is not used.
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun shouldEase(flexEnabled: Boolean, effort: EffortRating?): Boolean =
-        flexEnabled && effort == EffortRating.HARD
+        effort == EffortRating.HARD
 
     fun ease(target: SetTarget): SetTarget {
         if (target.isEased) return target

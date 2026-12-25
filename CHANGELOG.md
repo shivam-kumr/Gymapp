@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.3.0 — One way of logging, in three places
+
+Live Workout stays the main way to log at the gym. The Train set table and card tick are the quick way to log or fix sets. The Form Guide is mostly for learning the form, and its log now opens the same set rows. All three now plan, ease and log the same numbers.
+
+### Changed
+- **Hard always eases the sets she has left**, whether or not cycle-aware training is on. It lowers untouched open sets by about 10% (rounded down to 0.5 kg), or by 2 reps on bodyweight lifts, and never changes a number she typed. Cycle-aware training now only adds the cycle notes and learns her pattern.
+- **Easy / Right / Hard on Train too.** After a ticked set, the Train set table shows the same "How did that feel?" row as the live workout, with the same "Remaining sets eased to…" line.
+- **Form Guide logs per set.** "Save and mark complete" with one weight for every set is gone for weight exercises. The guide now has **Log sets**, which opens the same set rows as the Train card (rating row, BW and Plates included), and **Done** keeps the note and closes. Saving from the guide no longer flattens her per-set weights. Cardio keeps its minutes and "Log cardio".
+- **Ticking a whole exercise card uses the same target** as the set table and the live workout: today's weight if she already did a set, the eased weight after Hard, otherwise last time's. A fresh tick now logs real sets with that weight instead of sets with no weight. Undo puts the card back as it was. An exercise saved as a whole before (old history) keeps its old tick and its numbers.
+
+### New
+- **One Plates rule, by equipment.** Plates shows for barbell, EZ bar, Smith machine and plate-loaded machines (leg press, hack squat, V-squat, pendulum, plate-loaded hip thrust, lever or "plate loaded" machines, T-bar, landmine). It doesn't show for dumbbells, kettlebells, cables, bands, bodyweight or pin-stack machines. Before, Bodyweight Squats had Plates and Leg Press didn't, and the guide showed Plates on any weight of 20 kg or more, even a lat pulldown.
+- **Plates in the live workout** too, next to Form guide.
+- **The right bar.** The plate calculator starts from a 20 kg bar, a 10 kg EZ bar, 15 kg on a Smith machine (with a note to check the sticker, since they differ) or no bar on a plate-loaded machine. She can switch between 20 kg, 15 kg, 10 kg and No bar. With no bar there is no "Empty bar" warm-up.
+- **Plates switch per exercise** in the Form Guide ("Plates helper"), for when the name doesn't say what the machine is. Her choice is saved and is in backups.
+- **BW** pill on the Train set table and in the live workout: the sets she has left become bodyweight (shown as "BW"), and tapping it again goes back to the plan.
+- **Next-time line** from how the last session felt, shown before her first set:
+  - Easy: "You could try 42.5 kg today" (or 1 more rep on bodyweight), with **Use 42.5 kg**.
+  - Right: "Same again today."
+  - Hard: "Felt hard last time. Same weight today."
+  - Hard twice in a row: "You could start a little lighter today", with **Use 36 kg**. It is only offered, never applied by itself.
+  - With cycle-aware training on, a Hard on a likely harder cycle day doesn't count towards the lighter offer, and the line says so.
+
+### Kept
+- All logged history is unchanged. Nothing is rewritten when the app updates; the new rules apply to what she logs from now on.
+
 ## 1.2.2 — Steppers that behave like every other app, and small fixes
 
 ### Changed

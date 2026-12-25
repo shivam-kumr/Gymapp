@@ -103,7 +103,7 @@ class LogPlannedSetUseCaseTest {
     }
 
     @Test
-    fun `a hard rating eases the next planned set only when the feature is on`() = runTest {
+    fun `a hard rating eases the next planned set even with cycle-aware training off`() = runTest {
         val seededEntry = ExerciseLogEntry(
             id = "${date}__hip_thrust", dateIso = date, exerciseId = "hip_thrust", exerciseName = "Hip Thrust",
             dayType = WorkoutDayType.LEGS, muscleGroup = MuscleGroup.GLUTES, isCompleted = true,
@@ -112,7 +112,7 @@ class LogPlannedSetUseCaseTest {
         )
         val off = FakeLogRepository().apply { seed(seededEntry) }
         LogPlannedSetUseCase(off)(plan(flex = false), "hip_thrust")
-        assertEquals(40.0, off.entry("hip_thrust")!!.setsDetail[1].weightKg)
+        assertEquals(36.0, off.entry("hip_thrust")!!.setsDetail[1].weightKg)
 
         val on = FakeLogRepository().apply { seed(seededEntry) }
         val result = LogPlannedSetUseCase(on)(plan(flex = true), "hip_thrust") as LogPlannedSetResult.Logged

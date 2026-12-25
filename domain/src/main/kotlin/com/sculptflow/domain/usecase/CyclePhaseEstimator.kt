@@ -90,6 +90,23 @@ object CyclePhaseEstimator {
         estimate.cycleDay in 1..3 || estimate.daysUntilNextPeriod in 1..3
 
     /**
+     * Whether a past date was likely one of her harder cycle days: her own harder days once her
+     * pattern is ready, otherwise the first three days of a period and the three before the next.
+     * A Hard on such a day doesn't count towards offering her a lighter start.
+     */
+    fun wasLikelyHarderDay(dateIso: String, periodStarts: List<PeriodStart>, pattern: CyclePattern?): Boolean {
+        val date = runCatching { LocalDate.parse(dateIso) }.getOrNull() ?: return false
+        val starts = sortedStarts(periodStarts, date)
+        val day = cycleDayOn(date, starts) ?: return false
+        if (pattern != null && pattern.isReady) {
+            val bucket = CycleDayBucket.of(day) ?: return false
+            return bucket in pattern.harderBuckets
+        }
+        val length = personalCycleLength(starts) ?: DEFAULT_CYCLE_LENGTH
+        return day in 1..3 || (length - day + 1) in 1..3
+    }
+
+    /**
      * The soft note for today, or null. Her own pattern wins once it is ready: if her data shows no
      * dip around today, no note is shown, even on a "typical" harder day.
      */

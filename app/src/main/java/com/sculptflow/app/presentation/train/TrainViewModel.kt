@@ -3,6 +3,8 @@ package com.sculptflow.app.presentation.train
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import com.sculptflow.domain.usecase.SetTargetPlanner
+import com.sculptflow.domain.usecase.CyclePhaseEstimator
+import com.sculptflow.domain.model.PlateLoading
 import com.sculptflow.domain.usecase.LiveWorkoutPlanner
 import com.sculptflow.domain.usecase.PersonalRecordHit
 import androidx.lifecycle.ViewModel
@@ -95,8 +97,10 @@ data class TrainUiState(
     val showHydrationSheet: Boolean = false,
     val todayCycleTag: CycleEnergyTag? = null,
     val activeRecap: WorkoutCompletionRecap? = null,
-    /** Cycle-aware training is on, so a Hard rating eases that exercise's remaining sets. */
+    /** Cycle-aware training is on. Hard eases the remaining sets either way; this adds the cycle notes. */
     val cycleFlexEnabled: Boolean = false,
+    /** Her own Plates switch per exercise id, from the guide. */
+    val plateOverrides: Map<String, Boolean> = emptyMap(),
     /** Soft note for a likely harder day; only ever shown inside the app. */
     val cycleDayNote: CycleDayNote? = null,
     /** Set when the lock-screen notification moved on to another exercise. */
@@ -120,6 +124,10 @@ data class TrainUiState(
 ) {
     val activeUnifiedTab: UnifiedSplitTab
         get() = selectedDayType.toUnifiedTab()
+
+    /** One Plates rule everywhere: the equipment in the name, unless she switched it in the guide. */
+    fun plateLoadingFor(exercise: Exercise): PlateLoading =
+        PlateLoading.resolve(exercise.name, exercise.assetFolder, plateOverrides[exercise.id])
 
     val preStretches: List<Exercise>
         get() = mandatoryStretches.filter { it.stretchPhase == StretchPhase.PRE_WORKOUT }
@@ -208,6 +216,10 @@ sealed interface TrainEvent {
     data object DismissCycleNote : TrainEvent
     /** One-tap feel rating; null clears it. */
     data class SetExerciseEffort(val exercise: Exercise, val effort: EffortRating?) : TrainEvent
+    /** Her Plates switch in the guide; null follows the equipment again. */
+    data class SetPlatesShown(val exerciseId: String, val shown: Boolean?) : TrainEvent
+    /** The guide's note, saved without touching her sets. */
+    data class SaveExerciseNote(val exercise: Exercise, val notes: String) : TrainEvent
     /** The live screen is now showing this exercise. */
     data class LiveFocusChanged(val exerciseId: String) : TrainEvent
     /** Finish tapped in the live screen: the in-app recap is the summary, the notification clears. */
@@ -336,7 +348,8 @@ class TrainViewModel(
         val keepAwake: Boolean,
         val hydrationMl: Int,
         val hydrationTargetMl: Int,
-        val weightUnit: WeightUnit
+        val weightUnit: WeightUnit,
+        val plateOverrides: Map<String, Boolean>
     )
 
     private val selectionFlow = combine(
@@ -383,7 +396,8 @@ class TrainViewModel(
             keepAwake = prefs.keepScreenAwake,
             hydrationMl = prefs.hydrationMl,
             hydrationTargetMl = hydrationTarget,
-            weightUnit = prefs.weightUnit
+            weightUnit = prefs.weightUnit,
+            plateOverrides = prefs.plateOverrides
         )
     }
 
@@ -564,7 +578,8 @@ class TrainViewModel(
             swappedOriginalByDisplayedId = swappedOriginals,
             mandatoryStretches = mandatoryStretches,
             logEntriesByExerciseId = entriesMap,
-            previousHintsByGroup = overlay.hints,
+            previousHintsByGroup = withCycleDays(overlay.hints, quad.cycle),
+            plateOverrides = overlay.plateOverrides,
             completedStretchIds = currentDayLog?.completedStretchIds.orEmpty(),
             currentStreakDays = overlay.streakDays,
             defaultRestSeconds = overlay.defaultRestSec,
@@ -643,20 +658,37 @@ class TrainViewModel(
                 val entry = current.logEntriesByExerciseId[event.exercise.id]
                 val wasDone = entry?.isFullyLogged == true
                 val setsBefore = entry?.setsDetail.orEmpty()
+                val isResistance = event.exercise.muscleGroup != MuscleGroup.CARDIO
+                // An entry from before per-set logging (or one saved as a whole) keeps its old toggle,
+                // so its numbers are never rewritten. A fresh one gets real sets, like the set table.
+                val hasOldSummary = entry != null && (entry.weightKg != null || !entry.completedReps.isNullOrBlank())
+                val tickAsSets = isResistance && (setsBefore.isNotEmpty() || (!wasDone && !hasOldSummary))
+                val undoSets = if (setsBefore.isEmpty() && tickAsSets) {
+                    LiveWorkoutPlanner.plannedSets(emptyList(), event.exercise.defaultSets)
+                } else {
+                    setsBefore
+                }
                 viewModelScope.launch {
                     logUnderDay(dateIso, current.selectedDayType) {
-                        if (setsBefore.isEmpty()) {
+                        if (!tickAsSets) {
                             container.toggleExerciseCompletion(dateIso, event.exercise)
                         } else {
-                            // Sets were logged one by one: finish the open ones, keep what is there.
+                            // The same target as the set table and the live workout: today's weight,
+                            // eased after a Hard, otherwise last time's. What she typed is kept.
                             val hint = current.previousHintsByGroup[event.exercise.prGroupId]
-                            val target = SetTargetPlanner.baseTarget(
-                                hint?.weightKg, hint?.repsLabel, event.exercise.defaultReps
+                            val planned = LiveWorkoutPlanner.plannedSets(setsBefore, event.exercise.defaultSets)
+                            val target = SetTargetPlanner.targetFor(
+                                previousWeightKg = hint?.weightKg,
+                                previousRepsLabel = hint?.repsLabel,
+                                defaultReps = event.exercise.defaultReps,
+                                flexEnabled = current.cycleFlexEnabled,
+                                effort = entry?.effort,
+                                todaySets = planned
                             )
                             container.updateExerciseSets(
                                 dateIso = dateIso,
                                 exercise = event.exercise,
-                                sets = LiveWorkoutPlanner.toggleAllSets(setsBefore, target)
+                                sets = LiveWorkoutPlanner.toggleAllSets(planned, target)
                             )
                         }
                     }
@@ -673,7 +705,7 @@ class TrainViewModel(
                                 TrainEffect.ShowMessage(
                                     message = "Logged ${event.exercise.name}",
                                     undoExercise = event.exercise,
-                                    undoSets = setsBefore
+                                    undoSets = undoSets
                                 )
                             )
                         }
@@ -880,9 +912,64 @@ class TrainViewModel(
                     container.setExerciseEffort(dateIso, event.exercise, event.effort)
                 }
             }
+            is TrainEvent.SetPlatesShown -> container.preferencesStore.setPlatesShown(event.exerciseId, event.shown)
+            is TrainEvent.SaveExerciseNote -> saveExerciseNote(event.exercise, event.notes.trim())
             is TrainEvent.LiveFocusChanged -> container.liveWorkout.setFocus(event.exerciseId)
             is TrainEvent.FinishLiveWorkout -> container.liveWorkout.finish(showSummary = false)
             is TrainEvent.SyncLivePlan -> syncLivePlan()
+        }
+    }
+
+    /**
+     * Marks which past ratings fell on a likely harder cycle day, so a Hard there doesn't count
+     * towards offering a lighter start. With cycle-aware training off nothing is marked.
+     */
+    private fun withCycleDays(
+        hints: Map<String, PreviousPerformanceHint>,
+        cycle: CycleInsights
+    ): Map<String, PreviousPerformanceHint> {
+        if (!cycle.enabled || cycle.periodStarts.isEmpty()) return hints
+        return hints.mapValues { (_, hint) ->
+            if (hint.recentEfforts.none { it.effort == EffortRating.HARD }) return@mapValues hint
+            hint.copy(
+                recentEfforts = hint.recentEfforts.map { past ->
+                    if (past.effort != EffortRating.HARD) past else past.copy(
+                        onHarderCycleDay = CyclePhaseEstimator.wasLikelyHarderDay(past.dateIso, cycle.periodStarts, cycle.pattern)
+                    )
+                }
+            )
+        }
+    }
+
+    /**
+     * Saves the guide's note on its own. Her sets stay exactly as they are; an entry saved as a
+     * whole (from before per-set logging) keeps its numbers too.
+     */
+    private fun saveExerciseNote(exercise: Exercise, notes: String) {
+        val dateIso = selectedDateFlow.value
+        val current = uiState.value
+        val entry = current.logEntriesByExerciseId[exercise.id]
+        if (notes == entry?.notes.orEmpty().trim() || (entry == null && notes.isBlank())) return
+        viewModelScope.launch {
+            logUnderDay(dateIso, current.selectedDayType) {
+                if (entry != null && entry.setsDetail.isEmpty() && entry.isCompleted) {
+                    container.updateExerciseMetrics(
+                        dateIso = dateIso,
+                        exercise = exercise,
+                        weightKg = entry.weightKg,
+                        completedSets = entry.completedSets,
+                        completedReps = entry.completedReps,
+                        notes = notes
+                    )
+                } else {
+                    container.updateExerciseSets(
+                        dateIso = dateIso,
+                        exercise = exercise,
+                        sets = LiveWorkoutPlanner.plannedSets(entry?.setsDetail.orEmpty(), exercise.defaultSets),
+                        notes = notes
+                    )
+                }
+            }
         }
     }
 

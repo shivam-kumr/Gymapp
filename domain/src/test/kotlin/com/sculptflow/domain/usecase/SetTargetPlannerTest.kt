@@ -22,16 +22,19 @@ class SetTargetPlannerTest {
     }
 
     @Test
-    fun `targets only ease when the feature is on and she marked it hard`() {
-        assertFalse(SetTargetPlanner.shouldEase(flexEnabled = false, effort = EffortRating.HARD))
+    fun `hard eases whether or not cycle-aware training is on`() {
+        assertTrue(SetTargetPlanner.shouldEase(flexEnabled = false, effort = EffortRating.HARD))
         assertFalse(SetTargetPlanner.shouldEase(flexEnabled = true, effort = EffortRating.RIGHT))
         assertFalse(SetTargetPlanner.shouldEase(flexEnabled = true, effort = EffortRating.EASY))
         assertFalse(SetTargetPlanner.shouldEase(flexEnabled = true, effort = null))
         assertTrue(SetTargetPlanner.shouldEase(flexEnabled = true, effort = EffortRating.HARD))
 
-        val notEased = SetTargetPlanner.targetFor(40.0, "10", 12, flexEnabled = false, effort = EffortRating.HARD)
-        assertEquals(40.0, notEased.weightKg)
-        assertFalse(notEased.isEased)
+        val eased = SetTargetPlanner.targetFor(40.0, "10", 12, flexEnabled = false, effort = EffortRating.HARD)
+        assertEquals(36.0, eased.weightKg)
+        assertTrue(eased.isEased)
+        val right = SetTargetPlanner.targetFor(40.0, "10", 12, flexEnabled = false, effort = EffortRating.RIGHT)
+        assertEquals(40.0, right.weightKg)
+        assertFalse(right.isEased)
     }
 
     @Test

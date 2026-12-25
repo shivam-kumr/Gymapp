@@ -47,7 +47,12 @@ data class UserPreferences(
      */
     val removedRoutineExercises: Set<String> = emptySet(),
     /** The day she closed the cycle note; it stays closed for the rest of that day. */
-    val cycleNoteDismissedIso: String? = null
+    val cycleNoteDismissedIso: String? = null,
+    /**
+     * Her own Plates switch per exercise id, from the guide: true shows the Plates helper, false
+     * hides it. Exercises not in here follow the equipment in their name (see PlateLoading).
+     */
+    val plateOverrides: Map<String, Boolean> = emptyMap()
 )
 
 /** Closing the cycle note hides it for the rest of that day only. */
@@ -121,7 +126,8 @@ class PreferencesStore(context: Context) {
             profilePicture = prefs.getString(KEY_PROFILE_PICTURE, null)?.takeIf(::isUsablePicture),
             profilePhotoStamp = photoStamp(),
             removedRoutineExercises = prefs.getStringSet(KEY_REMOVED_ROUTINE, null)?.toSet().orEmpty(),
-            cycleNoteDismissedIso = prefs.getString(KEY_CYCLE_NOTE_DISMISSED, null)
+            cycleNoteDismissedIso = prefs.getString(KEY_CYCLE_NOTE_DISMISSED, null),
+            plateOverrides = parsePlateOverrides(prefs.getStringSet(KEY_PLATE_OVERRIDES, null).orEmpty())
         )
     }
 
@@ -130,6 +136,33 @@ class PreferencesStore(context: Context) {
         prefs.edit().putString(KEY_CYCLE_NOTE_DISMISSED, todayIso).apply()
         _state.value = _state.value.copy(cycleNoteDismissedIso = todayIso)
     }
+
+    /** Her Plates switch for one exercise; null goes back to following its equipment. */
+    fun setPlatesShown(exerciseId: String, shown: Boolean?) {
+        if (exerciseId.isBlank() || exerciseId.contains('=')) return
+        val next = if (shown == null) _state.value.plateOverrides - exerciseId else _state.value.plateOverrides + (exerciseId to shown)
+        savePlateOverrides(next)
+    }
+
+    /** From a backup: replaces the whole list. */
+    fun setPlateOverrides(overrides: Map<String, Boolean>) {
+        savePlateOverrides(overrides.filterKeys { it.isNotBlank() && !it.contains('=') })
+    }
+
+    private fun savePlateOverrides(overrides: Map<String, Boolean>) {
+        val raw = overrides.mapTo(HashSet()) { (id, shown) -> "$id=${if (shown) "on" else "off"}" }
+        prefs.edit().putStringSet(KEY_PLATE_OVERRIDES, raw).apply()
+        _state.value = _state.value.copy(plateOverrides = overrides)
+    }
+
+    private fun parsePlateOverrides(raw: Set<String>): Map<String, Boolean> = raw.mapNotNull { item ->
+        val id = item.substringBeforeLast('=', "")
+        when (item.substringAfterLast('=', "")) {
+            "on" -> id to true
+            "off" -> id to false
+            else -> null
+        }?.takeIf { it.first.isNotBlank() }
+    }.toMap()
 
     /** Takes a built-in exercise out of [day]'s routine. Logged workouts are not touched. */
     fun removeRoutineExercise(day: WorkoutDayType, exerciseId: String) {
@@ -369,6 +402,7 @@ class PreferencesStore(context: Context) {
         private const val KEY_PROFILE_PICTURE = "profile_picture"
         private const val KEY_REMOVED_ROUTINE = "removed_routine_exercises"
         private const val KEY_CYCLE_NOTE_DISMISSED = "cycle_note_dismissed_date"
+        private const val KEY_PLATE_OVERRIDES = "plate_overrides"
 
         /** "LEGS__hip_thrust": both Legs & Peach days share the Legs routine, as routine additions do. */
         fun routineKey(day: WorkoutDayType, exerciseId: String): String {

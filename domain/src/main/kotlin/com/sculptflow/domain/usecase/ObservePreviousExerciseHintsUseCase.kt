@@ -2,6 +2,7 @@ package com.sculptflow.domain.usecase
 
 import com.sculptflow.domain.model.DailyWorkoutLog
 import com.sculptflow.domain.model.Exercise
+import com.sculptflow.domain.model.PastEffort
 import com.sculptflow.domain.model.PreviousPerformanceHint
 import com.sculptflow.domain.repository.ExerciseRepository
 import com.sculptflow.domain.repository.WorkoutLogRepository
@@ -42,13 +43,18 @@ class ObservePreviousExerciseHintsUseCase(
                     if (!hasMetrics) return@forEach
 
                     val groupId = allCatalog[entry.exerciseId]?.prGroupId ?: entry.exerciseId
-                    if (groupId !in latestByGroup) {
+                    val past = PastEffort(dateIso = dayLog.dateIso, effort = entry.effort)
+                    val existing = latestByGroup[groupId]
+                    if (existing == null) {
                         latestByGroup[groupId] = PreviousPerformanceHint(
                             prGroupId = groupId,
                             weightKg = entry.weightKg,
                             repsLabel = entry.completedReps,
-                            dateIso = dayLog.dateIso
+                            dateIso = dayLog.dateIso,
+                            recentEfforts = listOf(past)
                         )
+                    } else if (existing.recentEfforts.size < 2 && existing.recentEfforts.none { it.dateIso == dayLog.dateIso }) {
+                        latestByGroup[groupId] = existing.copy(recentEfforts = existing.recentEfforts + past)
                     }
                 }
             }

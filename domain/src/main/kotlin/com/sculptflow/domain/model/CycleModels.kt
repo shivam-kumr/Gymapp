@@ -155,6 +155,6 @@ data class CycleInsights(
 ) {
     val enabled: Boolean get() = settings.enabled
 
-    /** Targets may flex (only when she marks a lift Hard) while the feature is on. */
+    /** Cycle-aware training is on. Hard eases targets either way (see SetTargetPlanner.shouldEase). */
     val flexEnabled: Boolean get() = settings.enabled
 }
