@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,7 +72,14 @@ fun AmbientAuraBackground(
             .fillMaxSize()
             .background(baseCanvas)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // The two soft glows are drawn into a layer of their own that the GPU keeps between frames,
+        // so scrolling or ticking a set on top of them reuses the picture instead of repainting two
+        // full-screen gradients every frame. The layer is redrawn only while the day colour changes.
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        ) {
             val topAlpha = if (darkTheme) 0.28f else 0.20f
             val midTopAlpha = if (darkTheme) 0.11f else 0.08f
             val bottomAlpha = if (darkTheme) 0.20f else 0.14f

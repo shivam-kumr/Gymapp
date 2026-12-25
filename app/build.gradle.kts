@@ -85,6 +85,13 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// The domain module's models are immutable data classes, but they are compiled without the
+// Compose compiler, so Compose treated every one as unstable and redrew whole lists (every
+// exercise card when one set is ticked). This file tells it they are stable.
+composeCompiler {
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose-stability.conf"))
+}
+
 dependencies {
     implementation(project(":domain"))
 
@@ -113,6 +120,10 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     implementation(libs.coil.compose)
+
+    // Installs app/src/main/baseline-prof.txt on sideloaded builds, so dishé's own code starts
+    // precompiled instead of interpreted (the first Train day switch was the slowest frame).
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 
     // v0.9.0: home screen widget, Health Connect (read-only steps and sleep), progress photo camera.
     implementation(libs.androidx.glance.appwidget)

@@ -6,6 +6,13 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.using
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -164,16 +171,14 @@ fun ProfileSetupFlow(
             AnimatedContent(
                 targetState = step,
                 transitionSpec = {
-                    if (reducedMotion) {
-                        fadeIn(tween(SculptMotion.DURATION_INSTANT_MS)) togetherWith
-                            fadeOut(tween(SculptMotion.DURATION_INSTANT_MS))
-                    } else {
-                        val direction = if (state.forward) 1 else -1
-                        (slideInHorizontally(tween(SculptMotion.DURATION_NORMAL_MS, easing = FastOutSlowInEasing)) { it / 5 * direction } +
-                            fadeIn(tween(SculptMotion.DURATION_NORMAL_MS))) togetherWith
-                            (slideOutHorizontally(tween(SculptMotion.DURATION_EXIT_NORMAL_MS)) { -it / 6 * direction } +
-                                fadeOut(tween(SculptMotion.DURATION_EXIT_NORMAL_MS)))
-                    }
+                    (when {
+                        // Back is instant, like going back a page in a book.
+                        reducedMotion || !state.forward -> EnterTransition.None togetherWith ExitTransition.None
+                        // Next moves the whole page left in one quick, soft push; the new page's
+                        // words then rise into place (see riseIn).
+                        else -> slideInHorizontally(tween(PAGE_SLIDE_MS, easing = PageEasing)) { it } togetherWith
+                            slideOutHorizontally(tween(PAGE_SLIDE_MS, easing = PageEasing)) { -it }
+                    }) using null
                 },
                 modifier = Modifier
                     .weight(1f)
@@ -186,16 +191,11 @@ fun ProfileSetupFlow(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 24.dp)
                 ) {
-                    StepHeading(shown)
+                    val play = state.forward && !reducedMotion
+                    StepHeading(shown, play)
                     Spacer(Modifier.height(24.dp))
-                    when (shown) {
-                        ProfileSetupStep.BODY -> BodyStep(answers, onUpdate)
-                        ProfileSetupStep.WEIGHT -> WeightStep(answers, onUpdate)
-                        ProfileSetupStep.MEASUREMENTS -> MeasurementsStep(answers, onUpdate)
-                        ProfileSetupStep.GOAL -> GoalStep(answers, onUpdate)
-                        ProfileSetupStep.WEEK -> WeekStep(answers, preview, onUpdate)
-                        ProfileSetupStep.CYCLE -> CycleStep(answers, onUpdate)
-                        ProfileSetupStep.READY -> ReadyStep(answers, targets)
+                    Box(modifier = Modifier.riseIn(play, delayMs = 160, durationMs = 450, distance = 16.dp)) {
+                        StepContent(shown, answers, preview, targets, onUpdate)
                     }
                     // Room above the pinned buttons, so the last card never sits on the edge.
                     Spacer(Modifier.height(40.dp))
@@ -208,6 +208,55 @@ fun ProfileSetupFlow(
                 onNotNow = onNotNow
             )
         }
+    }
+}
+
+@Composable
+private fun StepContent(
+    step: ProfileSetupStep,
+    answers: ProfileSetupAnswers,
+    preview: Boolean,
+    targets: BodyMetabolicTargets?,
+    onUpdate: ((ProfileSetupAnswers) -> ProfileSetupAnswers) -> Unit
+) {
+    when (step) {
+        ProfileSetupStep.BODY -> BodyStep(answers, onUpdate)
+        ProfileSetupStep.WEIGHT -> WeightStep(answers, onUpdate)
+        ProfileSetupStep.MEASUREMENTS -> MeasurementsStep(answers, onUpdate)
+        ProfileSetupStep.GOAL -> GoalStep(answers, onUpdate)
+        ProfileSetupStep.WEEK -> WeekStep(answers, preview, onUpdate)
+        ProfileSetupStep.CYCLE -> CycleStep(answers, onUpdate)
+        ProfileSetupStep.READY -> ReadyStep(answers, targets)
+    }
+}
+
+// ---- Motion -----------------------------------------------------------------------------
+
+/** Next: the whole page moves over in about a fifth of a second, fast at first, soft at the end. */
+private const val PAGE_SLIDE_MS = 220
+private val PageEasing = CubicBezierEasing(0.2f, 0.85f, 0.25f, 1f)
+
+/** Words rise into place with a long, soft finish and no overshoot. */
+private val RiseEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+
+/**
+ * Fades and lifts the element into place once, when its page arrives with Next. It runs in the
+ * draw phase only (graphicsLayer), so the rise never recomposes or re-measures the page.
+ */
+@Composable
+private fun Modifier.riseIn(play: Boolean, delayMs: Int, durationMs: Int, distance: Dp = 24.dp): Modifier {
+    val progress = remember { Animatable(if (play) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (play) {
+            delay(delayMs.toLong())
+            progress.animateTo(1f, tween(durationMs, easing = RiseEasing))
+        }
+    }
+    val distancePx = with(LocalDensity.current) { distance.toPx() }
+    return this.graphicsLayer {
+        val p = progress.value
+        alpha = p
+        translationY = (1f - p) * distancePx
     }
 }
 
@@ -413,26 +462,32 @@ private fun PreviewBanner() {
 }
 
 @Composable
-private fun StepHeading(step: ProfileSetupStep) {
+private fun StepHeading(step: ProfileSetupStep, play: Boolean) {
     val copy = copyFor(step)
     val questions = ProfileSetupStep.ordered.size - 1
+    // The last page's words take a little longer, so "Here's your starting point" lands gently.
+    val rise = if (step == ProfileSetupStep.READY) 700 else 500
     Spacer(Modifier.height(20.dp))
     Text(
         text = if (step == ProfileSetupStep.READY) copy.eyebrow else "${copy.eyebrow} · ${step.ordinal + 1} of $questions",
         style = TextStyle(fontFamily = DisheBrand.Sora, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 0.4.sp),
-        color = DisheBrand.Coral
+        color = DisheBrand.Coral,
+        modifier = Modifier.riseIn(play, delayMs = 40, durationMs = rise)
     )
     Spacer(Modifier.height(10.dp))
     Text(
         text = copy.title,
         style = TitleStyle,
-        modifier = Modifier.semantics { heading() }
+        modifier = Modifier
+            .riseIn(play, delayMs = 70, durationMs = rise)
+            .semantics { heading() }
     )
     Spacer(Modifier.height(10.dp))
     Text(
         text = copy.body,
         style = MaterialTheme.typography.bodyLarge,
-        color = DisheBrand.Stone
+        color = DisheBrand.Stone,
+        modifier = Modifier.riseIn(play, delayMs = 110, durationMs = rise, distance = 18.dp)
     )
 }
 

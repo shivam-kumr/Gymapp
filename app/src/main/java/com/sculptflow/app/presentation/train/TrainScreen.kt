@@ -805,7 +805,9 @@ fun TrainScreen(
                     )
                 }
 
-                items(items = activeList, key = { it.id }) { exercise ->
+                // One content type for every exercise card: when the day changes, the new day's
+                // cards reuse the old cards' composition instead of being built from scratch.
+                items(items = activeList, key = { it.id }, contentType = { "exercise" }) { exercise ->
                     ExerciseWorkoutCard(
                         exercise = exercise,
                         logEntry = if (exercise.id in state.completedStretchIds) {
@@ -829,15 +831,18 @@ fun TrainScreen(
                         onSaveSets = { _, _ -> },
                         onStartTimer = { secs, label -> onEvent(TrainEvent.StartTimer(secs, label)) },
                         onOpenGuide = { onEvent(TrainEvent.OpenGuide(exercise)) },
+                        // No fade-out: when the day changes, the old day's cards leave at once, so
+                        // their slots are reused for the new day's cards (see contentType) and the
+                        // new list is not built on top of a list that is still fading away.
                         modifier = Modifier.animateItem(
                             fadeInSpec = SculptMotion.fastTween(reducedMotion),
-                            fadeOutSpec = SculptMotion.fastExitTween(reducedMotion),
+                            fadeOutSpec = null,
                             placementSpec = if (reducedMotion) null else SculptMotion.snappySpring()
                         )
                     )
                 }
             } else {
-                items(items = state.exercises, key = { it.id }) { exercise ->
+                items(items = state.exercises, key = { it.id }, contentType = { "exercise" }) { exercise ->
                     ExerciseWorkoutCard(
                         exercise = exercise,
                         logEntry = state.logEntriesByExerciseId[exercise.id],
@@ -862,9 +867,12 @@ fun TrainScreen(
                         onOpenSwap = if (exercise.isPrePostStretch) null else {
                             { onEvent(TrainEvent.OpenSwapSheet(exercise)) }
                         },
+                        // No fade-out: when the day changes, the old day's cards leave at once, so
+                        // their slots are reused for the new day's cards (see contentType) and the
+                        // new list is not built on top of a list that is still fading away.
                         modifier = Modifier.animateItem(
                             fadeInSpec = SculptMotion.fastTween(reducedMotion),
-                            fadeOutSpec = SculptMotion.fastExitTween(reducedMotion),
+                            fadeOutSpec = null,
                             placementSpec = if (reducedMotion) null else SculptMotion.snappySpring()
                         )
                     )

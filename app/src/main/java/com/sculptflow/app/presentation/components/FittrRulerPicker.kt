@@ -7,6 +7,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -154,7 +157,6 @@ fun CurvedMetricDialSlider(
     val reducedMotion = LocalReducedMotion.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val decaySpec = rememberSplineBasedDecay<Float>()
 
     val totalSteps = remember(minValue, maxValue, step) {
         ((maxValue - minValue) / step).roundToInt().coerceAtLeast(1)
@@ -350,14 +352,12 @@ fun CurvedMetricDialSlider(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         isDraggingOrFlinging = true
-                        val velocityTracker = VelocityTracker()
                         var lastSnappedTick = animatedStep.value.roundToInt()
 
                         try {
                             horizontalDrag(down.id) { change ->
                                 val deltaX = change.positionChange().x
                                 change.consume()
-                                velocityTracker.addPosition(change.uptimeMillis, change.position)
 
                                 val deltaSteps = -deltaX / pxPerStep
                                 val nextStep = (animatedStep.value + deltaSteps).coerceIn(
@@ -374,28 +374,10 @@ fun CurvedMetricDialSlider(
                                 }
                             }
 
-                            // Inertial Fling + Snap to exact step tick
-                            val velocityPxPerSec = velocityTracker.calculateVelocity().x
-                            val velocityStepsPerSec = (-velocityPxPerSec / pxPerStep)
+                            // Like a kitchen scale: the dial stops where she lets go and settles on
+                            // the nearest 0.1 in a short, soft move (no coasting past her number).
                             scope.launch {
                                 try {
-                                    if (!reducedMotion && abs(velocityStepsPerSec) > 3.5f) {
-                                        var previousTick = animatedStep.value.roundToInt()
-                                        animatedStep.animateDecay(
-                                            initialVelocity = velocityStepsPerSec.coerceIn(-45f, 45f),
-                                            animationSpec = decaySpec
-                                        ) {
-                                            val clamped = this.value.coerceIn(0f, totalSteps.toFloat())
-                                            val tick = clamped.roundToInt()
-                                            if (tick != previousTick) {
-                                                previousTick = tick
-                                                haptic.performHapticFeedback(
-                                                    HapticFeedbackType.TextHandleMove
-                                                )
-                                                latestOnValueChange(clampRoundValue(tick.toDouble()))
-                                            }
-                                        }
-                                    }
                                     val finalClamped = animatedStep.value
                                         .coerceIn(0f, totalSteps.toFloat())
                                         .roundToInt()
@@ -403,10 +385,7 @@ fun CurvedMetricDialSlider(
                                     if (!reducedMotion) {
                                         animatedStep.animateTo(
                                             targetValue = target,
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                                stiffness = Spring.StiffnessMediumLow
-                                            )
+                                            animationSpec = tween(durationMillis = 140, easing = GlideEasing)
                                         )
                                     } else {
                                         animatedStep.snapTo(target)
@@ -831,14 +810,24 @@ fun FittrVerticalHeightPicker(
                                 }
 
                                 val velocityY = velocityTracker.calculateVelocity().y
-                                val velStepsPerSec = velocityY / pxPerCm
                                 scope.launch {
                                     try {
-                                        if (!reducedMotion && abs(velStepsPerSec) > 3f) {
-                                            var prevTick = animatedCmOffset.value.roundToInt()
-                                            animatedCmOffset.animateDecay(
-                                                initialVelocity = velStepsPerSec.coerceIn(-40f, 40f),
-                                                animationSpec = decaySpec
+                                        // A flick glides on and settles softly on a whole cm, like a
+                                        // ruler sliding to rest (about a second for a hard flick, no bounce).
+                                        val start = animatedCmOffset.value.coerceIn(0f, totalSteps.toFloat())
+                                        val snapped = if (!reducedMotion && abs(velocityY) > MIN_FLING_PX_PER_SEC) {
+                                            flingRestTick(decaySpec, start, velocityY, pxPerCm, totalSteps)
+                                        } else {
+                                            start.roundToInt().coerceIn(0, totalSteps)
+                                        }
+                                        if (!reducedMotion) {
+                                            var prevTick = start.roundToInt()
+                                            animatedCmOffset.animateTo(
+                                                targetValue = snapped.toFloat(),
+                                                animationSpec = tween(
+                                                    durationMillis = glideDurationMs(abs(snapped - start)),
+                                                    easing = GlideEasing
+                                                )
                                             ) {
                                                 val tick = this.value.coerceIn(0f, totalSteps.toFloat()).roundToInt()
                                                 if (tick != prevTick) {
@@ -847,18 +836,6 @@ fun FittrVerticalHeightPicker(
                                                     latestOnChange((minCm + tick).coerceIn(minCm, maxCm))
                                                 }
                                             }
-                                        }
-                                        val snapped = animatedCmOffset.value
-                                            .coerceIn(0f, totalSteps.toFloat())
-                                            .roundToInt()
-                                        if (!reducedMotion) {
-                                            animatedCmOffset.animateTo(
-                                                targetValue = snapped.toFloat(),
-                                                animationSpec = spring(
-                                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                                    stiffness = Spring.StiffnessMediumLow
-                                                )
-                                            )
                                         } else {
                                             animatedCmOffset.snapTo(snapped.toFloat())
                                         }
@@ -1412,3 +1389,29 @@ internal fun formatDialDecimal(value: Double, step: Double): String {
         "%.1f".format(value)
     }
 }
+
+/** Below this a release is a drop, not a flick: the ruler just settles on the nearest tick. */
+private const val MIN_FLING_PX_PER_SEC = 250f
+
+/** Ease-out with a long, soft end: the glide starts at finger speed and never overshoots. */
+private val GlideEasing = CubicBezierEasing(0.25f, 1f, 0.5f, 1f)
+
+/**
+ * Where a flick at [velocityPxPerSec] from [startSteps] comes to rest, rounded to a whole tick.
+ * The decay is worked out in pixels (the units Android's fling physics use) and only then turned
+ * into ticks; working it out in ticks made a hard flick travel about one tick.
+ */
+internal fun flingRestTick(
+    decay: DecayAnimationSpec<Float>,
+    startSteps: Float,
+    velocityPxPerSec: Float,
+    pxPerStep: Float,
+    totalSteps: Int
+): Int {
+    val endPx = decay.calculateTargetValue(startSteps * pxPerStep, velocityPxPerSec)
+    return (endPx / pxPerStep).roundToInt().coerceIn(0, totalSteps)
+}
+
+/** Longer throws glide longer: about 0.3 s for a nudge, at most 1.1 s for a hard flick. */
+internal fun glideDurationMs(distanceSteps: Float): Int =
+    (280f + distanceSteps * 22f).roundToInt().coerceIn(280, 1100)
