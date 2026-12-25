@@ -109,24 +109,24 @@ class ProfileSetupViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     private fun acceptShownDefaults(step: ProfileSetupStep, answers: ProfileSetupAnswers): ProfileSetupAnswers = when (step) {
-        ProfileSetupStep.BODY -> {
+        ProfileSetupStep.BODY -> answers.copy(
+            heightCm = (answers.heightCm ?: ProfileSetupAnswers.DEFAULT_HEIGHT_CM)
+                .coerceIn(ProfileSetupAnswers.MIN_HEIGHT_CM, ProfileSetupAnswers.MAX_HEIGHT_CM)
+        )
+        ProfileSetupStep.BIRTHDAY -> {
             // The birthday wheel always shows a date; Next means "that's my birthday".
             val today = LocalDate.now()
             val birth = answers.birthDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 ?: ProfileSetupAnswers.defaultBirthDate(today)
-            answers.copy(
-                heightCm = (answers.heightCm ?: ProfileSetupAnswers.DEFAULT_HEIGHT_CM)
-                    .coerceIn(ProfileSetupAnswers.MIN_HEIGHT_CM, ProfileSetupAnswers.MAX_HEIGHT_CM),
-                birthDateIso = birth.toString(),
-                ageYears = ProfileSetupAnswers.ageOn(birth, today)
-            )
+            answers.copy(birthDateIso = birth.toString(), ageYears = ProfileSetupAnswers.ageOn(birth, today))
         }
         ProfileSetupStep.WEIGHT -> answers.copy(weightKg = answers.weightKg ?: ProfileSetupAnswers.DEFAULT_WEIGHT_KG)
         else -> answers
     }
 
     private fun clearStep(step: ProfileSetupStep, answers: ProfileSetupAnswers): ProfileSetupAnswers = when (step) {
-        ProfileSetupStep.BODY -> answers.copy(heightCm = null, ageYears = null, birthDateIso = null)
+        ProfileSetupStep.BODY -> answers.copy(heightCm = null)
+        ProfileSetupStep.BIRTHDAY -> answers.copy(ageYears = null, birthDateIso = null)
         ProfileSetupStep.WEIGHT -> answers.copy(weightKg = null, targetWeightKg = null)
         ProfileSetupStep.MEASUREMENTS -> answers.copy(measurementsCm = emptyMap())
         ProfileSetupStep.GOAL -> answers.copy(goalFocus = null)

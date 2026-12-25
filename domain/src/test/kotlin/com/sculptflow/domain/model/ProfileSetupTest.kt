@@ -16,14 +16,15 @@ class ProfileSetupTest {
         assertEquals(ProfileSetupStep.BODY, ProfileSetupStep.ordered.first())
         assertEquals(ProfileSetupStep.READY, ProfileSetupStep.ordered.last())
         assertNull(ProfileSetupStep.previous(ProfileSetupStep.BODY))
-        assertEquals(ProfileSetupStep.WEIGHT, ProfileSetupStep.next(ProfileSetupStep.BODY))
+        assertEquals(ProfileSetupStep.BIRTHDAY, ProfileSetupStep.next(ProfileSetupStep.BODY))
+        assertEquals(ProfileSetupStep.WEIGHT, ProfileSetupStep.next(ProfileSetupStep.BIRTHDAY))
         assertEquals(ProfileSetupStep.CYCLE, ProfileSetupStep.previous(ProfileSetupStep.READY))
         assertNull(ProfileSetupStep.next(ProfileSetupStep.READY))
     }
 
     @Test
     fun `progress fills to the end on Ready`() {
-        assertEquals(1f / 7f, ProfileSetupStep.progress(ProfileSetupStep.BODY), 0.0001f)
+        assertEquals(1f / 8f, ProfileSetupStep.progress(ProfileSetupStep.BODY), 0.0001f)
         assertEquals(1f, ProfileSetupStep.progress(ProfileSetupStep.READY), 0.0001f)
     }
 

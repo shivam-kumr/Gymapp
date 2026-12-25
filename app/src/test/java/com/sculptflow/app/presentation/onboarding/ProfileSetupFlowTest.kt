@@ -51,8 +51,10 @@ class ProfileSetupFlowTest {
     fun nextAllTheWayKeepsTheNumbersShownAndEndsInTheApp() {
         settle(1_000L)
         tap("Start your journey")
-        waitFor("know you")
-        tap("Next") // height and age as shown
+        waitFor("How tall")
+        tap("Next") // height as shown
+        waitFor("birthday?")
+        tap("Next") // birthday as shown
         waitFor("weigh today")
         tap("Next") // weight as shown
         waitFor("Your measurements")
@@ -89,11 +91,15 @@ class ProfileSetupFlowTest {
     fun backStepsThroughSetupToTheWelcomePage() {
         settle(1_000L)
         tap("Start your journey")
-        waitFor("know you")
+        waitFor("How tall")
+        tap("Next")
+        waitFor("birthday?")
         tap("Next")
         waitFor("weigh today")
         pressBack()
-        waitFor("know you")
+        waitFor("birthday?")
+        pressBack()
+        waitFor("How tall")
         pressBack()
         waitFor("Start your journey")
         assertTrue(rule.onAllNodesWithText("Restore from backup").fetchSemanticsNodes().isNotEmpty())

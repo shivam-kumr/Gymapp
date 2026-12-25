@@ -6,6 +6,8 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import com.sculptflow.app.presentation.components.OpenHeightRuler
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.graphics.TransformOrigin
 import kotlinx.coroutines.launch
@@ -110,7 +112,6 @@ import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.app.designsystem.theme.SplitAccent
 import com.sculptflow.app.designsystem.theme.sculptPressScale
 import com.sculptflow.app.presentation.components.CurvedMetricDialSlider
-import com.sculptflow.app.presentation.components.FittrVerticalHeightPicker
 import com.sculptflow.app.presentation.components.MeasurementGuideDialog
 import com.sculptflow.domain.model.ActivityLevel
 import com.sculptflow.domain.model.BodyGoalFocus
@@ -219,7 +220,7 @@ fun ProfileSetupFlow(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp)
+                        .padding(horizontal = PAGE_SIDE_PADDING)
                 ) {
                     val play = state.forward && !reducedMotion
                     StepHeading(shown, play)
@@ -252,6 +253,7 @@ private fun StepContent(
 ) {
     when (step) {
         ProfileSetupStep.BODY -> BodyStep(answers, onUpdate)
+        ProfileSetupStep.BIRTHDAY -> BirthdayStep(answers, onUpdate)
         ProfileSetupStep.WEIGHT -> WeightStep(answers, onUpdate)
         ProfileSetupStep.MEASUREMENTS -> MeasurementsStep(answers, onUpdate)
         ProfileSetupStep.GOAL -> GoalStep(answers, onUpdate, onPickAndGo)
@@ -426,8 +428,13 @@ private data class StepCopy(val eyebrow: String, val title: String, val body: St
 private fun copyFor(step: ProfileSetupStep): StepCopy = when (step) {
     ProfileSetupStep.BODY -> StepCopy(
         eyebrow = "About you",
-        title = "Let's get to\nknow you",
-        body = "Your height and birthday set your daily targets."
+        title = "How tall\nare you?",
+        body = "Your height sets your daily targets. Slide the ruler to your number."
+    )
+    ProfileSetupStep.BIRTHDAY -> StepCopy(
+        eyebrow = "About you",
+        title = "When's your\nbirthday?",
+        body = "Your age sets your daily targets, and it goes up by itself each year."
     )
     ProfileSetupStep.WEIGHT -> StepCopy(
         eyebrow = "Starting point",
@@ -798,101 +805,120 @@ private fun NoteRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text:
 
 private fun roundTenth(value: Double): Double = (value * 10.0).roundToInt() / 10.0
 
-// ---- 1. Height and age --------------------------------------------------------------------
+// ---- 1. Height --------------------------------------------------------------------------
 
 @Composable
 private fun BodyStep(answers: ProfileSetupAnswers, onUpdate: ((ProfileSetupAnswers) -> ProfileSetupAnswers) -> Unit) {
     val height = (answers.heightCm ?: ProfileSetupAnswers.DEFAULT_HEIGHT_CM)
         .coerceIn(ProfileSetupAnswers.MIN_HEIGHT_CM, ProfileSetupAnswers.MAX_HEIGHT_CM)
-    val today = remember { LocalDate.now() }
-    val birthDate = answers.birthDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        ?: ProfileSetupAnswers.defaultBirthDate(today)
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SetupCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Height",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.weight(1f)
-                    )
-                    UnitToggle(
-                        options = listOf(LengthUnit.CM to "cm", LengthUnit.IN to "ft · in"),
-                        selected = answers.lengthUnit,
-                        onSelect = { unit -> onUpdate { it.copy(lengthUnit = unit) } }
-                    )
-                }
-                FittrVerticalHeightPicker(
-                    heightCm = height,
-                    inFeetInches = answers.lengthUnit == LengthUnit.IN,
-                    onHeightCmChange = { cm -> onUpdate { it.copy(heightCm = cm) } },
-                    accentColor = DisheBrand.Coral
-                )
-            }
-        }
-        SetupCard {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Birthday",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "${ProfileSetupAnswers.ageOn(birthDate, today)} yrs",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-                        color = DisheBrand.Coral
-                    )
-                }
-                BirthdayWheel(
-                    birthDate = birthDate,
-                    today = today,
-                    onChange = { picked ->
-                        onUpdate {
-                            it.copy(birthDateIso = picked.toString(), ageYears = ProfileSetupAnswers.ageOn(picked, today))
-                        }
-                    }
-                )
-            }
-        }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        UnitToggle(
+            options = listOf(LengthUnit.CM to "cm", LengthUnit.IN to "ft · in"),
+            selected = answers.lengthUnit,
+            onSelect = { unit -> onUpdate { it.copy(lengthUnit = unit) } }
+        )
+        // Open on the page, edge to edge: the number on top, the ruler sliding under the pointer.
+        OpenHeightRuler(
+            heightCm = height,
+            inFeetInches = answers.lengthUnit == LengthUnit.IN,
+            onHeightCmChange = { cm -> onUpdate { it.copy(heightCm = cm) } },
+            minCm = ProfileSetupAnswers.MIN_HEIGHT_CM,
+            maxCm = ProfileSetupAnswers.MAX_HEIGHT_CM,
+            modifier = Modifier.bleed(PAGE_SIDE_PADDING)
+        )
     }
 }
 
-// ---- 2. Weight -----------------------------------------------------------------------------
+// ---- 2. Birthday ------------------------------------------------------------------------
+
+@Composable
+private fun BirthdayStep(answers: ProfileSetupAnswers, onUpdate: ((ProfileSetupAnswers) -> ProfileSetupAnswers) -> Unit) {
+    val today = remember { LocalDate.now() }
+    val birthDate = answers.birthDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        ?: ProfileSetupAnswers.defaultBirthDate(today)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Her age, big, updating as the wheels turn.
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "${ProfileSetupAnswers.ageOn(birthDate, today)}",
+                style = TextStyle(
+                    fontFamily = DisheBrand.Sora,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 56.sp,
+                    lineHeight = 60.sp,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = DisheBrand.Sand
+            )
+            Text(
+                text = "years",
+                style = TextStyle(fontFamily = DisheBrand.Sora, fontWeight = FontWeight.Bold, fontSize = 20.sp),
+                color = DisheBrand.Stone,
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
+        }
+        BirthdayWheel(
+            birthDate = birthDate,
+            today = today,
+            onChange = { picked ->
+                onUpdate {
+                    it.copy(birthDateIso = picked.toString(), ageYears = ProfileSetupAnswers.ageOn(picked, today))
+                }
+            }
+        )
+    }
+}
+
+// ---- 3. Weight -----------------------------------------------------------------------------
 
 @Composable
 private fun WeightStep(answers: ProfileSetupAnswers, onUpdate: ((ProfileSetupAnswers) -> ProfileSetupAnswers) -> Unit) {
     val unit = answers.weightUnit
     val kg = answers.weightKg ?: ProfileSetupAnswers.DEFAULT_WEIGHT_KG
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SetupCard {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Weight",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.weight(1f)
-                    )
-                    UnitToggle(
-                        options = WeightUnit.entries.map { it to it.label },
-                        selected = unit,
-                        onSelect = { picked -> onUpdate { it.copy(weightUnit = picked) } }
-                    )
-                }
-                CurvedMetricDialSlider(
-                    value = roundTenth(unit.fromKg(kg)),
-                    onValueChange = { shown -> onUpdate { it.copy(weightKg = roundTenth(unit.toKg(shown))) } },
-                    minValue = roundTenth(unit.fromKg(BodyMetricType.WEIGHT.minValue)),
-                    maxValue = roundTenth(unit.fromKg(BodyMetricType.WEIGHT.maxValue)),
-                    step = 0.1,
-                    unitLabel = unit.suffix,
-                    accentColor = DisheBrand.Coral
-                )
-            }
-        }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        UnitToggle(
+            options = WeightUnit.entries.map { it to it.label },
+            selected = unit,
+            onSelect = { picked -> onUpdate { it.copy(weightUnit = picked) } }
+        )
+        // Open on the page like the height ruler: no card around the dial.
+        CurvedMetricDialSlider(
+            value = roundTenth(unit.fromKg(kg)),
+            onValueChange = { shown -> onUpdate { it.copy(weightKg = roundTenth(unit.toKg(shown))) } },
+            minValue = roundTenth(unit.fromKg(BodyMetricType.WEIGHT.minValue)),
+            maxValue = roundTenth(unit.fromKg(BodyMetricType.WEIGHT.maxValue)),
+            step = 0.1,
+            unitLabel = unit.suffix,
+            accentColor = DisheBrand.Coral,
+            modifier = Modifier.bleed(PAGE_SIDE_PADDING)
+        )
         TargetWeightCard(answers, onUpdate)
         NoteRow(Icons.Rounded.Info, BodyMeasurementGuides.forType(BodyMetricType.WEIGHT).howToMeasure)
     }
+}
+
+/** The page's side padding, which an open ruler or dial reaches past to touch the screen edges. */
+private val PAGE_SIDE_PADDING = 24.dp
+
+/** Lets a child run [horizontal] past each side of its parent, so it can go edge to edge. */
+private fun Modifier.bleed(horizontal: Dp): Modifier = layout { measurable, constraints ->
+    if (!constraints.hasBoundedWidth) return@layout measurable.measure(constraints).let { p -> layout(p.width, p.height) { p.place(0, 0) } }
+    val extra = horizontal.roundToPx() * 2
+    val width = constraints.maxWidth + extra
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
 }
 
 /** Optional target weight, under today's weight; shows as a pin on the dial and chart. */

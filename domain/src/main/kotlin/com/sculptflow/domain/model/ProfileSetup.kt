@@ -14,7 +14,10 @@ import kotlin.math.roundToInt
  * way it always was.
  */
 enum class ProfileSetupStep(val shortLabel: String) {
+    /** Height, on its own page. */
     BODY("You"),
+    /** Her birthday, on its own page after height. */
+    BIRTHDAY("Birthday"),
     WEIGHT("Weight"),
     MEASUREMENTS("Measurements"),
     GOAL("Goal"),
@@ -31,7 +34,7 @@ enum class ProfileSetupStep(val shortLabel: String) {
         /** The step before [step], or null on the first one (Back goes to the welcome page). */
         fun previous(step: ProfileSetupStep): ProfileSetupStep? = ordered.getOrNull(step.ordinal - 1)
 
-        /** How far along the bar is: 1 of 7 on the first step, 7 of 7 on Ready. */
+        /** How far along the bar is: 1 of 8 on the first step, 8 of 8 on Ready. */
         fun progress(step: ProfileSetupStep): Float = (step.ordinal + 1).toFloat() / ordered.size
     }
 }
