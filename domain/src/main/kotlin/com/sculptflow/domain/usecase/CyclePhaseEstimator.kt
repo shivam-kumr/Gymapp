@@ -101,16 +101,14 @@ object CyclePhaseEstimator {
             return CycleDayNote(
                 isPersonal = true,
                 title = "Go by feel today",
-                message = "Around this point in your cycle your numbers often dip a little. " +
-                    "Today's targets can flex: mark a lift Hard and the rest of its sets ease off."
+                message = "Your numbers often dip around this day. Mark a lift Hard and its other sets ease off."
             )
         }
         if (!isGenerallyHarderDay(estimate)) return null
         return CycleDayNote(
             isPersonal = false,
             title = "Go by feel today",
-            message = "Lower energy is normal around now for a lot of people. " +
-                "Today's targets can flex: if a lift feels hard, mark it Hard and the rest of its sets ease off."
+            message = "Energy often dips around now. If a lift feels hard, mark it Hard and its other sets ease off."
         )
     }
 }

@@ -1,5 +1,8 @@
 package com.sculptflow.app.presentation.train
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import com.sculptflow.domain.model.formatRestSeconds
 import com.sculptflow.domain.model.setsRepsLabel
 import com.sculptflow.domain.model.averageReps
 import androidx.compose.ui.semantics.semantics
@@ -536,7 +539,8 @@ private fun InlineHevySetTable(
             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
         )
 
-        // Rest & Plate Calculator quick bar
+        // Rest & Plate Calculator quick bar. "Form guide" is measured first so it always reads in
+        // full; the pills share what is left and scroll sideways if they ever need more room.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -544,6 +548,13 @@ private fun InlineHevySetTable(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+          Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
             val restSecs = exercise.defaultRestSeconds.takeIf { it > 0 } ?: 90
             Surface(
                 shape = SculptShapes.PillRadius,
@@ -565,7 +576,7 @@ private fun InlineHevySetTable(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "Rest: ${restSecs}s",
+                        text = "Rest: ${formatRestSeconds(restSecs)}",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -630,12 +641,14 @@ private fun InlineHevySetTable(
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+          }
 
             Text(
                 text = "Form guide",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = accentColor.asText(),
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .clip(SculptShapes.InnerThumbRadius)
                     .clickable(onClick = onOpenGuide)

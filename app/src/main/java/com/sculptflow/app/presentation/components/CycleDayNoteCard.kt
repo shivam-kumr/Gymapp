@@ -1,5 +1,9 @@
 package com.sculptflow.app.presentation.components
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,7 +36,9 @@ import com.sculptflow.domain.model.CycleDayNote
 fun CycleDayNoteCard(
     note: CycleDayNote,
     modifier: Modifier = Modifier,
-    compact: Boolean = false
+    compact: Boolean = false,
+    /** Shows a small X at the top right; the screen remembers that she closed it. */
+    onDismiss: (() -> Unit)? = null
 ) {
     val darkTheme = LocalDarkTheme.current
     val tint = SculptPalette.GluteRose
@@ -43,7 +49,7 @@ fun CycleDayNoteCard(
     ) {
         if (compact) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.padding(start = 14.dp, end = if (onDismiss != null) 2.dp else 14.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Rounded.Spa, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
@@ -51,17 +57,40 @@ fun CycleDayNoteCard(
                 Text(
                     text = "${note.title} · targets can flex",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 4.dp)
                 )
+                if (onDismiss != null) CloseNoteButton(onDismiss)
             }
         } else {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier.padding(
+                    start = 16.dp,
+                    end = if (onDismiss != null) 4.dp else 16.dp,
+                    top = if (onDismiss != null) 4.dp else 14.dp,
+                    bottom = 14.dp
+                ),
                 verticalAlignment = Alignment.Top
             ) {
-                Icon(Icons.Rounded.Spa, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                Icon(
+                    Icons.Rounded.Spa,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier
+                        .padding(top = if (onDismiss != null) 12.dp else 0.dp)
+                        .size(20.dp)
+                )
                 Spacer(modifier = Modifier.width(12.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(top = if (onDismiss != null) 10.dp else 0.dp)
+                ) {
                     Text(
                         text = note.title,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -69,11 +98,25 @@ fun CycleDayNoteCard(
                     )
                     Text(
                         text = note.message,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                if (onDismiss != null) CloseNoteButton(onDismiss)
             }
         }
+    }
+}
+
+/** A small X with a full-size touch target. */
+@Composable
+private fun CloseNoteButton(onDismiss: () -> Unit) {
+    IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
+        Icon(
+            imageVector = Icons.Rounded.Close,
+            contentDescription = "Close this note",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }

@@ -45,8 +45,13 @@ data class UserPreferences(
      * Built-in exercises she took out of a day's routine, as "DAY__exerciseId" (Legs for both
      * Legs & Peach days). Only the plan changes: her logged history for them stays.
      */
-    val removedRoutineExercises: Set<String> = emptySet()
+    val removedRoutineExercises: Set<String> = emptySet(),
+    /** The day she closed the cycle note; it stays closed for the rest of that day. */
+    val cycleNoteDismissedIso: String? = null
 )
+
+/** Closing the cycle note hides it for the rest of that day only. */
+const val CYCLE_NOTE_QUIET_DAYS = 1L
 
 const val PROFILE_PHOTO = "photo"
 const val PROFILE_AVATAR_PREFIX = "avatar:"
@@ -115,8 +120,15 @@ class PreferencesStore(context: Context) {
             batteryPromptDismissed = prefs.getBoolean(KEY_BATTERY_PROMPT_DISMISSED, false),
             profilePicture = prefs.getString(KEY_PROFILE_PICTURE, null)?.takeIf(::isUsablePicture),
             profilePhotoStamp = photoStamp(),
-            removedRoutineExercises = prefs.getStringSet(KEY_REMOVED_ROUTINE, null)?.toSet().orEmpty()
+            removedRoutineExercises = prefs.getStringSet(KEY_REMOVED_ROUTINE, null)?.toSet().orEmpty(),
+            cycleNoteDismissedIso = prefs.getString(KEY_CYCLE_NOTE_DISMISSED, null)
         )
+    }
+
+    /** She closed today's cycle note with its X. */
+    fun dismissCycleNote(todayIso: String) {
+        prefs.edit().putString(KEY_CYCLE_NOTE_DISMISSED, todayIso).apply()
+        _state.value = _state.value.copy(cycleNoteDismissedIso = todayIso)
     }
 
     /** Takes a built-in exercise out of [day]'s routine. Logged workouts are not touched. */
@@ -356,6 +368,7 @@ class PreferencesStore(context: Context) {
         private const val KEY_BATTERY_PROMPT_DISMISSED = "battery_prompt_dismissed"
         private const val KEY_PROFILE_PICTURE = "profile_picture"
         private const val KEY_REMOVED_ROUTINE = "removed_routine_exercises"
+        private const val KEY_CYCLE_NOTE_DISMISSED = "cycle_note_dismissed_date"
 
         /** "LEGS__hip_thrust": both Legs & Peach days share the Legs routine, as routine additions do. */
         fun routineKey(day: WorkoutDayType, exerciseId: String): String {

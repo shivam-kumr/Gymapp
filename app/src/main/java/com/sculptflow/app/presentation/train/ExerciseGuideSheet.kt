@@ -1,5 +1,7 @@
 package com.sculptflow.app.presentation.train
 
+import com.sculptflow.app.designsystem.components.repeatingClickable
+import com.sculptflow.domain.model.formatRestSeconds
 import com.sculptflow.app.designsystem.theme.SculptText
 import com.sculptflow.domain.model.WeightUnit
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -613,72 +615,9 @@ fun ExerciseGuideSheet(
                         }
                     }
 
-                    if (isLibraryBrowseMode && onAddToRoutine != null) {
-                if (exercise.guidance.isNotBlank() || exercise.formCues.isNotEmpty()) {
-                    Surface(
-                        shape = SculptShapes.RowRadius,
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "How to perform",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = accent.text
-                            )
-                            if (exercise.guidance.isNotBlank()) {
-                                Text(
-                                    text = exercise.guidance,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            exercise.formCues.forEach { cue ->
-                                Text(
-                                    text = "• $cue",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-                Button(
-                    onClick = onAddToRoutine,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = accent.primary,
-                        contentColor = accent.onPrimary
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                ) {
-                    Icon(
-                        imageVector = if (addedInDays.isNotEmpty()) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (addedInDays.isNotEmpty()) "Manage in routines (${addedInDays.size})" else "Add to routine",
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-                if (addedInDays.isNotEmpty()) {
-                    Text(
-                        text = "Already added in: ${addedInDays.joinToString(", ") { it.label }}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = accent.text
-                    )
-                }
-            } else if (!exercise.isPrePostStretch) {
+                    // In the library the "How to perform" card and "Add to routine" come further down,
+                    // once; this row only adds the timer when she's training.
+                    if (!(isLibraryBrowseMode && onAddToRoutine != null) && !exercise.isPrePostStretch) {
                         OutlinedButton(
                             onClick = {
                                 if (isCardio) {
@@ -699,7 +638,7 @@ fun ExerciseGuideSheet(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (isCardio) "Start ${durationMinutes}m" else "Rest ${exercise.defaultRestSeconds}s",
+                                text = if (isCardio) "Start ${durationMinutes}m" else "Rest ${formatRestSeconds(exercise.defaultRestSeconds)}",
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -1280,7 +1219,8 @@ private fun SheetStepButton(
             .sculptPressScale(interaction, 0.92f)
             .height(44.dp)
             .clip(SculptShapes.InnerThumbRadius)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            // Held down, it keeps stepping and speeds up.
+            .repeatingClickable(interactionSource = interaction, onStep = onClick),
         shape = SculptShapes.InnerThumbRadius,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)

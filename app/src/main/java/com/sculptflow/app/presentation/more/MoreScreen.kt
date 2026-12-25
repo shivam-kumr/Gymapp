@@ -22,6 +22,13 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import com.sculptflow.domain.model.formatRestSeconds
+import kotlinx.coroutines.delay
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.TimePicker
+import com.sculptflow.domain.model.clampReminderMinutes
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.material.icons.rounded.Edit
 import com.sculptflow.app.presentation.components.ProfilePictureImage
@@ -37,6 +44,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.sculptflow.app.designsystem.components.repeatingClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -118,7 +126,6 @@ import com.sculptflow.app.designsystem.theme.asText
 import com.sculptflow.app.designsystem.theme.LocalDarkTheme
 import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
-import com.sculptflow.app.designsystem.theme.RollingNumericContent
 import com.sculptflow.app.designsystem.theme.SculptMotion
 import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
@@ -465,6 +472,14 @@ fun MoreScreen(
             SettingsSectionBlock(title = "Workout") {
                 // Hevy-clean 1-line Default Rest Timer row (tappable to reveal stepper cleanly below — NEVER wraps label)
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    // Changes show at once while she taps or holds; they save a moment after she stops.
+                    var restSecs by remember(state.defaultRestSeconds) { mutableIntStateOf(state.defaultRestSeconds) }
+                    LaunchedEffect(restSecs) {
+                        val saved = state.defaultRestSeconds
+                        if (restSecs == saved) return@LaunchedEffect
+                        delay(SAVE_AFTER_MS)
+                        onEvent(MoreEvent.AdjustDefaultRest(restSecs - saved))
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -486,23 +501,18 @@ fun MoreScreen(
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        RollingNumericContent(
-                            targetState = state.defaultRestSeconds,
-                            label = "moreDefaultRestSec",
-                            ascendingByComparison = { o, n -> n >= o }
-                        ) { secs ->
-                            Text(
-                                text = "${secs}s",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = accent.text,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+                        // Seconds up to 90, minutes after ("2 min"). Never clipped: the row keeps its full width.
+                        Text(
+                            text = formatRestSeconds(restSecs),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = accent.text,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                         Spacer(modifier = Modifier.width(4.dp))
                         val restChevronRotation by animateFloatAsState(
                             targetValue = if (showRestEditor) 180f else 0f,
@@ -524,62 +534,68 @@ fun MoreScreen(
                         enter = SculptMotion.expandRevealEnter(reducedMotion),
                         exit = SculptMotion.expandRevealExit(reducedMotion)
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 46.dp, end = 14.dp, bottom = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            StepMiniPill("-15s", modifier = Modifier.weight(1f)) {
-                                onEvent(MoreEvent.AdjustDefaultRest(-15))
-                            }
-                            listOf(60, 90, 120).forEach { preset ->
-                                val isPreset = state.defaultRestSeconds == preset
-                                val presetInteraction = remember(preset) { MutableInteractionSource() }
-                                val presetBg by animateColorAsState(
-                                    targetValue = if (isPreset) accent.softContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                    animationSpec = SculptMotion.fastTween(reducedMotion),
-                                    label = "restPresetBg"
+                            // − and + step 15 s and speed up while held; the value saves once she lets go.
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                StepMiniPill("−15s", modifier = Modifier.width(76.dp)) {
+                                    restSecs = (restSecs - 15).coerceIn(30, 240)
+                                }
+                                Text(
+                                    text = formatRestSeconds(restSecs),
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = accent.text,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                val presetBorder by animateColorAsState(
-                                    targetValue = if (isPreset) accent.primary else Color.Transparent,
-                                    animationSpec = SculptMotion.fastTween(reducedMotion),
-                                    label = "restPresetBorder"
-                                )
-                                val presetFg by animateColorAsState(
-                                    targetValue = if (isPreset) accent.text else MaterialTheme.colorScheme.onSurface,
-                                    animationSpec = SculptMotion.fastTween(reducedMotion),
-                                    label = "restPresetFg"
-                                )
-                                Surface(
-                                    shape = SculptShapes.PillRadius,
-                                    color = presetBg,
-                                    border = BorderStroke(1.dp, presetBorder),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .sculptPressScale(presetInteraction, 0.94f)
-                                        .height(44.dp)
-                                        .clip(SculptShapes.PillRadius)
-                                        .clickable(interactionSource = presetInteraction, indication = null) {
-                                            val delta = preset - state.defaultRestSeconds
-                                            if (delta != 0) onEvent(MoreEvent.AdjustDefaultRest(delta))
-                                        }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = "${preset}s",
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = presetFg,
-                                            maxLines = 1
-                                        )
-                                    }
+                                StepMiniPill("+15s", modifier = Modifier.width(76.dp)) {
+                                    restSecs = (restSecs + 15).coerceIn(30, 240)
                                 }
                             }
-                            StepMiniPill("+15s", modifier = Modifier.weight(1f)) {
-                                onEvent(MoreEvent.AdjustDefaultRest(15))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(60, 90, 120, 180).forEach { preset ->
+                                    val isPreset = restSecs == preset
+                                    val presetInteraction = remember(preset) { MutableInteractionSource() }
+                                    Surface(
+                                        shape = SculptShapes.PillRadius,
+                                        color = if (isPreset) accent.softContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                        border = BorderStroke(1.dp, if (isPreset) accent.primary else Color.Transparent),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .sculptPressScale(presetInteraction, 0.94f)
+                                            .height(44.dp)
+                                            .clip(SculptShapes.PillRadius)
+                                            .clickable(interactionSource = presetInteraction, indication = null) {
+                                                restSecs = preset
+                                            }
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = formatRestSeconds(preset),
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = if (isPreset) accent.text else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -718,6 +734,27 @@ fun MoreScreen(
                     enter = SculptMotion.expandRevealEnter(reducedMotion),
                     exit = SculptMotion.expandRevealExit(reducedMotion)
                 ) {
+                    // Any time she likes: tap the time for a clock, or step 5 minutes (faster while held).
+                    var reminderMins by remember(state.gymReminderHour, state.gymReminderMinute) {
+                        mutableIntStateOf(state.gymReminderHour * 60 + state.gymReminderMinute)
+                    }
+                    var showTimePicker by remember { mutableStateOf(false) }
+                    fun saveReminder(totalMins: Int) {
+                        val clamped = clampReminderMinutes(totalMins)
+                        onEvent(
+                            MoreEvent.SetReminderConfig(
+                                gymReminderEnabled = state.gymReminderEnabled,
+                                hour = clamped / 60,
+                                minute = clamped % 60,
+                                streakSaverEnabled = state.streakSaverEnabled
+                            )
+                        )
+                    }
+                    LaunchedEffect(reminderMins) {
+                        if (reminderMins == state.gymReminderHour * 60 + state.gymReminderMinute) return@LaunchedEffect
+                        delay(SAVE_AFTER_MS)
+                        saveReminder(reminderMins)
+                    }
                     Column(modifier = Modifier.fillMaxWidth()) {
                         SettingsRowHairline()
                         Row(
@@ -727,20 +764,11 @@ fun MoreScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            StepMiniPill("-30m", modifier = Modifier.weight(1f)) {
-                                val totalMins = (state.gymReminderHour * 60 + state.gymReminderMinute - 30)
-                                    .coerceIn(5 * 60, 22 * 60)
-                                onEvent(
-                                    MoreEvent.SetReminderConfig(
-                                        gymReminderEnabled = state.gymReminderEnabled,
-                                        hour = totalMins / 60,
-                                        minute = totalMins % 60,
-                                        streakSaverEnabled = state.streakSaverEnabled
-                                    )
-                                )
+                            StepMiniPill("−5m", modifier = Modifier.width(72.dp)) {
+                                reminderMins = clampReminderMinutes(reminderMins - 5)
                             }
                             Text(
-                                text = formatReminderTime(state.gymReminderHour, state.gymReminderMinute),
+                                text = formatReminderTime(reminderMins / 60, reminderMins % 60),
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum"
@@ -749,21 +777,34 @@ fun MoreScreen(
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier.weight(1.2f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(SculptShapes.PillRadius)
+                                    .clickable(role = Role.Button, onClickLabel = "Pick a time") { showTimePicker = true }
+                                    .heightIn(min = 44.dp)
+                                    .wrapContentHeight(Alignment.CenterVertically)
                             )
-                            StepMiniPill("+30m", modifier = Modifier.weight(1f)) {
-                                val totalMins = (state.gymReminderHour * 60 + state.gymReminderMinute + 30)
-                                    .coerceIn(5 * 60, 22 * 60)
-                                onEvent(
-                                    MoreEvent.SetReminderConfig(
-                                        gymReminderEnabled = state.gymReminderEnabled,
-                                        hour = totalMins / 60,
-                                        minute = totalMins % 60,
-                                        streakSaverEnabled = state.streakSaverEnabled
-                                    )
-                                )
+                            StepMiniPill("+5m", modifier = Modifier.width(72.dp)) {
+                                reminderMins = clampReminderMinutes(reminderMins + 5)
                             }
                         }
+                        Text(
+                            text = "Tap the time to pick any minute, from 5:00 AM to 10:59 PM.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                        )
+                    }
+                    if (showTimePicker) {
+                        ReminderTimePickerDialog(
+                            hour = reminderMins / 60,
+                            minute = reminderMins % 60,
+                            onPick = { h, m ->
+                                showTimePicker = false
+                                reminderMins = clampReminderMinutes(h * 60 + m)
+                            },
+                            onDismiss = { showTimePicker = false }
+                        )
                     }
                 }
 
@@ -1385,7 +1426,8 @@ private fun StepMiniPill(
             .height(44.dp)
             .widthIn(min = 44.dp)
             .clip(SculptShapes.PillRadius)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            // Held down, it keeps stepping and speeds up.
+            .repeatingClickable(interactionSource = interaction, onStep = onClick),
         shape = SculptShapes.PillRadius,
         color = MaterialTheme.colorScheme.surfaceVariant
     ) {
@@ -1401,6 +1443,34 @@ private fun StepMiniPill(
         }
     }
 }
+
+/** The phone's own clock face for the gym reminder; times outside 5:00 to 22:59 move to the nearest end. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReminderTimePickerDialog(hour: Int, minute: Int, onPick: (Int, Int) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val pickerState = rememberTimePickerState(
+        initialHour = hour,
+        initialMinute = minute,
+        is24Hour = android.text.format.DateFormat.is24HourFormat(context)
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Daily gym reminder") },
+        text = {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state = pickerState) }
+        },
+        confirmButton = {
+            TextButton(onClick = { onPick(pickerState.hour, pickerState.minute) }) { Text("Set") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.padding(horizontal = 16.dp)
+    )
+}
+
+/** Steppers in More save this long after the last step, so holding + doesn't save 28 times a second. */
+private const val SAVE_AFTER_MS = 450L
 
 private fun formatReminderTime(hour24: Int, minute: Int): String {
     val amPm = if (hour24 >= 12) "PM" else "AM"

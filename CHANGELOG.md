@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.2 — Steppers that behave like every other app, and small fixes
+
+### Changed
+- **Every + and − in dishé now repeats while held**, faster the longer it is held, and a quick tap is still one step. It is one shared behaviour (`repeatingClickable` / `HoldStepButton`), used in setup, the weight dial and height ruler buttons, goal targets, the live workout steppers, the form guide's sets, reps and weight buttons, water, stretch hold times, and More (rest timer, reminder time, height and age). A tap counts when the finger lifts, so starting a scroll on a button does nothing.
+- **Daily gym reminder at any time.** Tap the time in More › Reminders to pick any minute on the phone's clock (5:00 AM to 10:59 PM), or step 5 minutes with − and +. Setup's reminder steps 5 minutes too. Changes save a moment after the last step.
+- **Rest times read in minutes after 90 s** ("2 min", "1:45 min") in More, on Train, in the form guide and in the live workout.
+- **Shorter cycle note** ("Energy often dips around now. If a lift feels hard, mark it Hard and its other sets ease off.") with a small **X** at the top right. Closing it hides it for the rest of the day.
+
+### Fixed
+- **More › Default rest timer** no longer cuts off the value. The editor is now − 15s, the time, + 15s, with 60s, 90s, 2 min and 3 min below.
+- **Form library:** "How to perform" and "Add to routine" showed twice when opening an exercise from the library. They show once.
+- **Sets open on an exercise card:** "Form guide" always reads in full; the Rest, Plates and Swap pills share the rest of the row.
+
 ## 1.2.1 — Fixes after her first look at 1.2.0
 
 ### New
