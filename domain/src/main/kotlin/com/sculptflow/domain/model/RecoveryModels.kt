@@ -5,7 +5,11 @@ data class DailyActivity(
     val dateIso: String,
     val steps: Long? = null,
     /** Sleep that ended on this day's morning, in minutes. */
-    val sleepMinutes: Int? = null
+    val sleepMinutes: Int? = null,
+    /** Resting heart rate a watch or ring saved for this day, beats a minute. */
+    val restingHeartRateBpm: Int? = null,
+    /** Heart rate variability (RMSSD) for this day, in milliseconds. */
+    val hrvMs: Int? = null
 )
 
 /** What the Body tab and Train show about her recovery. Only filled when she has connected. */
@@ -18,11 +22,27 @@ data class RecoverySummary(
     /** Oldest first, 7 days ending today. */
     val days: List<DailyActivity> = emptyList(),
     /** A soft, optional line for a short night. Never a rule and never shown on the widget. */
-    val note: String? = null
+    val note: String? = null,
+    val restingHeartRateToday: Int? = null,
+    val restingHeartRateAverage: Int? = null,
+    val hrvToday: Int? = null,
+    val hrvAverage: Int? = null
 ) {
     val hasAnyData: Boolean
-        get() = days.any { it.steps != null || it.sleepMinutes != null }
+        get() = days.any { it.steps != null || it.sleepMinutes != null } ||
+            restingHeartRateToday != null || hrvToday != null
+
+    val hasHeartData: Boolean
+        get() = restingHeartRateToday != null || hrvToday != null
 }
+
+/** The newest weight her scale saved in Health Connect. */
+data class ScaleWeight(
+    val weightKg: Double,
+    /** The day it was measured, in her time zone. */
+    val dateIso: String,
+    val measuredAtEpochMs: Long
+)
 
 enum class HealthConnectStatus {
     /** Health Connect isn't on this phone (or the Android version is too old). */

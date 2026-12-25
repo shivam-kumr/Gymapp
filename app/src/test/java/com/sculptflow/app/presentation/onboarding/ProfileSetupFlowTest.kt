@@ -58,8 +58,7 @@ class ProfileSetupFlowTest {
         waitFor("Your measurements")
         tap("Next") // none added
         waitFor("working towards")
-        tap("Build glutes and strength")
-        tap("Next")
+        tap("Build glutes and strength") // a goal card moves on by itself
         waitFor("How often do")
         tap("3 to 5 workouts a week")
         tap("Next")
@@ -81,6 +80,7 @@ class ProfileSetupFlowTest {
         val prefs = container.preferencesStore.state.value
         assertEquals(163.0, prefs.userHeightCm!!, 0.01)
         assertEquals(24, prefs.userAgeYears)
+        assertTrue(prefs.userBirthDateIso!!.endsWith("-10-12"))
         assertEquals(58.0, runBlocking { container.bodyMetricsRepository.getAllMetricsOnce() }.single().weightKg!!, 0.01)
         assertTrue(prefs.hasSeenWelcome)
     }

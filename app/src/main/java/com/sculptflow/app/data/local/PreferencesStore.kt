@@ -21,6 +21,8 @@ data class UserPreferences(
     val metricGoals: Map<BodyMetricType, Double?> = emptyMap(),
     val userHeightCm: Double? = null,
     val userAgeYears: Int? = null,
+    /** Her birthday, when she gave one; [userAgeYears] then follows it and grows on her birthday. */
+    val userBirthDateIso: String? = null,
     val activityLevel: ActivityLevel = ActivityLevel.MODERATE,
     val goalFocus: BodyGoalFocus = BodyGoalFocus.MAINTAIN,
     val weightUnit: WeightUnit = WeightUnit.KG,
@@ -58,7 +60,10 @@ class PreferencesStore(context: Context) {
         val hydrationVal = if (savedHydrationDate == todayIso) {
             prefs.getInt(KEY_HYDRATION_ML, 0).coerceIn(0, 6000)
         } else 0
-        val ageVal = prefs.getInt(KEY_AGE_YEARS, -1).takeIf { it in 15..85 }
+        val birthDate = prefs.getString(KEY_BIRTH_DATE, null)
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?.takeIf { ageFrom(it) in 15..85 }
+        val ageVal = birthDate?.let(::ageFrom) ?: prefs.getInt(KEY_AGE_YEARS, -1).takeIf { it in 15..85 }
         return UserPreferences(
             themeMode = runCatching {
                 AppThemeMode.valueOf(
@@ -72,6 +77,7 @@ class PreferencesStore(context: Context) {
             metricGoals = goals,
             userHeightCm = heightRaw,
             userAgeYears = ageVal,
+            userBirthDateIso = birthDate?.toString(),
             activityLevel = runCatching {
                 ActivityLevel.valueOf(prefs.getString(KEY_ACTIVITY_LEVEL, ActivityLevel.MODERATE.name) ?: ActivityLevel.MODERATE.name)
             }.getOrDefault(ActivityLevel.MODERATE),
@@ -170,15 +176,37 @@ class PreferencesStore(context: Context) {
         val validAge = ageYears?.takeIf { it in 15..85 }
         val editor = prefs.edit()
         if (validAge == null) editor.remove(KEY_AGE_YEARS) else editor.putInt(KEY_AGE_YEARS, validAge)
+        // An age set by hand that doesn't match her saved birthday wins over the birthday.
+        val birth = _state.value.userBirthDateIso
+        val keepBirth = birth != null && validAge != null &&
+            runCatching { ageFrom(LocalDate.parse(birth)) }.getOrNull() == validAge
+        if (!keepBirth) editor.remove(KEY_BIRTH_DATE)
         editor.putString(KEY_ACTIVITY_LEVEL, activityLevel.name)
         editor.putString(KEY_GOAL_FOCUS, goalFocus.name)
         editor.apply()
         _state.value = _state.value.copy(
             userAgeYears = validAge,
+            userBirthDateIso = if (keepBirth) birth else null,
             activityLevel = activityLevel,
             goalFocus = goalFocus
         )
     }
+
+    /** Saves her birthday and the age it gives today; null forgets the birthday and keeps the age. */
+    fun setUserBirthDate(birthDateIso: String?) {
+        val birth = birthDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.takeIf { ageFrom(it) in 15..85 }
+        val editor = prefs.edit()
+        if (birth == null) {
+            editor.remove(KEY_BIRTH_DATE).apply()
+            _state.value = _state.value.copy(userBirthDateIso = null)
+            return
+        }
+        val age = ageFrom(birth)
+        editor.putString(KEY_BIRTH_DATE, birth.toString()).putInt(KEY_AGE_YEARS, age).apply()
+        _state.value = _state.value.copy(userBirthDateIso = birth.toString(), userAgeYears = age)
+    }
+
+    private fun ageFrom(birth: LocalDate): Int = java.time.Period.between(birth, LocalDate.now()).years
 
     /** Resets the in-memory water counter when the calendar day has changed since it was read. */
     fun rolloverHydrationIfNewDay() {
@@ -246,6 +274,7 @@ class PreferencesStore(context: Context) {
         private const val KEY_KEEP_AWAKE = "keep_screen_awake"
         private const val KEY_HEIGHT_CM = "user_height_cm"
         private const val KEY_AGE_YEARS = "user_age_years"
+        private const val KEY_BIRTH_DATE = "user_birth_date"
         private const val KEY_ACTIVITY_LEVEL = "user_activity_level"
         private const val KEY_GOAL_FOCUS = "user_goal_focus"
         private const val KEY_WEIGHT_UNIT = "weight_unit"

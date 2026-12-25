@@ -11,6 +11,9 @@ object RecoverySummarizer {
     /** A night this much shorter than her own average (and under 6 h) gets the soft note. */
     private const val SHORT_NIGHT_MINUTES = 6 * 60
     private const val SHORT_VS_AVERAGE_MINUTES = 60
+    /** Resting heart rate this many beats over her usual, or HRV under this share of it, gets the soft note. */
+    private const val HIGH_RESTING_BPM = 5
+    private const val LOW_HRV_SHARE = 0.8
 
     fun summarize(days: List<DailyActivity>, today: LocalDate): RecoverySummary {
         val byDate = days.associateBy { it.dateIso }
@@ -31,12 +34,25 @@ object RecoverySummarizer {
         val sleepAverage = sleepValues.takeIf { it.size >= 2 }?.average()?.roundToInt()
         val stepsAverage = stepValues.takeIf { it.size >= 2 }?.average()?.roundToLong()
 
+        // Heart: this morning's value (or yesterday's, as a watch can save it late) against the
+        // days before it. Needs three earlier days to say anything about "usual".
+        val restingToday = todayEntry.restingHeartRateBpm ?: yesterday.restingHeartRateBpm
+        val hrvToday = todayEntry.hrvMs ?: yesterday.hrvMs
+        val heartPast = if (todayEntry.restingHeartRateBpm != null || todayEntry.hrvMs != null) pastDays else pastDays.dropLast(1)
+        val restingAverage = heartPast.mapNotNull { it.restingHeartRateBpm }.takeIf { it.size >= 3 }?.average()?.roundToInt()
+        val hrvAverage = heartPast.mapNotNull { it.hrvMs }.takeIf { it.size >= 3 }?.average()?.roundToInt()
+        val heartWorkingHarder =
+            (restingToday != null && restingAverage != null && restingToday - restingAverage >= HIGH_RESTING_BPM) ||
+                (hrvToday != null && hrvAverage != null && hrvToday <= hrvAverage * LOW_HRV_SHARE)
+
         val note = if (
             lastNight != null &&
             lastNight < SHORT_NIGHT_MINUTES &&
             (sleepAverage == null || sleepAverage - lastNight >= SHORT_VS_AVERAGE_MINUTES)
         ) {
             "Short night. Go by feel today; it's fine to keep a set or two in reserve."
+        } else if (heartWorkingHarder) {
+            "Your heart is working a little harder than usual today. A lighter session is a fine choice."
         } else {
             null
         }
@@ -47,7 +63,11 @@ object RecoverySummarizer {
             stepsToday = todayEntry.steps,
             stepsAverage = stepsAverage,
             days = week,
-            note = note
+            note = note,
+            restingHeartRateToday = restingToday,
+            restingHeartRateAverage = restingAverage,
+            hrvToday = hrvToday,
+            hrvAverage = hrvAverage
         )
     }
 

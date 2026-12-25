@@ -12,6 +12,12 @@
 ### Changed
 - The kg / lbs choice moved from the last tour page into setup (weight step), next to the weight dial.
 
+### From Fittr's feel, in dishé's design
+- **Body fat trend.** The body fat card on Progress (worked out from height, waist, hips and neck) now shows how it moved since her first estimate ("−1.2% since 12 Nov") and a small trend line. A check-in that only re-measures the waist still counts; the other two carry over from her last check-in. The Ready page in setup shows the estimate too when she gave all three.
+- **Scale and heart from Health Connect.** Optional, asked beside steps and sleep (or with **Add scale and heart** in More › Health Connect when already connected). Body check-in offers the weight her scale saved that day ("From your scale: 58.4 kg · Use"). The recovery card on Progress adds resting heart rate and HRV next to her usual, with a soft note when her heart is working harder than usual. Read only, kept on the phone, never in backups.
+- **Setup polish.** Picking a goal moves on by itself, and so does "No, thanks" on cycle-aware training. Age is now a birthday wheel (day, month, year) that starts on her birthday, and her age then grows by itself every year. A short "Putting your plan together" moment comes before the Ready page (tap to skip). The welcome page's second line takes turns with a few short lines.
+- Target weight moved from the Goal page to the Weight page, under today's weight, so the Goal page is one tap.
+
 ### Smoother
 - **Setup moves like a page turn.** Next pushes the whole page left in about a fifth of a second; the new page's words then rise into place (the Ready page a little slower). Back is instant.
 - **The height ruler glides after a flick** for up to about a second and settles exactly on a whole cm, with a tick on each cm and no bounce. Before, a hard flick moved it about one cm. Also in Body check-in.

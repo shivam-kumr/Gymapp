@@ -56,6 +56,8 @@ data class ProfileSetupAnswers(
     val lengthUnit: LengthUnit = LengthUnit.CM,
     val heightCm: Double? = null,
     val ageYears: Int? = null,
+    /** Her birthday from the wheel; when set, [ageYears] is worked out from it (and grows each year). */
+    val birthDateIso: String? = null,
     val weightKg: Double? = null,
     val measurementsCm: Map<BodyMetricType, Double> = emptyMap(),
     val goalFocus: BodyGoalFocus? = null,
@@ -79,9 +81,13 @@ data class ProfileSetupAnswers(
         val periodStart = lastPeriodStartIso
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             ?.takeIf { !it.isAfter(today) && !it.isBefore(today.minusDays(MAX_PERIOD_LOOKBACK_DAYS)) }
+        val birth = birthDateIso
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?.takeIf { ageOn(it, today) in MIN_AGE..MAX_AGE }
         return copy(
             heightCm = heightCm?.let(::roundTenth)?.takeIf { it in MIN_HEIGHT_CM..MAX_HEIGHT_CM },
-            ageYears = ageYears?.takeIf { it in MIN_AGE..MAX_AGE },
+            ageYears = birth?.let { ageOn(it, today) } ?: ageYears?.takeIf { it in MIN_AGE..MAX_AGE },
+            birthDateIso = birth?.toString(),
             weightKg = weightKg?.let(::roundTenth)?.takeIf { it in WEIGHT_RANGE },
             measurementsCm = cleanMeasurements,
             targetWeightKg = targetWeightKg?.let(::roundTenth)?.takeIf { it in WEIGHT_RANGE },
@@ -117,18 +123,32 @@ data class ProfileSetupAnswers(
             goalFocus != null || targetWeightKg != null || activityLevel != null || reminder != null ||
             cycleAware != null
 
+    /** Her body fat % from height, waist, hips and neck, when she gave all four. */
+    fun bodyFatEstimate(): Double? = navyBodyFatPercent(
+        heightCm,
+        measurementsCm[BodyMetricType.WAIST],
+        measurementsCm[BodyMetricType.HIP_GLUTES],
+        measurementsCm[BodyMetricType.NECK]
+    )
+
     /**
      * The short lines on the Ready page, in her units ("Height" to "163 cm"). Only what she
      * answered is listed.
      */
     fun summaryLines(): List<Pair<String, String>> = buildList {
         heightCm?.let { add("Height" to formatHeight(it, lengthUnit)) }
+        birthDateIso?.let { iso ->
+            runCatching { LocalDate.parse(iso) }.getOrNull()?.let { birth ->
+                add("Birthday" to "${birth.dayOfMonth} ${MONTHS_SHORT[birth.monthValue - 1]} ${birth.year}")
+            }
+        }
         ageYears?.let { add("Age" to "$it") }
         weightKg?.let { add("Weight" to "${weightUnit.formatValue(it)} ${weightUnit.suffix}") }
         if (measurementsCm.isNotEmpty()) {
             val count = measurementsCm.size
             add("Measurements" to if (count == 1) "1 saved" else "$count saved")
         }
+        bodyFatEstimate()?.let { add("Body fat (tape estimate)" to "%.1f%%".format(java.util.Locale.ENGLISH, it)) }
         goalFocus?.let { add("Goal" to it.label) }
         targetWeightKg?.let { add("Target weight" to "${weightUnit.formatValue(it)} ${weightUnit.suffix}") }
         activityLevel?.let { add("Training" to it.label) }
@@ -147,6 +167,23 @@ data class ProfileSetupAnswers(
         /** Where the pickers start when the phone has nothing yet. */
         const val DEFAULT_HEIGHT_CM = 163.0
         const val DEFAULT_AGE = 24
+
+        val MONTHS_SHORT = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+        /** Whole years from [birth] to [today]. */
+        fun ageOn(birth: LocalDate, today: LocalDate): Int = java.time.Period.between(birth, today).years
+
+        /**
+         * Where the birthday wheel starts: her birthday (the one the birthday treat already knows)
+         * in the year that makes her [DEFAULT_AGE] today.
+         */
+        fun defaultBirthDate(today: LocalDate): LocalDate {
+            val guess = BoyfriendPerksCatalog.herBirthday.atYear(today.year - DEFAULT_AGE)
+            return if (ageOn(guess, today) < DEFAULT_AGE) guess.minusYears(1) else guess
+        }
+
+        /** The oldest and youngest birthdays the wheel offers (ages 85 to 15). */
+        fun birthYearRange(today: LocalDate): IntRange = (today.year - MAX_AGE - 1)..(today.year - MIN_AGE)
         val DEFAULT_WEIGHT_KG: Double = BodyMetricType.WEIGHT.defaultSeedValue
 
         private val WEIGHT_RANGE = BodyMetricType.WEIGHT.minValue..BodyMetricType.WEIGHT.maxValue

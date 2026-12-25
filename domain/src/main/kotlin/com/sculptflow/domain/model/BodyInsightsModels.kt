@@ -97,7 +97,11 @@ data class BodyHealthMetricEvaluation(
     val minScale: Double,
     val maxScale: Double,
     val markerValue: Double,
-    val bands: List<BodyRangeBand>
+    val bands: List<BodyRangeBand>,
+    /** Earlier values of the same number, oldest first, for a small trend line. Empty when there is none. */
+    val trendPoints: List<BodyMetricPoint> = emptyList(),
+    /** How it moved since the first value in [trendPoints], for example "−1.2% since 12 Nov". */
+    val changeLabel: String? = null
 )
 
 data class BodyMetricRangeStats(
@@ -211,4 +215,40 @@ fun BodyHealthMetricEvaluation.inUnit(unit: LengthUnit): BodyHealthMetricEvaluat
             "${unit.formatValue(match.groupValues[1].toDouble())} ${unit.suffix}"
         }
     )
+}
+
+/**
+ * Body fat % estimated from a tape measure (US Navy formula for women, Hodgdon and Beckett), the
+ * same estimate as the Body composition card. Needs height, waist, hips and neck in cm; null when
+ * any is missing or the numbers can't be right.
+ */
+fun navyBodyFatPercent(heightCm: Double?, waistCm: Double?, hipCm: Double?, neckCm: Double?): Double? {
+    if (heightCm == null || heightCm < 100.0 || waistCm == null || hipCm == null || neckCm == null) return null
+    val girth = waistCm + hipCm - neckCm
+    if (girth <= 20.0) return null
+    val raw = 163.205 * kotlin.math.log10(girth / 2.54) -
+        97.684 * kotlin.math.log10(heightCm / 2.54) -
+        78.387
+    return (raw.coerceIn(8.0, 55.0) * 10.0).roundToInt() / 10.0
+}
+
+/**
+ * Her body fat estimate on each check-in day, oldest first. A measurement she skipped on a day is
+ * taken from her last check-in that had it (neck rarely changes), so a day with only a new waist
+ * still counts. Days before all three were ever measured are left out.
+ */
+fun bodyFatHistory(entries: List<BodyMetricEntry>, heightCm: Double?): List<BodyMetricPoint> {
+    if (heightCm == null) return emptyList()
+    var waist: Double? = null
+    var hip: Double? = null
+    var neck: Double? = null
+    val byDay = linkedMapOf<String, Double>()
+    entries.sortedWith(compareBy<BodyMetricEntry>({ it.dateIso }, { it.loggedAtEpochMs })).forEach { entry ->
+        val touched = entry.waistCm != null || entry.hipGlutesCm != null || entry.neckCm != null
+        entry.waistCm?.let { waist = it }
+        entry.hipGlutesCm?.let { hip = it }
+        entry.neckCm?.let { neck = it }
+        if (touched) navyBodyFatPercent(heightCm, waist, hip, neck)?.let { byDay[entry.dateIso] = it }
+    }
+    return byDay.map { (day, value) -> BodyMetricPoint(day, value) }
 }

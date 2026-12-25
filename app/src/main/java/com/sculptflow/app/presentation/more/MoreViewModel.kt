@@ -59,6 +59,8 @@ data class MoreUiState(
     val stats: AttendanceStats = AttendanceStats(),
     val cycle: CycleInsights = CycleInsights(),
     val healthStatus: HealthConnectStatus = HealthConnectStatus.OFF,
+    /** She also allowed her scale's weight, resting heart rate and HRV. */
+    val healthBodyAccess: Boolean = false,
     val cycleSync: CycleSyncState = CycleSyncState(),
     val autoBackup: AutoBackupState = AutoBackupState(),
     val batteryPromptDismissed: Boolean = false
@@ -68,7 +70,8 @@ private class LinkedState(
     val cycle: CycleInsights,
     val health: HealthConnectStatus,
     val cycleSync: CycleSyncState,
-    val autoBackup: AutoBackupState
+    val autoBackup: AutoBackupState,
+    val healthBody: Boolean
 )
 
 sealed interface MoreEvent {
@@ -133,8 +136,9 @@ class MoreViewModel(
             container.observeCycleInsightsLive(),
             container.healthConnect.status,
             container.cycleSync.state,
-            container.autoBackup.state
-        ) { cycle, health, sync, backup -> LinkedState(cycle, health, sync, backup) }
+            container.autoBackup.state,
+            container.healthConnect.bodyAccess
+        ) { cycle, health, sync, backup, body -> LinkedState(cycle, health, sync, backup, body) }
     ) { prefs, bodyEntries, perks, stats, linked ->
         MoreUiState(
             themeMode = prefs.themeMode,
@@ -158,6 +162,7 @@ class MoreViewModel(
             stats = stats,
             cycle = linked.cycle,
             healthStatus = linked.health,
+            healthBodyAccess = linked.healthBody,
             cycleSync = linked.cycleSync,
             autoBackup = linked.autoBackup,
             batteryPromptDismissed = prefs.batteryPromptDismissed

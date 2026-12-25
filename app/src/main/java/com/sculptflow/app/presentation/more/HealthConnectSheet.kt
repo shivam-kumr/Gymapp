@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,7 +58,9 @@ internal fun healthConnectSubtitle(status: HealthConnectStatus): String = when (
 @Composable
 internal fun HealthConnectSheet(
     status: HealthConnectStatus,
+    bodyAccess: Boolean,
     onConnect: () -> Unit,
+    onAddBody: () -> Unit,
     onDisconnect: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -99,6 +102,11 @@ internal fun HealthConnectSheet(
             )
             HealthPoint(Icons.Rounded.DirectionsWalk, "Daily steps for the last 7 days")
             HealthPoint(Icons.Rounded.Bedtime, "How long you slept each night")
+            HealthPoint(
+                Icons.Rounded.MonitorWeight,
+                if (bodyAccess) "Your scale's weight, resting heart rate and HRV (on)"
+                else "Optional: your scale's weight, resting heart rate and HRV"
+            )
             HealthPoint(Icons.Rounded.Lock, "Read only and kept on this phone: never written back, uploaded or put in backups")
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -106,6 +114,9 @@ internal fun HealthConnectSheet(
                 HealthConnectStatus.NOT_INSTALLED -> PrimaryButton("Get Health Connect") { openInstall(context) }
                 HealthConnectStatus.OFF, HealthConnectStatus.NEEDS_PERMISSION -> PrimaryButton("Connect") { onConnect() }
                 HealthConnectStatus.CONNECTED -> {
+                    if (!bodyAccess) {
+                        PrimaryButton("Add scale and heart") { onAddBody() }
+                    }
                     PrimaryButton("Open Health Connect") { openSettings(context) }
                     TextButton(
                         onClick = onDisconnect,
@@ -117,7 +128,7 @@ internal fun HealthConnectSheet(
             }
             if (status != HealthConnectStatus.CONNECTED) {
                 Text(
-                    text = "Health Connect will ask you to allow steps and sleep. You can change this any time.",
+                    text = "Health Connect will ask you to allow steps and sleep, and offer weight and heart too. You can change this any time.",
                     style = MaterialTheme.typography.bodySmall,
                     color = accent.text
                 )

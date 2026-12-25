@@ -6,6 +6,12 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.TransformOrigin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
@@ -152,6 +158,29 @@ fun ProfileSetupFlow(
         val reducedMotion = LocalReducedMotion.current
         val step = state.step
         val answers = state.answers
+        val scope = rememberCoroutineScope()
+        val latestStep by rememberUpdatedState(step)
+        val latestOnNext by rememberUpdatedState(onNext)
+        var pickAndGoJob by remember { mutableStateOf<Job?>(null) }
+        // A one-choice page moves on by itself a moment after she taps a card, like turning a page.
+        val pickAndGo: () -> Unit = {
+            val pickedOn = latestStep
+            pickAndGoJob?.cancel()
+            pickAndGoJob = scope.launch {
+                delay(PICK_AND_GO_MS)
+                if (latestStep == pickedOn) latestOnNext()
+            }
+        }
+        // Before Ready: a short "putting your plan together" moment, then the page rises in.
+        var planDone by remember { mutableStateOf(false) }
+        val showPlanMoment = step == ProfileSetupStep.READY && state.forward && !reducedMotion && !planDone
+        LaunchedEffect(step) { if (step != ProfileSetupStep.READY) planDone = false }
+        LaunchedEffect(showPlanMoment) {
+            if (showPlanMoment) {
+                delay(PLAN_MOMENT_MS)
+                planDone = true
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -183,6 +212,10 @@ fun ProfileSetupFlow(
                     .fillMaxWidth(),
                 label = "setupStep"
             ) { shown ->
+                if (shown == ProfileSetupStep.READY && showPlanMoment) {
+                    PlanMoment(onSkip = { planDone = true })
+                    return@AnimatedContent
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -193,7 +226,7 @@ fun ProfileSetupFlow(
                     StepHeading(shown, play)
                     Spacer(Modifier.height(24.dp))
                     Box(modifier = Modifier.riseIn(play, delayMs = 160, durationMs = 450, distance = 16.dp)) {
-                        StepContent(shown, answers, preview, targets, onUpdate)
+                        StepContent(shown, answers, preview, targets, onUpdate, pickAndGo)
                     }
                     // Room above the pinned buttons, so the last card never sits on the edge.
                     Spacer(Modifier.height(40.dp))
@@ -215,15 +248,16 @@ private fun StepContent(
     answers: ProfileSetupAnswers,
     preview: Boolean,
     targets: BodyMetabolicTargets?,
-    onUpdate: ((ProfileSetupAnswers) -> ProfileSetupAnswers) -> Unit
+    onUpdate: ((ProfileSetupAnswers) -> ProfileSetupAnswers) -> Unit,
+    onPickAndGo: () -> Unit
 ) {
     when (step) {
         ProfileSetupStep.BODY -> BodyStep(answers, onUpdate)
         ProfileSetupStep.WEIGHT -> WeightStep(answers, onUpdate)
         ProfileSetupStep.MEASUREMENTS -> MeasurementsStep(answers, onUpdate)
-        ProfileSetupStep.GOAL -> GoalStep(answers, onUpdate)
+        ProfileSetupStep.GOAL -> GoalStep(answers, onUpdate, onPickAndGo)
         ProfileSetupStep.WEEK -> WeekStep(answers, preview, onUpdate)
-        ProfileSetupStep.CYCLE -> CycleStep(answers, onUpdate)
+        ProfileSetupStep.CYCLE -> CycleStep(answers, onUpdate, onPickAndGo)
         ProfileSetupStep.READY -> ReadyStep(answers, targets)
     }
 }
@@ -233,6 +267,12 @@ private fun StepContent(
 /** Next: the whole page moves over in about a fifth of a second, fast at first, soft at the end. */
 private const val PAGE_SLIDE_MS = 220
 private val PageEasing = CubicBezierEasing(0.2f, 0.85f, 0.25f, 1f)
+
+/** How long a picked card shows its tick before the page moves on. */
+private const val PICK_AND_GO_MS = 420L
+
+/** The "putting your plan together" moment before Ready. */
+private const val PLAN_MOMENT_MS = 1_700L
 
 /** Words rise into place with a long, soft finish and no overshoot. */
 private val RiseEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
@@ -255,6 +295,57 @@ private fun Modifier.riseIn(play: Boolean, delayMs: Int, durationMs: Int, distan
         val p = progress.value
         alpha = p
         translationY = (1f - p) * distancePx
+    }
+}
+
+/**
+ * A short pause before the Ready page while a coral bar fills: her calories, protein and water are
+ * worked out from her answers. A tap skips it.
+ */
+@Composable
+private fun PlanMoment(onSkip: () -> Unit) {
+    val fill = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { fill.animateTo(1f, tween((PLAN_MOMENT_MS - 250).toInt(), easing = RiseEasing)) }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(onClickLabel = "Skip", indication = null, interactionSource = remember { MutableInteractionSource() }) { onSkip() }
+            .padding(horizontal = 32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            DisheMark(contentDescription = null, modifier = Modifier.size(48.dp))
+            Text(
+                text = "Putting your plan together",
+                style = TextStyle(fontFamily = DisheBrand.Sora, fontWeight = FontWeight.Bold, fontSize = 22.sp),
+                color = DisheBrand.Sand,
+                textAlign = TextAlign.Center
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.7f)
+                    .height(6.dp)
+                    .clip(SculptShapes.PillRadius)
+                    .background(DisheBrand.Sand.copy(alpha = 0.12f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            scaleX = fill.value
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                        }
+                        .background(DisheBrand.Coral)
+                )
+            }
+            Text(
+                text = "Calories, protein and water from your answers",
+                style = MaterialTheme.typography.bodyMedium,
+                color = DisheBrand.Stone,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
@@ -337,7 +428,7 @@ private fun copyFor(step: ProfileSetupStep): StepCopy = when (step) {
     ProfileSetupStep.BODY -> StepCopy(
         eyebrow = "About you",
         title = "Let's get to\nknow you",
-        body = "Your height and age set your daily targets."
+        body = "Your height and birthday set your daily targets."
     )
     ProfileSetupStep.WEIGHT -> StepCopy(
         eyebrow = "Starting point",
@@ -352,7 +443,7 @@ private fun copyFor(step: ProfileSetupStep): StepCopy = when (step) {
     ProfileSetupStep.GOAL -> StepCopy(
         eyebrow = "Your goal",
         title = "What are you\nworking towards?",
-        body = "This sets your daily calorie target."
+        body = "This sets your daily calorie target. Tap one to go on."
     )
     ProfileSetupStep.WEEK -> StepCopy(
         eyebrow = "Your week",
@@ -714,7 +805,9 @@ private fun roundTenth(value: Double): Double = (value * 10.0).roundToInt() / 10
 private fun BodyStep(answers: ProfileSetupAnswers, onUpdate: ((ProfileSetupAnswers) -> ProfileSetupAnswers) -> Unit) {
     val height = (answers.heightCm ?: ProfileSetupAnswers.DEFAULT_HEIGHT_CM)
         .coerceIn(ProfileSetupAnswers.MIN_HEIGHT_CM, ProfileSetupAnswers.MAX_HEIGHT_CM)
-    val age = answers.ageYears ?: ProfileSetupAnswers.DEFAULT_AGE
+    val today = remember { LocalDate.now() }
+    val birthDate = answers.birthDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        ?: ProfileSetupAnswers.defaultBirthDate(today)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SetupCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -740,14 +833,26 @@ private fun BodyStep(answers: ProfileSetupAnswers, onUpdate: ((ProfileSetupAnswe
         }
         SetupCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = "Age", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                NumberStepper(
-                    value = "$age",
-                    unit = "yrs",
-                    onMinus = { onUpdate { it.copy(ageYears = (age - 1).coerceAtLeast(ProfileSetupAnswers.MIN_AGE)) } },
-                    onPlus = { onUpdate { it.copy(ageYears = (age + 1).coerceAtMost(ProfileSetupAnswers.MAX_AGE)) } },
-                    minusLabel = "One year younger",
-                    plusLabel = "One year older"
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Birthday",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "${ProfileSetupAnswers.ageOn(birthDate, today)} yrs",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                        color = DisheBrand.Coral
+                    )
+                }
+                BirthdayWheel(
+                    birthDate = birthDate,
+                    today = today,
+                    onChange = { picked ->
+                        onUpdate {
+                            it.copy(birthDateIso = picked.toString(), ageYears = ProfileSetupAnswers.ageOn(picked, today))
+                        }
+                    }
                 )
             }
         }
@@ -786,7 +891,61 @@ private fun WeightStep(answers: ProfileSetupAnswers, onUpdate: ((ProfileSetupAns
                 )
             }
         }
+        TargetWeightCard(answers, onUpdate)
         NoteRow(Icons.Rounded.Info, BodyMeasurementGuides.forType(BodyMetricType.WEIGHT).howToMeasure)
+    }
+}
+
+/** Optional target weight, under today's weight; shows as a pin on the dial and chart. */
+@Composable
+private fun TargetWeightCard(answers: ProfileSetupAnswers, onUpdate: ((ProfileSetupAnswers) -> ProfileSetupAnswers) -> Unit) {
+    val unit = answers.weightUnit
+    SetupCard {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "Target weight", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(
+                        text = "Optional. Shows as a pin on your weight dial and chart.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DisheBrand.Stone
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                SculptSwitch(
+                    checked = answers.targetWeightKg != null,
+                    onCheckedChange = { on ->
+                        onUpdate {
+                            it.copy(targetWeightKg = if (on) (it.weightKg ?: ProfileSetupAnswers.DEFAULT_WEIGHT_KG) else null)
+                        }
+                    }
+                )
+            }
+            val target = answers.targetWeightKg
+            AnimatedVisibility(
+                visible = target != null,
+                enter = SculptMotion.expandRevealEnter(LocalReducedMotion.current),
+                exit = SculptMotion.expandRevealExit(LocalReducedMotion.current)
+            ) {
+                // Half a kilo, or one pound, per tap.
+                val stepShown = if (unit == WeightUnit.KG) 0.5 else 1.0
+                fun moveBy(delta: Double) = onUpdate { a ->
+                    val next = ((unit.fromKg(a.targetWeightKg ?: ProfileSetupAnswers.DEFAULT_WEIGHT_KG) + delta) / stepShown)
+                        .roundToInt() * stepShown
+                    val kg = roundTenth(unit.toKg(next))
+                        .coerceIn(BodyMetricType.WEIGHT.minValue, BodyMetricType.WEIGHT.maxValue)
+                    a.copy(targetWeightKg = kg)
+                }
+                NumberStepper(
+                    value = unit.formatValue(target ?: ProfileSetupAnswers.DEFAULT_WEIGHT_KG),
+                    unit = unit.suffix,
+                    onMinus = { moveBy(-stepShown) },
+                    onPlus = { moveBy(stepShown) },
+                    minusLabel = "Lower target",
+                    plusLabel = "Higher target"
+                )
+            }
+        }
     }
 }
 
@@ -943,64 +1102,22 @@ private fun goalDetail(focus: BodyGoalFocus): String = when (focus) {
 private val GoalOrder = listOf(BodyGoalFocus.GLUTE_STRENGTH, BodyGoalFocus.LEAN_TONE, BodyGoalFocus.MAINTAIN)
 
 @Composable
-private fun GoalStep(answers: ProfileSetupAnswers, onUpdate: ((ProfileSetupAnswers) -> ProfileSetupAnswers) -> Unit) {
-    val unit = answers.weightUnit
+private fun GoalStep(
+    answers: ProfileSetupAnswers,
+    onUpdate: ((ProfileSetupAnswers) -> ProfileSetupAnswers) -> Unit,
+    onPickAndGo: () -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         GoalOrder.forEach { focus ->
             ChoiceCard(
                 title = focus.label,
                 detail = goalDetail(focus),
                 selected = answers.goalFocus == focus,
-                onClick = { onUpdate { it.copy(goalFocus = focus) } }
+                onClick = {
+                    onUpdate { it.copy(goalFocus = focus) }
+                    onPickAndGo()
+                }
             )
-        }
-        Spacer(Modifier.height(6.dp))
-        SetupCard {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "Target weight", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                        Text(
-                            text = "Optional. Shows as a pin on your weight dial and chart.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = DisheBrand.Stone
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    SculptSwitch(
-                        checked = answers.targetWeightKg != null,
-                        onCheckedChange = { on ->
-                            onUpdate {
-                                it.copy(targetWeightKg = if (on) (it.weightKg ?: ProfileSetupAnswers.DEFAULT_WEIGHT_KG) else null)
-                            }
-                        }
-                    )
-                }
-                val target = answers.targetWeightKg
-                AnimatedVisibility(
-                    visible = target != null,
-                    enter = SculptMotion.expandRevealEnter(LocalReducedMotion.current),
-                    exit = SculptMotion.expandRevealExit(LocalReducedMotion.current)
-                ) {
-                    // Half a kilo, or one pound, per tap.
-                    val stepShown = if (unit == WeightUnit.KG) 0.5 else 1.0
-                    fun moveBy(delta: Double) = onUpdate { a ->
-                        val next = ((unit.fromKg(a.targetWeightKg ?: ProfileSetupAnswers.DEFAULT_WEIGHT_KG) + delta) / stepShown)
-                            .roundToInt() * stepShown
-                        val kg = roundTenth(unit.toKg(next))
-                            .coerceIn(BodyMetricType.WEIGHT.minValue, BodyMetricType.WEIGHT.maxValue)
-                        a.copy(targetWeightKg = kg)
-                    }
-                    NumberStepper(
-                        value = unit.formatValue(target ?: ProfileSetupAnswers.DEFAULT_WEIGHT_KG),
-                        unit = unit.suffix,
-                        onMinus = { moveBy(-stepShown) },
-                        onPlus = { moveBy(stepShown) },
-                        minusLabel = "Lower target",
-                        plusLabel = "Higher target"
-                    )
-                }
-            }
         }
     }
 }
@@ -1111,7 +1228,11 @@ private fun WeekStep(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CycleStep(answers: ProfileSetupAnswers, onUpdate: ((ProfileSetupAnswers) -> ProfileSetupAnswers) -> Unit) {
+private fun CycleStep(
+    answers: ProfileSetupAnswers,
+    onUpdate: ((ProfileSetupAnswers) -> ProfileSetupAnswers) -> Unit,
+    onPickAndGo: () -> Unit
+) {
     var showDatePicker by remember { mutableStateOf(false) }
     val on = answers.cycleAware == true
     val today = remember { LocalDate.now() }
@@ -1126,7 +1247,11 @@ private fun CycleStep(answers: ProfileSetupAnswers, onUpdate: ((ProfileSetupAnsw
             title = "No, thanks",
             detail = "Training stays the same every day.",
             selected = answers.cycleAware == false,
-            onClick = { onUpdate { it.copy(cycleAware = false, lastPeriodStartIso = null) } }
+            onClick = {
+                onUpdate { it.copy(cycleAware = false, lastPeriodStartIso = null) }
+                // Nothing else to answer after "No", so the page moves on by itself.
+                onPickAndGo()
+            }
         )
         AnimatedVisibility(
             visible = on,

@@ -1,5 +1,6 @@
 package com.sculptflow.app.presentation.onboarding
 
+import java.time.LocalDate
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -108,20 +109,27 @@ class ProfileSetupViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     private fun acceptShownDefaults(step: ProfileSetupStep, answers: ProfileSetupAnswers): ProfileSetupAnswers = when (step) {
-        ProfileSetupStep.BODY -> answers.copy(
-            heightCm = (answers.heightCm ?: ProfileSetupAnswers.DEFAULT_HEIGHT_CM)
-                .coerceIn(ProfileSetupAnswers.MIN_HEIGHT_CM, ProfileSetupAnswers.MAX_HEIGHT_CM),
-            ageYears = answers.ageYears ?: ProfileSetupAnswers.DEFAULT_AGE
-        )
+        ProfileSetupStep.BODY -> {
+            // The birthday wheel always shows a date; Next means "that's my birthday".
+            val today = LocalDate.now()
+            val birth = answers.birthDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                ?: ProfileSetupAnswers.defaultBirthDate(today)
+            answers.copy(
+                heightCm = (answers.heightCm ?: ProfileSetupAnswers.DEFAULT_HEIGHT_CM)
+                    .coerceIn(ProfileSetupAnswers.MIN_HEIGHT_CM, ProfileSetupAnswers.MAX_HEIGHT_CM),
+                birthDateIso = birth.toString(),
+                ageYears = ProfileSetupAnswers.ageOn(birth, today)
+            )
+        }
         ProfileSetupStep.WEIGHT -> answers.copy(weightKg = answers.weightKg ?: ProfileSetupAnswers.DEFAULT_WEIGHT_KG)
         else -> answers
     }
 
     private fun clearStep(step: ProfileSetupStep, answers: ProfileSetupAnswers): ProfileSetupAnswers = when (step) {
-        ProfileSetupStep.BODY -> answers.copy(heightCm = null, ageYears = null)
-        ProfileSetupStep.WEIGHT -> answers.copy(weightKg = null)
+        ProfileSetupStep.BODY -> answers.copy(heightCm = null, ageYears = null, birthDateIso = null)
+        ProfileSetupStep.WEIGHT -> answers.copy(weightKg = null, targetWeightKg = null)
         ProfileSetupStep.MEASUREMENTS -> answers.copy(measurementsCm = emptyMap())
-        ProfileSetupStep.GOAL -> answers.copy(goalFocus = null, targetWeightKg = null)
+        ProfileSetupStep.GOAL -> answers.copy(goalFocus = null)
         ProfileSetupStep.WEEK -> answers.copy(activityLevel = null, reminder = null)
         ProfileSetupStep.CYCLE -> answers.copy(cycleAware = null, lastPeriodStartIso = null)
         ProfileSetupStep.READY -> answers

@@ -52,6 +52,7 @@ class ProfileSetupSaver(
                 goalFocus = clean.goalFocus ?: current.goalFocus
             )
         }
+        clean.birthDateIso?.let(prefs::setUserBirthDate)
         clean.targetWeightKg?.let { prefs.setBodyMetricGoal(BodyMetricType.WEIGHT, it) }
         clean.reminder?.let { reminder ->
             prefs.setReminderConfig(
@@ -91,6 +92,7 @@ class ProfileSetupSaver(
                 lengthUnit = prefs.lengthUnit,
                 heightCm = prefs.userHeightCm,
                 ageYears = prefs.userAgeYears,
+                birthDateIso = prefs.userBirthDateIso,
                 goalFocus = prefs.goalFocus.takeIf { prefs.userAgeYears != null || it != BodyGoalFocus.MAINTAIN },
                 targetWeightKg = prefs.metricGoals[BodyMetricType.WEIGHT],
                 activityLevel = prefs.activityLevel.takeIf { prefs.userAgeYears != null || it != ActivityLevel.MODERATE },

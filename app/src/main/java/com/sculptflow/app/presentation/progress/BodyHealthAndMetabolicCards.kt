@@ -40,6 +40,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sculptflow.app.designsystem.components.LiquidGlassSurface
@@ -129,6 +133,35 @@ internal fun HealthEvaluationInsightCard(
                         maxLines = 1,
                         softWrap = false
                     )
+                }
+            }
+
+            // How the estimate has moved across her check-ins (body fat for now).
+            if (evaluation.changeLabel != null || evaluation.trendPoints.size >= 2) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    evaluation.changeLabel?.let { label ->
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (evaluation.trendPoints.size >= 2) {
+                        EvaluationSparkline(
+                            values = evaluation.trendPoints.map { it.value.toFloat() },
+                            color = toneColor,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(28.dp)
+                        )
+                    }
                 }
             }
 
@@ -226,6 +259,25 @@ internal fun HealthEvaluationInsightCard(
                 }
             }
         )
+    }
+}
+
+/** A small line through her values, oldest on the left, with a dot on the latest. */
+@Composable
+private fun EvaluationSparkline(values: List<Float>, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val min = values.min()
+        val max = values.max()
+        val span = (max - min).takeIf { it > 0.05f } ?: 1f
+        val stepX = if (values.size > 1) size.width / (values.size - 1) else 0f
+        fun yFor(v: Float) = size.height - 3.dp.toPx() - ((v - min) / span) * (size.height - 6.dp.toPx())
+        val path = Path()
+        values.forEachIndexed { i, v ->
+            val x = i * stepX
+            if (i == 0) path.moveTo(x, yFor(v)) else path.lineTo(x, yFor(v))
+        }
+        drawPath(path, color = color.copy(alpha = 0.85f), style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+        drawCircle(color = color, radius = 3.dp.toPx(), center = Offset((values.size - 1) * stepX, yFor(values.last())))
     }
 }
 

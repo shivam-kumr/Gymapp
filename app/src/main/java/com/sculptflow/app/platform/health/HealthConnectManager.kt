@@ -10,15 +10,19 @@ import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.MenstruationFlowRecord
 import androidx.health.connect.client.records.MenstruationPeriodRecord
+import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.sculptflow.domain.model.DailyActivity
 import com.sculptflow.domain.model.HealthConnectStatus
 import com.sculptflow.domain.model.RecoverySummary
+import com.sculptflow.domain.model.ScaleWeight
 import com.sculptflow.domain.repository.HealthActivitySource
 import com.sculptflow.domain.repository.ExternalCycleSource
 import com.sculptflow.domain.usecase.PeriodStartDeriver
@@ -55,6 +59,14 @@ class HealthConnectManager(private val context: Context) : HealthActivitySource 
     /** Null until she is connected and the first read has finished. */
     val recovery: StateFlow<RecoverySummary?> = _recovery.asStateFlow()
 
+    private val _bodyAccess = MutableStateFlow(false)
+    /** Whether she also allowed weight, resting heart rate and HRV (asked on its own, optional). */
+    val bodyAccess: StateFlow<Boolean> = _bodyAccess.asStateFlow()
+
+    private val _scaleWeight = MutableStateFlow<ScaleWeight?>(null)
+    /** Her scale's newest weight from the last [SCALE_LOOKBACK_DAYS] days, for Body check-in. */
+    val scaleWeight: StateFlow<ScaleWeight?> = _scaleWeight.asStateFlow()
+
     val isEnabled: Boolean
         get() = prefs.getBoolean(KEY_ENABLED, false)
 
@@ -86,10 +98,31 @@ class HealthConnectManager(private val context: Context) : HealthActivitySource 
         _status.value = newStatus
         if (newStatus != HealthConnectStatus.CONNECTED) {
             _recovery.value = null
+            _bodyAccess.value = false
+            _scaleWeight.value = null
             return@withContext
         }
+        _bodyAccess.value = grantedPermissions().containsAll(BODY_PERMISSIONS)
+        _scaleWeight.value = if (_bodyAccess.value) runCatching { readLatestWeight(today) }.getOrNull() else null
         val days = runCatching { readDailyActivity(today.minusDays(6), today) }.getOrNull() ?: return@withContext
         _recovery.value = RecoverySummarizer.summarize(days, today)
+    }
+
+    /** The newest weight a scale (or another app) saved in the last few days. */
+    private suspend fun readLatestWeight(today: LocalDate): ScaleWeight? = withContext(Dispatchers.IO) {
+        val client = clientOrNull() ?: return@withContext null
+        val zone = ZoneId.systemDefault()
+        val range = TimeRangeFilter.between(
+            today.minusDays(SCALE_LOOKBACK_DAYS).atStartOfDay(zone).toInstant(),
+            today.plusDays(1).atStartOfDay(zone).toInstant()
+        )
+        val latest = client.readAll(WeightRecord::class, range).maxByOrNull { it.time } ?: return@withContext null
+        val kg = latest.weight.inKilograms.takeIf { it in 25.0..250.0 } ?: return@withContext null
+        ScaleWeight(
+            weightKg = kg,
+            dateIso = latest.time.localDate(latest.zoneOffset, zone).toString(),
+            measuredAtEpochMs = latest.time.toEpochMilli()
+        )
     }
 
     /** Called after Health Connect's permission screen returns. */
@@ -169,6 +202,8 @@ class HealthConnectManager(private val context: Context) : HealthActivitySource 
         prefs.edit().putBoolean(KEY_ENABLED, false).apply()
         clientOrNull()?.let { client -> runCatching { client.permissionController.revokeAllPermissions() } }
         _recovery.value = null
+        _bodyAccess.value = false
+        _scaleWeight.value = null
         refresh()
     }
 
@@ -219,6 +254,28 @@ class HealthConnectManager(private val context: Context) : HealthActivitySource 
                 } while (!pageToken.isNullOrEmpty())
             }
 
+            // Resting heart rate and HRV, only when she allowed them: the day's last reading.
+            val restingByDay = HashMap<String, Int>()
+            val hrvByDay = HashMap<String, Int>()
+            if (grantedPermissions().containsAll(BODY_PERMISSIONS)) {
+                val range = TimeRangeFilter.between(
+                    start.atStartOfDay(zone).toInstant(),
+                    endInclusive.plusDays(1).atStartOfDay(zone).toInstant()
+                )
+                runCatching {
+                    client.readAll(RestingHeartRateRecord::class, range).sortedBy { it.time }.forEach { record ->
+                        val bpm = record.beatsPerMinute.toInt()
+                        if (bpm in 30..120) restingByDay[record.time.localDate(record.zoneOffset, zone).toString()] = bpm
+                    }
+                }
+                runCatching {
+                    client.readAll(HeartRateVariabilityRmssdRecord::class, range).sortedBy { it.time }.forEach { record ->
+                        val ms = record.heartRateVariabilityMillis.toInt()
+                        if (ms in 5..250) hrvByDay[record.time.localDate(record.zoneOffset, zone).toString()] = ms
+                    }
+                }
+            }
+
             generateSequence(start) { it.plusDays(1) }
                 .takeWhile { !it.isAfter(endInclusive) }
                 .map { date ->
@@ -226,7 +283,9 @@ class HealthConnectManager(private val context: Context) : HealthActivitySource 
                     DailyActivity(
                         dateIso = key,
                         steps = steps[key]?.takeIf { it > 0L },
-                        sleepMinutes = sleepByDay[key]?.takeIf { it > 0L }?.toInt()
+                        sleepMinutes = sleepByDay[key]?.takeIf { it > 0L }?.toInt(),
+                        restingHeartRateBpm = restingByDay[key],
+                        hrvMs = hrvByDay[key]
                     )
                 }
                 .toList()
@@ -253,6 +312,7 @@ class HealthConnectManager(private val context: Context) : HealthActivitySource 
         private const val PREFS_FILE = "sculpt_health_connect"
         private const val KEY_ENABLED = "enabled"
         private const val DAYS_WITHOUT_HISTORY = 30L
+        private const val SCALE_LOOKBACK_DAYS = 3L
 
         /** Covers both period ranges and single period days. */
         val READ_PERIODS: String = HealthPermission.getReadPermission(MenstruationPeriodRecord::class)
@@ -261,6 +321,16 @@ class HealthConnectManager(private val context: Context) : HealthActivitySource 
         val READ_PERMISSIONS: Set<String> = setOf(
             HealthPermission.getReadPermission(StepsRecord::class),
             HealthPermission.getReadPermission(SleepSessionRecord::class)
+        )
+
+        /**
+         * Optional and asked beside steps and sleep: her scale's weight, resting heart rate and HRV.
+         * Steps and sleep keep working if she says no to these.
+         */
+        val BODY_PERMISSIONS: Set<String> = setOf(
+            HealthPermission.getReadPermission(WeightRecord::class),
+            HealthPermission.getReadPermission(RestingHeartRateRecord::class),
+            HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class)
         )
     }
 }

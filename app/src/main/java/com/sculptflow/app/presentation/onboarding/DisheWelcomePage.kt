@@ -1,6 +1,18 @@
 package com.sculptflow.app.presentation.onboarding
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.animation.using
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -35,9 +47,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -144,20 +153,22 @@ fun DisheWelcomePage(
                     )
                 )
                 Spacer(Modifier.height(18.dp))
-                Text(
-                    text = buildAnnotatedString {
-                        append(DisheBrand.TAGLINE_FIRST)
-                        append("\n")
-                        withStyle(SpanStyle(color = DisheBrand.Stone)) { append(DisheBrand.TAGLINE_SECOND) }
-                    },
-                    style = TextStyle(
-                        fontFamily = DisheBrand.Sora,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 21.sp,
-                        lineHeight = 28.sp,
-                        color = DisheBrand.Sand
-                    )
+                val taglineStyle = TextStyle(
+                    fontFamily = DisheBrand.Sora,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 21.sp,
+                    lineHeight = 28.sp,
+                    color = DisheBrand.Sand
                 )
+                Column(
+                    // TalkBack reads the tagline once, not every line as it changes.
+                    modifier = Modifier.clearAndSetSemantics {
+                        contentDescription = "${DisheBrand.TAGLINE_FIRST} ${DisheBrand.TAGLINE_SECOND}"
+                    }
+                ) {
+                    Text(text = DisheBrand.TAGLINE_FIRST, style = taglineStyle)
+                    WelcomeRotatingLine(style = taglineStyle.copy(color = DisheBrand.Stone), reducedMotion = reducedMotion)
+                }
                 Spacer(Modifier.height(40.dp))
 
                 Column(
@@ -205,5 +216,37 @@ fun DisheWelcomePage(
                 }
             }
         }
+    }
+}
+
+/** The second tagline line takes turns with a few short dishé lines, a couple of seconds each. */
+private val WelcomeLines = listOf(
+    DisheBrand.TAGLINE_SECOND,
+    "One set at a time.",
+    "Stronger than last week.",
+    "Made just for you."
+)
+private const val WELCOME_LINE_HOLD_MS = 2_400L
+
+@Composable
+private fun WelcomeRotatingLine(style: TextStyle, reducedMotion: Boolean) {
+    var index by remember { mutableIntStateOf(0) }
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) return@LaunchedEffect
+        while (true) {
+            delay(WELCOME_LINE_HOLD_MS)
+            index = (index + 1) % WelcomeLines.size
+        }
+    }
+    AnimatedContent(
+        targetState = index,
+        transitionSpec = {
+            (slideInVertically(tween(450, easing = FastOutSlowInEasing)) { it / 3 } +
+                fadeIn(tween(450, delayMillis = 120))) togetherWith
+                fadeOut(tween(300)) using null
+        },
+        label = "welcomeLine"
+    ) { i ->
+        Text(text = WelcomeLines[i], style = style, maxLines = 1)
     }
 }

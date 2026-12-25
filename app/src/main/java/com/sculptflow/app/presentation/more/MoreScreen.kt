@@ -972,9 +972,19 @@ fun MoreScreen(
     if (showHealthSheet) {
         HealthConnectSheet(
             status = state.healthStatus,
+            bodyAccess = state.healthBodyAccess,
             onConnect = {
                 showHealthSheet = false
-                runCatching { healthPermissionLauncher.launch(HealthConnectManager.READ_PERMISSIONS) }
+                // Steps and sleep are needed; scale and heart are offered on the same screen and optional.
+                runCatching {
+                    healthPermissionLauncher.launch(
+                        HealthConnectManager.READ_PERMISSIONS + HealthConnectManager.BODY_PERMISSIONS
+                    )
+                }.onFailure { onNotify("Health Connect couldn't open. Check it's installed and up to date.") }
+            },
+            onAddBody = {
+                showHealthSheet = false
+                runCatching { healthPermissionLauncher.launch(HealthConnectManager.BODY_PERMISSIONS) }
                     .onFailure { onNotify("Health Connect couldn't open. Check it's installed and up to date.") }
             },
             onDisconnect = {
