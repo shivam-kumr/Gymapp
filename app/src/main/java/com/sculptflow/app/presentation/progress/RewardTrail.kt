@@ -74,6 +74,9 @@ private val NodeColumn = 96.dp
 private val StopGap = 12.dp
 private val PeachGap = 28.dp
 
+/** How far the peach reaches above its stop's row (its 45 dp height, less the gap it stands in). */
+private val PeachHeadroom = 26.dp
+
 /** Fades the scrolled path at an edge only where there is more path that way. */
 private val TrailFade = 40.dp
 
@@ -122,7 +125,14 @@ internal fun RewardTrailPreview(
 ) {
     val next = perks.nextToEarn()
     val range = perks.previewRange()
-    Column(Modifier.fillMaxWidth()) {
+    // The peach stands above the stop she is on. On the card it gets its own room below the path
+    // chips, so it never sits on top of them.
+    val peachOnTop = !range.isEmpty() && perks[range.first].id == next?.id
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = if (peachOnTop) PeachHeadroom else 0.dp)
+    ) {
         for (index in range) {
             val perk = perks[index]
             TrailStop(
@@ -203,7 +213,8 @@ internal fun RewardTrail(
                 )
             }
             .verticalScroll(scroll)
-            .padding(bottom = 24.dp)
+            // Room for the peach above the first stop, inside the scrolled area so it isn't cut off.
+            .padding(top = PeachHeadroom, bottom = 24.dp)
     ) {
         perks.forEachIndexed { index, perk ->
             TrailStop(

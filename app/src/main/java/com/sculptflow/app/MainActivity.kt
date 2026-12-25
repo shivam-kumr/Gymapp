@@ -413,10 +413,12 @@ private fun SculptFlowRoot(
                 is TrainEffect.ShowMessage -> {
                     val result = snackbarHostState.showSnackbar(
                         message = effect.message,
-                        actionLabel = if (effect.undoExercise != null) "Undo" else null,
+                        actionLabel = if (effect.undoExercise != null || effect.undoEvent != null) "Undo" else null,
                         duration = SnackbarDuration.Short
                     )
-                    if (result == SnackbarResult.ActionPerformed && effect.undoExercise != null) {
+                    if (result == SnackbarResult.ActionPerformed && effect.undoEvent != null) {
+                        trainViewModel.onEvent(effect.undoEvent)
+                    } else if (result == SnackbarResult.ActionPerformed && effect.undoExercise != null) {
                         trainViewModel.onEvent(
                             if (effect.undoSets.isEmpty()) {
                                 TrainEvent.ToggleExercise(effect.undoExercise)

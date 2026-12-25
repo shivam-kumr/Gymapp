@@ -67,7 +67,7 @@ enum class ProfileAvatar(val id: String, val label: String, @DrawableRes val dra
     PEACH("peach", "Peach with a water bottle", R.drawable.avatar_peach),
     PANDA("panda", "Panda stretching", R.drawable.avatar_panda),
     CAT("cat", "Cat with a kettlebell", R.drawable.avatar_cat),
-    LAWYER_LIFTS("lawyer_lifts", "Lawyer doing curls", R.drawable.avatar_lawyer_lifts),
+    LAWYER_LIFTS("lawyer_lifts", "Curly-haired lawyer with a dumbbell", R.drawable.avatar_lawyer_lifts),
     BEAR("bear", "Bear lifting a barbell", R.drawable.avatar_bear),
     PENGUIN("penguin", "Penguin with a towel", R.drawable.avatar_penguin),
     PUP("pup", "Pup with headphones", R.drawable.avatar_pup),

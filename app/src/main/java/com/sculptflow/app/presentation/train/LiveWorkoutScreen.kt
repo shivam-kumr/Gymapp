@@ -431,9 +431,10 @@ fun LiveWorkoutScreen(
                 onEvent(TrainEvent.ToggleExercise(guideExercise))
                 onEvent(TrainEvent.CloseGuide)
             },
-            isCustomAdded = guideExercise.id in state.customAddedExerciseIds,
+            canRemoveFromRoutine = !guideExercise.isPrePostStretch && state.exercises.any { it.id == guideExercise.id },
+            routineDayLabel = state.selectedDayType.label,
             onRemoveFromRoutine = {
-                onEvent(TrainEvent.RemoveCustomExercise(guideExercise.id))
+                onEvent(TrainEvent.RemoveFromRoutine(guideExercise.id))
             }
         )
     }

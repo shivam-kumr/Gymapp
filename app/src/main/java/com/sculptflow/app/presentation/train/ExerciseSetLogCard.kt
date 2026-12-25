@@ -19,6 +19,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,6 +97,8 @@ import java.util.Locale
  * Clean Fittr / NTC exercise list row paired with Hevy's expandable inline
  * `SET | PREVIOUS | KG | REPS | ✓` table and Barbell Plate Calculator shortcut.
  */
+// combinedClickable was experimental in older Compose; the opt-in is harmless where it is stable.
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExerciseWorkoutCard(
     exercise: Exercise,
@@ -110,9 +116,14 @@ fun ExerciseWorkoutCard(
     /** Cycle-aware easing, so open sets are planned exactly as in the live workout. */
     flexEnabled: Boolean = false,
     /** "Machine taken?": opens the swap sheet. Null hides the button. */
-    onOpenSwap: (() -> Unit)? = null
+    onOpenSwap: (() -> Unit)? = null,
+    /** The day's name for the remove question, like "Push". */
+    routineDayLabel: String? = null,
+    /** Long-pressing the card asks to take it out of the routine. Null: no long press. */
+    onRemoveFromRoutine: (() -> Unit)? = null
 ) {
     val isCompleted = logEntry?.isFullyLogged == true
+    var askRemove by remember(exercise.id) { mutableStateOf(false) }
     val tickedSets = logEntry?.setsDetail.orEmpty().count { it.isCompleted }
     val plannedSetCount = logEntry?.setsDetail.orEmpty().size
     val isPartial = !isCompleted && tickedSets > 0
@@ -176,6 +187,26 @@ fun ExerciseWorkoutCard(
     val cardInteraction = remember { MutableInteractionSource() }
     val checkInteraction = remember { MutableInteractionSource() }
 
+    if (askRemove && onRemoveFromRoutine != null) {
+        val day = routineDayLabel ?: "this day"
+        AlertDialog(
+            onDismissRequest = { askRemove = false },
+            title = { Text("Remove ${exercise.name}?") },
+            text = {
+                Text("It comes off your $day routine. Your logged sets for it stay in your history.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    askRemove = false
+                    onRemoveFromRoutine()
+                }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { askRemove = false }) { Text("Keep") }
+            }
+        )
+    }
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = SculptShapes.CardRadius,
@@ -188,7 +219,19 @@ fun ExerciseWorkoutCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .sculptPressScale(cardInteraction, SculptMotion.CARD_PRESS_SCALE)
-                    .clickable(interactionSource = cardInteraction, indication = null) {
+                    .combinedClickable(
+                        interactionSource = cardInteraction,
+                        indication = null,
+                        onLongClickLabel = if (onRemoveFromRoutine != null) "Remove from routine" else null,
+                        onLongClick = if (onRemoveFromRoutine != null) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                askRemove = true
+                            }
+                        } else {
+                            null
+                        }
+                    ) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         // Name, photo and card open the guide. Only the Sets button opens the sets.
                         onOpenGuide()

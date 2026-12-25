@@ -7,6 +7,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import com.sculptflow.app.presentation.components.formatLitres
 import com.sculptflow.app.presentation.components.CycleDayNoteCard
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -867,6 +870,10 @@ fun TrainScreen(
                         onOpenSwap = if (exercise.isPrePostStretch) null else {
                             { onEvent(TrainEvent.OpenSwapSheet(exercise)) }
                         },
+                        routineDayLabel = state.selectedDayType.label,
+                        onRemoveFromRoutine = if (exercise.isPrePostStretch) null else {
+                            { onEvent(TrainEvent.RemoveFromRoutine(exercise.id)) }
+                        },
                         // No fade-out: when the day changes, the old day's cards leave at once, so
                         // their slots are reused for the new day's cards (see contentType) and the
                         // new list is not built on top of a list that is still fading away.
@@ -918,6 +925,24 @@ fun TrainScreen(
                             softWrap = false
                         )
                     }
+                }
+            }
+
+            if (state.removedFromDayCount > 0) {
+                item(key = "restore_removed") {
+                    val count = state.removedFromDayCount
+                    Text(
+                        text = if (count == 1) "Bring back 1 removed exercise" else "Bring back $count removed exercises",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(SculptShapes.PillRadius)
+                            .clickable(role = Role.Button) { onEvent(TrainEvent.RestoreRemovedForDay) }
+                            .heightIn(min = 48.dp)
+                            .wrapContentHeight(Alignment.CenterVertically)
+                    )
                 }
             }
         }
@@ -987,9 +1012,10 @@ fun TrainScreen(
                 onEvent(TrainEvent.ToggleExercise(guideExercise))
                 onEvent(TrainEvent.CloseGuide)
             },
-            isCustomAdded = guideExercise.id in state.customAddedExerciseIds,
+            canRemoveFromRoutine = !guideExercise.isPrePostStretch && state.exercises.any { it.id == guideExercise.id },
+            routineDayLabel = state.selectedDayType.label,
             onRemoveFromRoutine = {
-                onEvent(TrainEvent.RemoveCustomExercise(guideExercise.id))
+                onEvent(TrainEvent.RemoveFromRoutine(guideExercise.id))
             }
         )
     }

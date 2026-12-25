@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.1 — Fixes after her first look at 1.2.0
+
+### New
+- **Remove any exercise from a routine.** Long-press an exercise card on Train and confirm, or open its form guide and tap **Remove from Push** (or whichever day). Built-in exercises can go now, not only the ones she added. Undo is on the message that follows, and **Bring back N removed exercises** under "Add exercise from library" puts that day's ones back. Adding one again from the library also brings it back.
+- **Her history stays.** Only the plan changes. Logged sets, records and charts for a removed exercise stay as they were, and an exercise she already logged on a date still shows on that date's list. Removing a swapped exercise removes the one it stood in for. The list of removed exercises is in backups.
+- **Type the target weight.** In setup, tap the target number (it has a dotted coral underline) to type it, in kg or lbs; it is kept inside the usual range.
+- **Hold + or − to go faster.** Holding a + or − button in setup keeps stepping, faster the longer it is held (target weight and the reminder time).
+
+### Fixed
+- **The reward path no longer sits on the path chips.** The peach above her current stop now has its own room under "Days in a row / All gym days", on the Progress card and in the whole path sheet.
+
+### Changed
+- The second lawyer avatar now has curly hair.
+
 ## 1.2.0 — Her picture, the whole path, and a tick you can hear
 
 ### New
