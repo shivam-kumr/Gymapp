@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import com.sculptflow.app.data.local.PreferencesStore
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
@@ -104,8 +107,9 @@ class LibraryViewModel(
     val uiState: StateFlow<LibraryUiState> = combine(
         queryFlow,
         container.observePersonalBests(),
-        container.observeRoutineAdditions()
-    ) { params, pbs, additions ->
+        container.observeRoutineAdditions(),
+        container.preferencesStore.state.map { it.removedRoutineExercises }.distinctUntilChanged()
+    ) { params, pbs, additions, removed ->
         val trimmedQuery = params.search.trim().lowercase()
         val filtered = fullCatalog.filter { ex ->
             val matchesFilter = when (params.filter) {
@@ -149,7 +153,9 @@ class LibraryViewModel(
 
         val targetDay = params.targetDay
         val defaultIdsForTarget = if (targetDay != null) {
-            container.exerciseRepository.getExercisesForDay(targetDay).map { it.id }.toSet()
+            // One she took out of the routine can be added back from here.
+            container.exerciseRepository.getExercisesForDay(targetDay).map { it.id }
+                .filterTo(HashSet()) { PreferencesStore.routineKey(targetDay, it) !in removed }
         } else {
             emptySet()
         }
@@ -210,6 +216,7 @@ class LibraryViewModel(
             }
             is LibraryEvent.DismissRoutinePicker -> pendingPickerFlow.value = null
             is LibraryEvent.AddExerciseToDay -> {
+                container.preferencesStore.restoreRoutineExercise(event.dayType, event.exercise.id)
                 viewModelScope.launch {
                     container.addExerciseToRoutine(event.dayType, event.exercise.id)
                     com.sculptflow.app.platform.enqueueExerciseImagePrefetch(container.appContext)

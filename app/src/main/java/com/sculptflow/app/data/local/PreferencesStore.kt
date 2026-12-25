@@ -8,6 +8,7 @@ import com.sculptflow.domain.model.BodyGoalFocus
 import com.sculptflow.domain.model.BodyMetricType
 import com.sculptflow.domain.model.LengthUnit
 import com.sculptflow.domain.model.WeightUnit
+import com.sculptflow.domain.model.WorkoutDayType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +40,12 @@ data class UserPreferences(
     /** "avatar:<id>" for one of the drawn avatars, [PROFILE_PHOTO] for her own photo, or null. */
     val profilePicture: String? = null,
     /** Changes whenever her photo changes, so the screen shows the new one. */
-    val profilePhotoStamp: Long = 0L
+    val profilePhotoStamp: Long = 0L,
+    /**
+     * Built-in exercises she took out of a day's routine, as "DAY__exerciseId" (Legs for both
+     * Legs & Peach days). Only the plan changes: her logged history for them stays.
+     */
+    val removedRoutineExercises: Set<String> = emptySet()
 )
 
 const val PROFILE_PHOTO = "photo"
@@ -108,8 +114,36 @@ class PreferencesStore(context: Context) {
             hasSeenWelcome = prefs.getBoolean(KEY_WELCOME_SEEN, false),
             batteryPromptDismissed = prefs.getBoolean(KEY_BATTERY_PROMPT_DISMISSED, false),
             profilePicture = prefs.getString(KEY_PROFILE_PICTURE, null)?.takeIf(::isUsablePicture),
-            profilePhotoStamp = photoStamp()
+            profilePhotoStamp = photoStamp(),
+            removedRoutineExercises = prefs.getStringSet(KEY_REMOVED_ROUTINE, null)?.toSet().orEmpty()
         )
+    }
+
+    /** Takes a built-in exercise out of [day]'s routine. Logged workouts are not touched. */
+    fun removeRoutineExercise(day: WorkoutDayType, exerciseId: String) {
+        saveRemovedRoutine(_state.value.removedRoutineExercises + routineKey(day, exerciseId))
+    }
+
+    /** Puts a built-in exercise back into [day]'s routine. */
+    fun restoreRoutineExercise(day: WorkoutDayType, exerciseId: String) {
+        val key = routineKey(day, exerciseId)
+        if (key in _state.value.removedRoutineExercises) saveRemovedRoutine(_state.value.removedRoutineExercises - key)
+    }
+
+    /** Puts every built-in exercise she removed from [day] back. */
+    fun restoreRoutineDay(day: WorkoutDayType) {
+        val prefix = routineKey(day, "")
+        saveRemovedRoutine(_state.value.removedRoutineExercises.filterNot { it.startsWith(prefix) }.toSet())
+    }
+
+    /** From a backup: replaces the whole list. */
+    fun setRemovedRoutineExercises(keys: Set<String>) {
+        saveRemovedRoutine(keys.filter { it.contains("__") }.toSet())
+    }
+
+    private fun saveRemovedRoutine(keys: Set<String>) {
+        prefs.edit().putStringSet(KEY_REMOVED_ROUTINE, HashSet(keys)).apply()
+        _state.value = _state.value.copy(removedRoutineExercises = keys)
     }
 
     private fun photoStamp(): Long = ProfilePhotoStore.file(appContext).lastModified()
@@ -321,6 +355,16 @@ class PreferencesStore(context: Context) {
         private const val KEY_WELCOME_SEEN = "welcome_seen"
         private const val KEY_BATTERY_PROMPT_DISMISSED = "battery_prompt_dismissed"
         private const val KEY_PROFILE_PICTURE = "profile_picture"
+        private const val KEY_REMOVED_ROUTINE = "removed_routine_exercises"
+
+        /** "LEGS__hip_thrust": both Legs & Peach days share the Legs routine, as routine additions do. */
+        fun routineKey(day: WorkoutDayType, exerciseId: String): String {
+            val shared = when (day) {
+                WorkoutDayType.PEACH_A, WorkoutDayType.PEACH_B -> WorkoutDayType.LEGS
+                else -> day
+            }
+            return "${shared.name}__$exerciseId"
+        }
         const val KEY_WIDGET_SPLIT = "widget_split_label"
         const val KEY_WIDGET_STREAK = "widget_streak_days"
         const val KEY_WIDGET_FREEZES = "widget_freezes_left"

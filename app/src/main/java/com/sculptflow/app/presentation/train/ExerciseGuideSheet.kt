@@ -121,7 +121,10 @@ fun ExerciseGuideSheet(
     isLibraryBrowseMode: Boolean = false,
     addedInDays: Set<WorkoutDayType> = emptySet(),
     onAddToRoutine: (() -> Unit)? = null,
-    isCustomAdded: Boolean = false,
+    /** True for any exercise in the day's routine, built-in or added; her history always stays. */
+    canRemoveFromRoutine: Boolean = false,
+    /** Shown on the button, like "Push". */
+    routineDayLabel: String? = null,
     onRemoveFromRoutine: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -1163,7 +1166,7 @@ fun ExerciseGuideSheet(
                 }
             }
 
-            if (isCustomAdded && onRemoveFromRoutine != null) {
+            if (canRemoveFromRoutine && onRemoveFromRoutine != null) {
                 OutlinedButton(
                     onClick = onRemoveFromRoutine,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
@@ -1180,7 +1183,12 @@ fun ExerciseGuideSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Remove from routine", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                    Text(
+                        text = routineDayLabel?.let { "Remove from $it" } ?: "Remove from routine",
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
 

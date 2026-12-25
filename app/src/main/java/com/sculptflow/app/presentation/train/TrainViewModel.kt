@@ -21,6 +21,7 @@ import com.sculptflow.domain.model.nextToEarn
 import com.sculptflow.domain.model.CycleEnergyTag
 import com.sculptflow.domain.model.DailyWorkoutLog
 import com.sculptflow.domain.model.Exercise
+import com.sculptflow.domain.model.RoutineExerciseAddition
 import com.sculptflow.domain.model.ExerciseLogEntry
 import com.sculptflow.domain.model.MilestoneEncouragements
 import com.sculptflow.domain.model.MuscleGroup
@@ -44,6 +45,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import com.sculptflow.app.data.local.PreferencesStore
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +69,8 @@ data class TrainUiState(
     val availableMuscles: List<MuscleGroup> = emptyList(),
     val exercises: List<Exercise> = emptyList(),
     val customAddedExerciseIds: Set<String> = emptySet(),
+    /** Built-in exercises she took out of this day's routine; "Bring back" puts them all back. */
+    val removedFromDayCount: Int = 0,
     val swappedOriginalByDisplayedId: Map<String, Exercise> = emptyMap(),
     val mandatoryStretches: List<Exercise> = emptyList(),
     val logEntriesByExerciseId: Map<String, ExerciseLogEntry> = emptyMap(),
@@ -193,6 +198,11 @@ sealed interface TrainEvent {
     data class SetCyclePhase(val tag: CycleEnergyTag?) : TrainEvent
     data class AddCustomExercise(val dayType: WorkoutDayType, val exerciseId: String) : TrainEvent
     data class RemoveCustomExercise(val exerciseId: String) : TrainEvent
+    /** Takes the shown exercise (or the one it stands in for) out of today's day routine. History stays. */
+    data class RemoveFromRoutine(val exerciseId: String) : TrainEvent
+    /** Undo for [RemoveFromRoutine] on a built-in exercise. */
+    data class RestoreToRoutine(val dayType: WorkoutDayType, val exerciseId: String) : TrainEvent
+    data object RestoreRemovedForDay : TrainEvent
     /** One-tap feel rating; null clears it. */
     data class SetExerciseEffort(val exercise: Exercise, val effort: EffortRating?) : TrainEvent
     /** The live screen is now showing this exercise. */
@@ -208,7 +218,9 @@ sealed interface TrainEffect {
         val message: String,
         val undoExercise: Exercise? = null,
         /** The sets as they were before, so Undo gives back exactly what was ticked. */
-        val undoSets: List<WorkoutSetEntry> = emptyList()
+        val undoSets: List<WorkoutSetEntry> = emptyList(),
+        /** Any other Undo, sent back as is. */
+        val undoEvent: TrainEvent? = null
     ) : TrainEffect
     data class OpenScratchCard(val perk: BoyfriendPerk) : TrainEffect
     data class PersonalRecord(val hit: PersonalRecordHit) : TrainEffect
@@ -377,9 +389,16 @@ class TrainViewModel(
         container.liveWorkout.focusRequests
     ) { insights, focus -> insights to focus }
 
+    private val routineEditsFlow = combine(
+        container.observeRoutineAdditions(),
+        container.preferencesStore.state.map { it.removedRoutineExercises }.distinctUntilChanged()
+    ) { additions, removed -> RoutineEdits(additions, removed) }
+
+    private class RoutineEdits(val additions: List<RoutineExerciseAddition>, val removed: Set<String>)
+
     private val overlayWithAdditionsFlow = combine(
         baseOverlayFlow,
-        container.observeRoutineAdditions(),
+        routineEditsFlow,
         container.restTimerController.state,
         activeRecapFlow,
         cycleAndFocusFlow
@@ -421,7 +440,8 @@ class TrainViewModel(
         extrasFlow
     ) { selection, allLogs, currentDayLog, quad, extras ->
         val overlay = quad.first
-        val routineAdditions = quad.second
+        val routineAdditions = quad.second.additions
+        val removedFromRoutine = quad.second.removed
         val timer = quad.third
         val activeRecap = quad.fourth
         val parsedDate = runCatching { LocalDate.parse(selection.dateIso) }.getOrDefault(LocalDate.now())
@@ -433,8 +453,12 @@ class TrainViewModel(
             else -> rawDay
         }
 
-        val baseRoutineAll = container.exerciseRepository.getExercisesForDay(activeDay)
-        val defaultIds = baseRoutineAll.map { it.id }.toSet()
+        val defaultRoutine = container.exerciseRepository.getExercisesForDay(activeDay)
+        val defaultIds = defaultRoutine.map { it.id }.toSet()
+        // One she logged on this date stays on this date's list, so nothing she did disappears.
+        val loggedHere = currentDayLog?.entries.orEmpty().mapTo(HashSet()) { it.exerciseId }
+        val removedHere = defaultRoutine.filter { PreferencesStore.routineKey(activeDay, it.id) in removedFromRoutine }
+        val baseRoutineAll = defaultRoutine.filter { it !in removedHere || it.id in loggedHere }
         val addedForDay = routineAdditions
             .filter { addition ->
                 val normDay = when (addition.dayType) {
@@ -531,6 +555,7 @@ class TrainViewModel(
             availableMuscles = availableMuscles,
             exercises = displayedExercises.distinctBy { it.id },
             customAddedExerciseIds = customAddedIds,
+            removedFromDayCount = removedHere.count { it.id !in loggedHere },
             swappedOriginalByDisplayedId = swappedOriginals,
             mandatoryStretches = mandatoryStretches,
             logEntriesByExerciseId = entriesMap,
@@ -790,19 +815,55 @@ class TrainViewModel(
                 }
             }
             is TrainEvent.AddCustomExercise -> {
+                // Adding back a built-in one she removed just puts it back where it was.
+                container.preferencesStore.restoreRoutineExercise(event.dayType, event.exerciseId)
                 viewModelScope.launch {
                     container.addExerciseToRoutine(event.dayType, event.exerciseId)
                     com.sculptflow.app.platform.enqueueExerciseImagePrefetch(container.appContext)
                     _effects.emit(TrainEffect.ShowMessage("Added exercise to ${event.dayType.label}"))
                 }
             }
-            is TrainEvent.RemoveCustomExercise -> {
-                val currentDay = uiState.value.selectedDayType
+            is TrainEvent.RemoveCustomExercise -> onEvent(TrainEvent.RemoveFromRoutine(event.exerciseId))
+            is TrainEvent.RemoveFromRoutine -> {
+                val state = uiState.value
+                val currentDay = state.selectedDayType
+                // A swap stands in for one exercise of the routine: that one is what she removes.
+                val routineExercise = state.swappedOriginalByDisplayedId[event.exerciseId]
+                    ?: state.exercises.firstOrNull { it.id == event.exerciseId }
+                val routineId = routineExercise?.id ?: event.exerciseId
+                val name = routineExercise?.name ?: "Exercise"
+                // Logged on this date: it stays on this date's list and leaves the plan from now on.
+                val loggedHere = state.logEntriesByExerciseId.containsKey(event.exerciseId) ||
+                    state.logEntriesByExerciseId.containsKey(routineId)
+                activeGuideFlow.value = null
                 viewModelScope.launch {
-                    container.removeExerciseFromRoutine(currentDay, event.exerciseId)
-                    com.sculptflow.app.platform.enqueueExerciseImagePrefetch(container.appContext)
-                    activeGuideFlow.value = null
-                    _effects.emit(TrainEffect.ShowMessage("Removed exercise from ${currentDay.label}"))
+                    val undo = if (routineId in state.customAddedExerciseIds) {
+                        container.removeExerciseFromRoutine(currentDay, routineId)
+                        TrainEvent.AddCustomExercise(currentDay, routineId)
+                    } else {
+                        container.preferencesStore.removeRoutineExercise(currentDay, routineId)
+                        TrainEvent.RestoreToRoutine(currentDay, routineId)
+                    }
+                    _effects.emit(
+                        TrainEffect.ShowMessage(
+                            message = if (loggedHere) {
+                                "Removed $name from ${currentDay.label}. Today's sets stay."
+                            } else {
+                                "Removed $name from ${currentDay.label}"
+                            },
+                            undoEvent = undo
+                        )
+                    )
+                }
+            }
+            is TrainEvent.RestoreToRoutine -> {
+                container.preferencesStore.restoreRoutineExercise(event.dayType, event.exerciseId)
+            }
+            is TrainEvent.RestoreRemovedForDay -> {
+                val currentDay = uiState.value.selectedDayType
+                container.preferencesStore.restoreRoutineDay(currentDay)
+                viewModelScope.launch {
+                    _effects.emit(TrainEffect.ShowMessage("Brought the removed exercises back to ${currentDay.label}"))
                 }
             }
             is TrainEvent.SetExerciseEffort -> {

@@ -71,6 +71,7 @@ class BackupRoundTripTest {
             store.setLengthUnit(LengthUnit.entries.last())
             store.setReminderConfig(true, 18, 25, false)
             store.setProfilePicture("avatar:panda")
+            store.removeRoutineExercise(com.sculptflow.domain.model.WorkoutDayType.PEACH_A, "hip_thrust")
             container.cycleRepository.setEnabled(true)
             container.cycleRepository.setIncludeInBackup(true)
             val hers = store.state.value.toBackup()

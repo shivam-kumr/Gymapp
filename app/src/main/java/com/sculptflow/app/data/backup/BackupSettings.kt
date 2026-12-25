@@ -34,7 +34,9 @@ data class BackupSettingsDto(
     /** From 1.2.0: "avatar:<id>" or "photo". */
     val profilePicture: String? = null,
     /** Her own photo, a small JPEG as Base64, only when [profilePicture] is "photo". */
-    val profilePhotoJpegBase64: String? = null
+    val profilePhotoJpegBase64: String? = null,
+    /** From 1.2.1: built-in exercises she took out of a routine, "DAY__exerciseId". */
+    val removedRoutineExercises: List<String>? = null
 )
 
 fun UserPreferences.toBackup() = BackupSettingsDto(
@@ -54,7 +56,8 @@ fun UserPreferences.toBackup() = BackupSettingsDto(
     gymReminderHour = gymReminderHour,
     gymReminderMinute = gymReminderMinute,
     streakSaverEnabled = streakSaverEnabled,
-    profilePicture = profilePicture
+    profilePicture = profilePicture,
+    removedRoutineExercises = removedRoutineExercises.sorted()
 )
 
 fun PreferencesStore.restore(backup: BackupSettingsDto) {
@@ -81,6 +84,7 @@ fun PreferencesStore.restore(backup: BackupSettingsDto) {
     )
     // A photo only counts once its file is back (see restoreProfilePhoto); an avatar always does.
     backup.profilePicture?.let(::setProfilePicture)
+    backup.removedRoutineExercises?.let { setRemovedRoutineExercises(it.toSet()) }
 }
 
 /** Puts her photo from the backup file back, before [restore] picks it. Older files have none. */

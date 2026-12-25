@@ -11,6 +11,31 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.graphics.TransformOrigin
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.coroutineScope
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.Job
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -684,21 +709,56 @@ private fun <T> UnitToggle(options: List<Pair<T, String>>, selected: T, onSelect
 }
 
 @Composable
-private fun RoundStepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+private fun RoundStepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onStep: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
+    val latestOnClick by rememberUpdatedState(onStep)
+    val haptic = LocalHapticFeedback.current
     Box(
         modifier = Modifier
             .size(48.dp)
             .sculptPressScale(interaction, 0.9f)
             .clip(CircleShape)
             .background(SetupSurfaceHigh)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .semantics { contentDescription = label },
+            // One step per tap. Held down, it keeps stepping and speeds up the longer it is held.
+            .pointerInput(Unit) {
+                coroutineScope {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        val press = PressInteraction.Press(down.position)
+                        interaction.tryEmit(press)
+                        latestOnClick()
+                        val repeating = launch {
+                            delay(HOLD_START_MS)
+                            var gap = HOLD_FIRST_GAP_MS
+                            while (true) {
+                                latestOnClick()
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                delay(gap)
+                                gap = (gap * HOLD_SPEED_UP).toLong().coerceAtLeast(HOLD_FASTEST_GAP_MS)
+                            }
+                        }
+                        val up = waitForUpOrCancellation()
+                        repeating.cancel()
+                        interaction.tryEmit(if (up != null) PressInteraction.Release(press) else PressInteraction.Cancel(press))
+                    }
+                }
+            }
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+                onClick { latestOnClick(); true }
+            },
         contentAlignment = Alignment.Center
     ) {
         Icon(imageVector = icon, contentDescription = null, tint = DisheBrand.Sand)
     }
 }
+
+/** Held down: the first repeat after 0.4 s, then faster and faster, down to about 28 steps a second. */
+private const val HOLD_START_MS = 400L
+private const val HOLD_FIRST_GAP_MS = 180L
+private const val HOLD_FASTEST_GAP_MS = 35L
+private const val HOLD_SPEED_UP = 0.85
 
 /** A big number between − and +, for age, target weight and the reminder time. */
 @Composable
@@ -708,16 +768,40 @@ private fun NumberStepper(
     onMinus: () -> Unit,
     onPlus: () -> Unit,
     minusLabel: String,
-    plusLabel: String
+    plusLabel: String,
+    /** When set, tapping the number lets her type it; given what she typed. */
+    onTyped: ((String) -> Unit)? = null,
+    typeTitle: String = ""
 ) {
+    var typing by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         RoundStepButton(Icons.Rounded.Remove, minusLabel, onMinus)
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(text = value, style = BigNumberStyle)
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            modifier = if (onTyped == null) Modifier else Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(role = Role.Button, onClickLabel = "Type the number") { typing = true }
+                .padding(horizontal = 8.dp)
+        ) {
+            Text(
+                text = value,
+                style = BigNumberStyle,
+                // A dotted underline says the number can be typed.
+                modifier = if (onTyped == null) Modifier else Modifier.drawBehind {
+                    val y = size.height - 2.dp.toPx()
+                    drawLine(
+                        color = DisheBrand.Coral.copy(alpha = 0.6f),
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 2.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
+                    )
+                }
+            )
             if (unit != null) {
                 Spacer(Modifier.width(6.dp))
                 Text(
@@ -730,6 +814,56 @@ private fun NumberStepper(
         }
         RoundStepButton(Icons.Rounded.Add, plusLabel, onPlus)
     }
+    if (typing && onTyped != null) {
+        TypeNumberDialog(
+            title = typeTitle,
+            start = value,
+            unit = unit,
+            onDone = { text ->
+                typing = false
+                onTyped(text)
+            },
+            onDismiss = { typing = false }
+        )
+    }
+}
+
+/** Type a number instead of stepping to it; the caller keeps it inside the allowed range. */
+@Composable
+private fun TypeNumberDialog(title: String, start: String, unit: String?, onDone: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(TextFieldValue(start, selection = TextRange(0, start.length))) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SetupSurfaceHigh,
+        titleContentColor = DisheBrand.Sand,
+        textContentColor = DisheBrand.Sand,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { new -> if (new.text.length <= 6 && new.text.all { it.isDigit() || it == '.' || it == ',' }) text = new },
+                singleLine = true,
+                suffix = unit?.let { { Text(it, color = DisheBrand.Coral) } },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onDone(text.text) }),
+                textStyle = MaterialTheme.typography.headlineSmall.copy(color = DisheBrand.Sand, fontWeight = FontWeight.Bold),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = DisheBrand.Coral,
+                    unfocusedBorderColor = DisheBrand.Stone,
+                    cursorColor = DisheBrand.Coral
+                ),
+                modifier = Modifier.focusRequester(focus)
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onDone(text.text) }) { Text("Set", color = DisheBrand.Coral, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = DisheBrand.Sand) }
+        }
+    )
 }
 
 /** A tappable option card: title, one line under it, a coral ring when chosen. */
@@ -967,7 +1101,18 @@ private fun TargetWeightCard(answers: ProfileSetupAnswers, onUpdate: ((ProfileSe
                     onMinus = { moveBy(-stepShown) },
                     onPlus = { moveBy(stepShown) },
                     minusLabel = "Lower target",
-                    plusLabel = "Higher target"
+                    plusLabel = "Higher target",
+                    typeTitle = "Target weight",
+                    onTyped = { typed ->
+                        val shown = typed.replace(',', '.').toDoubleOrNull()
+                        if (shown != null) {
+                            onUpdate { a ->
+                                val kg = roundTenth(unit.toKg(shown))
+                                    .coerceIn(BodyMetricType.WEIGHT.minValue, BodyMetricType.WEIGHT.maxValue)
+                                a.copy(targetWeightKg = kg)
+                            }
+                        }
+                    }
                 )
             }
         }
