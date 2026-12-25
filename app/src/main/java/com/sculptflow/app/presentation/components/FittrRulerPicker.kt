@@ -95,8 +95,8 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
-import android.view.SoundEffectConstants
+import androidx.compose.ui.platform.LocalContext
+import com.sculptflow.app.platform.TickSound
 import android.os.SystemClock
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -1418,23 +1418,24 @@ internal fun glideDurationMs(distanceSteps: Float): Int =
     (280f + distanceSteps * 22f).roundToInt().coerceIn(280, 1100)
 
 /**
- * One tick of the ruler or dial: the short vibration it always had, plus Android's own soft key
- * click. The click follows the phone's settings: none when the phone is on silent or vibrate, or
- * when Touch sounds is off. A fast glide plays at most one click every 35 ms, so it purrs rather
- * than rattles. No sound file is bundled.
+ * One tick of the ruler, dial or birthday wheel: the short vibration it always had, plus dishé's own
+ * soft tick sound (see [TickSound]). The sound plays whatever the phone's Touch sounds setting is,
+ * and stays quiet when the phone is on silent or vibrate. A fast glide plays at most one tick every
+ * 35 ms, so it purrs rather than rattles.
  */
 @Composable
 internal fun rememberScaleTick(): () -> Unit {
     val haptic = LocalHapticFeedback.current
-    val view = LocalView.current
-    return remember(haptic, view) {
+    val context = LocalContext.current
+    return remember(haptic, context) {
+        TickSound.warmUp(context)
         var lastSoundAt = 0L
         val tick: () -> Unit = {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             val now = SystemClock.uptimeMillis()
             if (now - lastSoundAt >= MIN_TICK_SOUND_GAP_MS) {
                 lastSoundAt = now
-                view.playSoundEffect(SoundEffectConstants.CLICK)
+                TickSound.play()
             }
         }
         tick

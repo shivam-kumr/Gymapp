@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0 — Her picture, the whole path, and a tick you can hear
+
+### New
+- **Profile picture in More.** Tap the circle at the top of More (it now has a small pencil). She can **upload a photo** with the phone's own photo picker (dishé only ever sees the one photo she picks), or **pick one of 10 avatars** drawn for dishé in its colours: a bunny with a dumbbell, a lawyer with her gym bag, a peach with a water bottle, a panda stretching, a cat with a kettlebell, a lawyer doing curls, a bear lifting a barbell, a penguin with a towel, a pup with headphones and a duck with a yoga mat. "Remove picture" goes back to the plain icon.
+- The photo is cropped to the middle square and shrunk to about 30 KB, kept in the app's private files (never in the gallery), and goes into her backup file while it is her picture, so it comes back on a new phone. An avatar choice is in backups too. Picking an avatar deletes the old photo from the phone.
+
+### Reward path
+- **The Progress card shows only the next three treats**, in full, with **See the whole path · N treats** under them. Nothing is cut off or faded any more.
+- **See the whole path** opens a full-height sheet with the entire path (Days in a row and All gym days), opening scrolled to where she is now.
+- **Tap any heart**, on the card or in the sheet, for a small pop-up: the milestone, how many days are left (for example "8 more days in a row") with its progress bar, or whether its treat is earned, opened, saved for later or enjoyed, with the date. An earned treat has **Scratch it** or **See treat** right there. The treat itself stays a secret until she earns it. Tapping a locked treat's label opens the same pop-up; an earned one still opens its card.
+
+### Fixed
+- **The ruler, weight dial and birthday wheels now tick out loud.** The tick used Android's key click, which only plays with the phone's "Touch sounds" setting on, and realme ships with it off. dishé now plays its own soft 30 ms tick (made for dishé, bundled in the app), still with the little vibration. It is silent when the phone is on silent or vibrate, and follows the phone's system sound volume.
+
 ## 1.1.0 — About you
 
 ### New

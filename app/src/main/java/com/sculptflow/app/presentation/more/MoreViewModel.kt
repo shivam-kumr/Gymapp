@@ -14,6 +14,10 @@ import com.sculptflow.app.platform.health.CycleSyncStatus
 import com.sculptflow.app.platform.health.HealthConnectManager
 import com.sculptflow.app.data.backup.WorkoutBackupCodec
 import com.sculptflow.app.data.backup.restore
+import com.sculptflow.app.data.backup.restoreProfilePhoto
+import com.sculptflow.app.data.local.PROFILE_AVATAR_PREFIX
+import com.sculptflow.app.data.local.PROFILE_PHOTO
+import com.sculptflow.app.platform.ProfilePhotoStore
 import com.sculptflow.app.di.AppContainer
 import com.sculptflow.app.platform.GymReminderScheduler
 import com.sculptflow.domain.model.ActivityLevel
@@ -63,7 +67,10 @@ data class MoreUiState(
     val healthBodyAccess: Boolean = false,
     val cycleSync: CycleSyncState = CycleSyncState(),
     val autoBackup: AutoBackupState = AutoBackupState(),
-    val batteryPromptDismissed: Boolean = false
+    val batteryPromptDismissed: Boolean = false,
+    /** "avatar:<id>", "photo" or null for the plain placeholder. */
+    val profilePicture: String? = null,
+    val profilePhotoStamp: Long = 0L
 )
 
 private class LinkedState(
@@ -114,6 +121,10 @@ sealed interface MoreEvent {
     data object BackUpNow : MoreEvent
     data object TurnOffAutoBackup : MoreEvent
     data object DismissBatteryPrompt : MoreEvent
+    data class ChooseProfileAvatar(val avatarId: String) : MoreEvent
+    /** The photo picker came back with this picture. */
+    data class UseProfilePhoto(val uri: Uri) : MoreEvent
+    data object RemoveProfilePicture : MoreEvent
 }
 
 sealed interface MoreEffect {
@@ -165,7 +176,9 @@ class MoreViewModel(
             healthBodyAccess = linked.healthBody,
             cycleSync = linked.cycleSync,
             autoBackup = linked.autoBackup,
-            batteryPromptDismissed = prefs.batteryPromptDismissed
+            batteryPromptDismissed = prefs.batteryPromptDismissed,
+            profilePicture = prefs.profilePicture,
+            profilePhotoStamp = prefs.profilePhotoStamp
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -316,6 +329,24 @@ class MoreViewModel(
                     _effects.emit(MoreEffect.StatusMessage("Daily backup is off. The last backup file stays where it is."))
                 }
             }
+            is MoreEvent.ChooseProfileAvatar -> {
+                // Only one picture is kept, so her photo goes when she picks an avatar.
+                container.preferencesStore.setProfilePicture(PROFILE_AVATAR_PREFIX + event.avatarId)
+                ProfilePhotoStore.delete(container.appContext)
+            }
+            is MoreEvent.UseProfilePhoto -> {
+                viewModelScope.launch {
+                    if (ProfilePhotoStore.importFrom(container.appContext, event.uri)) {
+                        container.preferencesStore.setProfilePicture(PROFILE_PHOTO)
+                    } else {
+                        _effects.emit(MoreEffect.StatusMessage("That photo couldn't be opened. Try another one."))
+                    }
+                }
+            }
+            is MoreEvent.RemoveProfilePicture -> {
+                container.preferencesStore.setProfilePicture(null)
+                ProfilePhotoStore.delete(container.appContext)
+            }
             is MoreEvent.DismissBatteryPrompt -> container.preferencesStore.dismissBatteryPrompt()
             is MoreEvent.DeleteAllCycleData -> {
                 viewModelScope.launch {
@@ -378,6 +409,7 @@ class MoreViewModel(
                     }
                     bundle.settings?.let { settings ->
                         runCatching {
+                            container.preferencesStore.restoreProfilePhoto(container.appContext, settings)
                             container.preferencesStore.restore(settings)
                             GymReminderScheduler.syncSchedules(
                                 container.appContext,

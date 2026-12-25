@@ -70,6 +70,7 @@ class BackupRoundTripTest {
             store.setWeightUnit(WeightUnit.LBS)
             store.setLengthUnit(LengthUnit.entries.last())
             store.setReminderConfig(true, 18, 25, false)
+            store.setProfilePicture("avatar:panda")
             container.cycleRepository.setEnabled(true)
             container.cycleRepository.setIncludeInBackup(true)
             val hers = store.state.value.toBackup()

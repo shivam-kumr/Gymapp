@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -75,9 +74,11 @@ private val NodeColumn = 96.dp
 private val StopGap = 12.dp
 private val PeachGap = 28.dp
 
-/** The path shows through a window this tall; the rest is a scroll away. */
-private val TrailWindow = 400.dp
+/** Fades the scrolled path at an edge only where there is more path that way. */
 private val TrailFade = 40.dp
+
+/** How many stops the Progress card shows; the whole path is in the reward path sheet. */
+internal const val TRAIL_PREVIEW_STOPS = 3
 
 /** How much of the last claimed stop still peeks out at the top. */
 private const val PEEK = 0.55f
@@ -100,14 +101,59 @@ internal fun List<BoyfriendPerk>.restingStop(): Int =
     indexOfFirst { !it.isClaimed && !(it.savedForLater && it.isScratched) }.let { if (it < 0) lastIndex else it }
 
 /**
- * A winding path of rewards: earned ones on a coloured path, the peach where she is now, then dots.
- *
- * Claimed stops slide up out of the window, so it opens on what comes next with the last claimed one
- * peeking out above. She can scroll through the whole path; claiming a treat moves it on once the
- * card is closed.
+ * The stops the Progress card shows: where the path rests now and the two after it, in full. The
+ * rest of the path, both ways, is in the reward path sheet, so nothing on the card is ever cut off.
+ */
+internal fun List<BoyfriendPerk>.previewRange(): IntRange {
+    if (isEmpty()) return IntRange.EMPTY
+    val first = restingStop().coerceIn(0, lastIndex)
+    return first..minOf(lastIndex, first + TRAIL_PREVIEW_STOPS - 1)
+}
+
+/**
+ * The next few stops of the winding path, drawn exactly like the full path but with no scrolling:
+ * earned ones on a coloured path, the peach where she is now, then dots.
  */
 @Composable
-internal fun RewardTrail(perks: List<BoyfriendPerk>, cardIsOpen: Boolean, onOpen: (BoyfriendPerk) -> Unit) {
+internal fun RewardTrailPreview(
+    perks: List<BoyfriendPerk>,
+    onOpen: (BoyfriendPerk) -> Unit,
+    onHeart: (BoyfriendPerk) -> Unit
+) {
+    val next = perks.nextToEarn()
+    val range = perks.previewRange()
+    Column(Modifier.fillMaxWidth()) {
+        for (index in range) {
+            val perk = perks[index]
+            TrailStop(
+                perk = perk,
+                // Only the line between stops on the card is drawn, so it never runs off an edge.
+                previous = if (index == range.first) null else perks[index - 1],
+                following = if (index == range.last) null else perks[index + 1],
+                nextId = next?.id,
+                heartOnLeft = index % 2 == 0,
+                modifier = Modifier,
+                onOpen = { onOpen(perk) },
+                onHeart = { onHeart(perk) }
+            )
+        }
+    }
+}
+
+/**
+ * The whole winding path, for the reward path sheet. It fills [modifier]'s height and scrolls.
+ *
+ * It opens on where she is now, with the last claimed stop peeking out above. Claiming a treat moves
+ * it on once the card is closed.
+ */
+@Composable
+internal fun RewardTrail(
+    perks: List<BoyfriendPerk>,
+    cardIsOpen: Boolean,
+    onOpen: (BoyfriendPerk) -> Unit,
+    onHeart: (BoyfriendPerk) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val next = perks.nextToEarn()
     val scroll = rememberScrollState()
     val reducedMotion = LocalReducedMotion.current
@@ -133,9 +179,8 @@ internal fun RewardTrail(perks: List<BoyfriendPerk>, cardIsOpen: Boolean, onOpen
     }
 
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .heightIn(max = TrailWindow)
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
@@ -158,6 +203,7 @@ internal fun RewardTrail(perks: List<BoyfriendPerk>, cardIsOpen: Boolean, onOpen
                 )
             }
             .verticalScroll(scroll)
+            .padding(bottom = 24.dp)
     ) {
         perks.forEachIndexed { index, perk ->
             TrailStop(
@@ -167,7 +213,8 @@ internal fun RewardTrail(perks: List<BoyfriendPerk>, cardIsOpen: Boolean, onOpen
                 nextId = next?.id,
                 heartOnLeft = index % 2 == 0,
                 modifier = Modifier.onPlaced { stops[perk.id] = it.positionInParent().y to it.size.height },
-                onOpen = { onOpen(perk) }
+                onOpen = { onOpen(perk) },
+                onHeart = { onHeart(perk) }
             )
         }
     }
@@ -181,7 +228,8 @@ private fun TrailStop(
     nextId: String?,
     heartOnLeft: Boolean,
     modifier: Modifier,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    onHeart: () -> Unit
 ) {
     val look = PerkLook.of(perk)
     val isNext = perk.id == nextId
@@ -211,19 +259,19 @@ private fun TrailStop(
                 .fillMaxWidth()
                 .padding(top = top, bottom = bottom)
                 .sculptPressScale(interaction, if (perk.isUnlocked) 0.97f else 1f)
+                // An earned treat opens its card; a locked one says how far away it is.
                 .clickable(
                     interactionSource = interaction,
                     indication = null,
-                    enabled = perk.isUnlocked,
                     role = Role.Button,
-                    onClick = onOpen
+                    onClick = if (perk.isUnlocked) onOpen else onHeart
                 ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (heartOnLeft) TrailHeart(perk, look, isNext)
+            if (heartOnLeft) TrailHeart(perk, look, isNext, onHeart)
             TrailLabel(perk, look, isNext, Modifier.weight(1f))
-            if (!heartOnLeft) TrailHeart(perk, look, isNext)
+            if (!heartOnLeft) TrailHeart(perk, look, isNext, onHeart)
         }
         if (isNext) {
             Canvas(
@@ -271,13 +319,26 @@ private fun DrawScope.trailHalf(heart: Offset, edgeY: Float, travelled: PerkLook
 }
 
 @Composable
-private fun TrailHeart(perk: BoyfriendPerk, look: PerkLook, isNext: Boolean) {
+private fun TrailHeart(perk: BoyfriendPerk, look: PerkLook, isNext: Boolean, onHeart: () -> Unit) {
     val width: Dp = when {
         perk.isReadyToScratch || isNext -> 88.dp
         perk.isUnlocked -> 76.dp
         else -> 64.dp
     }
-    Box(Modifier.width(NodeColumn), contentAlignment = Alignment.Center) { PerkHeart(perk, look, width) }
+    val interaction = remember(perk.id) { MutableInteractionSource() }
+    Box(
+        Modifier
+            .width(NodeColumn)
+            .sculptPressScale(interaction, 0.92f)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = "Show this milestone",
+                onClick = onHeart
+            ),
+        contentAlignment = Alignment.Center
+    ) { PerkHeart(perk, look, width) }
 }
 
 @Composable
