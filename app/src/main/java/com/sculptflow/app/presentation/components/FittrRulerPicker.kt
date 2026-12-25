@@ -1392,10 +1392,10 @@ internal fun formatDialDecimal(value: Double, step: Double): String {
 }
 
 /** Below this a release is a drop, not a flick: the ruler just settles on the nearest tick. */
-private const val MIN_FLING_PX_PER_SEC = 250f
+internal const val MIN_FLING_PX_PER_SEC = 250f
 
 /** Ease-out with a long, soft end: the glide starts at finger speed and never overshoots. */
-private val GlideEasing = CubicBezierEasing(0.25f, 1f, 0.5f, 1f)
+internal val GlideEasing = CubicBezierEasing(0.25f, 1f, 0.5f, 1f)
 
 /**
  * Where a flick at [velocityPxPerSec] from [startSteps] comes to rest, rounded to a whole tick.

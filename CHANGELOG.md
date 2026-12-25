@@ -12,6 +12,12 @@
 ### Changed
 - The kg / lbs choice moved from the last tour page into setup (weight step), next to the weight dial.
 
+### Open pages
+- **Height is an open ruler.** No more box: the big number sits on top, a coral pointer marks the middle, and a full-width ruler slides under it from edge to edge. Labels every 10 cm (or on each foot and half foot in ft · in) always stay readable, because the pointer stops above them. The same ruler replaces the boxed one in Body check-in.
+- **Birthday has its own page**, right after height, with her age big above the wheels. Setup is now seven questions.
+- **The weight dial sits open on the page** too, with no card around it.
+- The Stretch day is called **Stretch** everywhere it is shown, so it no longer cuts off as "Stretch & Mo…".
+
 ### From Fittr's feel, in dishé's design
 - **Body fat trend.** The body fat card on Progress (worked out from height, waist, hips and neck) now shows how it moved since her first estimate ("−1.2% since 12 Nov") and a small trend line. A check-in that only re-measures the waist still counts; the other two carry over from her last check-in. The Ready page in setup shows the estimate too when she gave all three.
 - **Scale and heart from Health Connect.** Optional, asked beside steps and sleep (or with **Add scale and heart** in More › Health Connect when already connected). Body check-in offers the weight her scale saved that day ("From your scale: 58.4 kg · Use"). The recovery card on Progress adds resting heart rate and HRV next to her usual, with a soft note when her heart is working harder than usual. Read only, kept on the phone, never in backups.

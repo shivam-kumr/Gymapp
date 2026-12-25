@@ -65,7 +65,7 @@ import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.app.designsystem.theme.sculptPressScale
 import com.sculptflow.app.presentation.components.CurvedMetricDialSlider
-import com.sculptflow.app.presentation.components.FittrVerticalHeightPicker
+import com.sculptflow.app.presentation.components.OpenHeightRuler
 import com.sculptflow.app.presentation.components.sanitizeRulerDecimal
 import com.sculptflow.domain.model.ActivityLevel
 import com.sculptflow.domain.model.BodyGoalFocus
@@ -458,13 +458,17 @@ internal fun LazyListScope.bodyCheckInDialCardItem(
                                     }
                                 }
 
-                                FittrVerticalHeightPicker(
+                                // The same open ruler as setup, in the app's own colours.
+                                OpenHeightRuler(
                                     heightCm = heightDraftCm,
                                     inFeetInches = heightInFeetInches,
                                     onHeightCmChange = { updatedCm ->
                                         onSetHeightDraftCm(updatedCm)
                                     },
-                                    accentColor = accent.primary
+                                    accentColor = accent.primary,
+                                    tickColor = MaterialTheme.colorScheme.onSurface,
+                                    readoutColor = MaterialTheme.colorScheme.onSurface,
+                                    unitColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
 
                                 // Optional collapsed profile strip (Age · Activity · Goal)
