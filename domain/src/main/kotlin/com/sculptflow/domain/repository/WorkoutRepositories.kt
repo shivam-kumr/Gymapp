@@ -92,6 +92,8 @@ interface WorkoutLogRepository {
     suspend fun deleteLogForDate(dateIso: String)
     /** Saves how an exercise felt today. Does nothing when the exercise has no log for that day. */
     suspend fun setExerciseEffort(dateIso: String, exercise: Exercise, effort: EffortRating?) {}
+    /** Saves or clears the guide's note on an existing log without touching its sets or numbers. */
+    suspend fun setExerciseNote(dateIso: String, exercise: Exercise, notes: String) {}
     fun observeRoutineAdditions(): Flow<List<RoutineExerciseAddition>> = flowOf(emptyList())
     suspend fun addExerciseToRoutine(dayType: WorkoutDayType, exerciseId: String) {}
     suspend fun removeExerciseFromRoutine(dayType: WorkoutDayType, exerciseId: String) {}

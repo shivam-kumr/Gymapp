@@ -129,7 +129,8 @@ class AppStartupAndMigrationTest {
         }
         composeRule.onNodeWithText("How to perform").assertExists()
         composeRule.onNodeWithText("YouTube").assertExists()
-        composeRule.onNodeWithText("Save and mark complete").performClick()
+        composeRule.onNodeWithText("Log sets").assertExists()
+        composeRule.onNodeWithText("Done").performClick()
         composeRule.mainClock.advanceTimeBy(400L)
         composeRule.waitForIdle()
         composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()

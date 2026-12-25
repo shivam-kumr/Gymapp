@@ -622,14 +622,14 @@ private fun InlineHevySetTable(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
           Row(
             modifier = Modifier
                 .weight(1f)
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
             val restSecs = exercise.defaultRestSeconds.takeIf { it > 0 } ?: 90
@@ -639,10 +639,11 @@ private fun InlineHevySetTable(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(SculptShapes.PillRadius)
+                    .semantics { contentDescription = "Start ${formatRestSeconds(restSecs)} rest timer" }
                     .clickable(onClick = onStartRest)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -653,9 +654,11 @@ private fun InlineHevySetTable(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "Rest: ${formatRestSeconds(restSecs)}",
+                        text = formatRestSeconds(restSecs),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -680,7 +683,9 @@ private fun InlineHevySetTable(
                         text = "BW",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = if (bwOn) LocalSplitAccent.current.onSoftContainer else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp)
                     )
                 }
             }
@@ -695,7 +700,7 @@ private fun InlineHevySetTable(
                         .clickable(onClick = onOpenPlateCalculator)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -708,7 +713,9 @@ private fun InlineHevySetTable(
                         Text(
                             text = "Plates",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -724,7 +731,7 @@ private fun InlineHevySetTable(
                         .clickable(onClick = onOpenSwap)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -737,7 +744,9 @@ private fun InlineHevySetTable(
                         Text(
                             text = "Swap",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -841,15 +850,21 @@ private fun InlineHevySetTable(
                 }
                 val savedKg = shownWeightKg?.takeIf { it > 0.0 }
                 val isOwnEcho = sentWeightsKg.any { sent ->
-                    val s = sent?.takeIf { it > 0.0 }
-                    (s == null && savedKg == null) ||
-                        (s != null && savedKg != null && abs(s - savedKg) <= 0.01)
+                    when {
+                        shownWeightKg == 0.0 -> sent == 0.0
+                        else -> {
+                            val s = sent?.takeIf { it > 0.0 }
+                            (s == null && savedKg == null) ||
+                                (s != null && savedKg != null && abs(s - savedKg) <= 0.01)
+                        }
+                    }
                 }
                 if (isOwnEcho) return@LaunchedEffect
                 val typedKg = weightInput.replace(',', '.').toDoubleOrNull()
                     ?.let { weightUnit.toKg(it) }
                     ?.takeIf { it > 0.0 }
-                val differs = when {
+                val isBwChanged = (shownWeightKg == 0.0) != (weightInput == "BW")
+                val differs = isBwChanged || when {
                     typedKg == null && savedKg == null -> false
                     typedKg == null || savedKg == null -> true
                     else -> abs(typedKg - savedKg) > 0.01

@@ -952,20 +952,13 @@ class TrainViewModel(
         if (notes == entry?.notes.orEmpty().trim() || (entry == null && notes.isBlank())) return
         viewModelScope.launch {
             logUnderDay(dateIso, current.selectedDayType) {
-                if (entry != null && entry.setsDetail.isEmpty() && entry.isCompleted) {
-                    container.updateExerciseMetrics(
-                        dateIso = dateIso,
-                        exercise = exercise,
-                        weightKg = entry.weightKg,
-                        completedSets = entry.completedSets,
-                        completedReps = entry.completedReps,
-                        notes = notes
-                    )
+                if (entry != null) {
+                    container.workoutLogRepository.setExerciseNote(dateIso, exercise, notes)
                 } else {
                     container.updateExerciseSets(
                         dateIso = dateIso,
                         exercise = exercise,
-                        sets = LiveWorkoutPlanner.plannedSets(entry?.setsDetail.orEmpty(), exercise.defaultSets),
+                        sets = LiveWorkoutPlanner.plannedSets(emptyList(), exercise.defaultSets),
                         notes = notes
                     )
                 }
