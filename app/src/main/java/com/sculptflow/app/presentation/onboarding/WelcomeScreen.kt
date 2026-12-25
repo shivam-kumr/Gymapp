@@ -12,12 +12,10 @@ import androidx.compose.ui.unit.sp
 import com.sculptflow.app.designsystem.theme.SplitAccent
 import com.sculptflow.app.designsystem.theme.asTextOn
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
@@ -65,7 +63,6 @@ import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.app.designsystem.theme.sculptPressScale
 import com.sculptflow.domain.model.MuscleGroup
-import com.sculptflow.domain.model.WeightUnit
 import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -77,31 +74,44 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sculptflow.app.designsystem.brand.DisheLightSystemBarIcons
 import com.sculptflow.app.designsystem.brand.DisheBrand
 import com.sculptflow.app.designsystem.theme.SculptText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Where the first-open flow is: the brand page, the "about you" setup, then the tour. */
+private enum class WelcomeStage { WELCOME, SETUP, TOUR }
+
 /**
  * First open. It starts on the dishé welcome (brand page) with two ways in:
- * "Start your journey" goes to the short tour below, "Restore from backup" picks a backup
- * file and hands it to [onRestoreBackup] (null when the file couldn't be read).
+ * "Start your journey" goes to the short "about you" setup ([ProfileSetupFlow]) and then the
+ * tour below; "Restore from backup" picks a backup file and hands it to [onRestoreBackup] (null
+ * when the file couldn't be read), so a restored phone skips both.
+ *
+ * Back walks the same road in reverse: tour → the setup's last page → each setup page → the
+ * welcome page (and Back there closes the app, see MainActivity). Back never lands in the app.
  *
  * The tour is three short pages that show (not tell) the loop the whole app is built on —
- * plan today's split, log it one-handed, watch the progress — and one real choice (kg or lbs).
- * Each page previews the actual components she will meet later, so nothing feels new twice.
+ * plan today's split, log it one-handed, watch the progress. Each page previews the actual
+ * components she will meet later, so nothing feels new twice. Units are chosen in setup now.
+ *
+ * In a [preview] nothing is saved: setup's answers are thrown away and restore is off.
  */
 @Composable
 fun WelcomeScreen(
-    weightUnit: WeightUnit,
-    onSelectWeightUnit: (WeightUnit) -> Unit,
+    setup: ProfileSetupViewModel,
+    preview: Boolean,
     onRestoreBackup: (String?) -> Unit,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    startInSetup: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val reducedMotion = LocalReducedMotion.current
-    var showTour by rememberSaveable { mutableStateOf(false) }
+    var stage by rememberSaveable(startInSetup) { mutableStateOf(if (startInSetup) WelcomeStage.SETUP else WelcomeStage.WELCOME) }
+    val setupState by setup.state.collectAsStateWithLifecycle()
 
     val restoreLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -120,37 +130,62 @@ fun WelcomeScreen(
         }
     }
 
-    // Back from the tour returns to the welcome page; back on the welcome page closes it (MainActivity).
-    BackHandler(enabled = showTour) { showTour = false }
+    val finishSetup = {
+        setup.finish(preview)
+        stage = WelcomeStage.TOUR
+    }
+
+    // Back on the welcome page itself closes the app (MainActivity); everywhere else it steps back.
+    BackHandler(enabled = stage != WelcomeStage.WELCOME) {
+        when (stage) {
+            WelcomeStage.TOUR -> {
+                setup.reopenAtEnd()
+                stage = WelcomeStage.SETUP
+            }
+            WelcomeStage.SETUP -> if (!setup.back()) stage = WelcomeStage.WELCOME
+            WelcomeStage.WELCOME -> Unit
+        }
+    }
+
+    // The welcome page and setup are always dark: one owner for the light bar icons across both,
+    // so switching between them never flips the icons dark for a frame.
+    if (stage != WelcomeStage.TOUR) DisheLightSystemBarIcons()
 
     // Solid container behind AnimatedContent so nothing underneath can ever flash during crossfades.
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (showTour) MaterialTheme.colorScheme.background else DisheBrand.Carbon)
+            .background(if (stage == WelcomeStage.TOUR) MaterialTheme.colorScheme.background else DisheBrand.Carbon)
     ) {
         AnimatedContent(
-            targetState = showTour,
+            targetState = stage,
             transitionSpec = {
                 fadeIn(SculptMotion.normalTween(reducedMotion)) togetherWith
                     fadeOut(SculptMotion.fastExitTween(reducedMotion))
             },
             label = "welcomeStage"
-        ) { tour ->
-            if (tour) {
-                CompositionLocalProvider(LocalSplitAccent provides tourAccent()) {
-                    WelcomeTour(
-                        weightUnit = weightUnit,
-                        onSelectWeightUnit = onSelectWeightUnit,
-                        onDone = onDone
-                    )
+        ) { shown ->
+            when (shown) {
+                WelcomeStage.TOUR -> CompositionLocalProvider(LocalSplitAccent provides tourAccent()) {
+                    WelcomeTour(onDone = onDone)
                 }
-            } else {
-                DisheWelcomePage(
-                    onStartJourney = { showTour = true },
+                WelcomeStage.SETUP -> ProfileSetupFlow(
+                    state = setupState,
+                    preview = preview,
+                    targets = remember(setupState.answers) { setup.targetsFor(setupState.answers) },
+                    onUpdate = setup::update,
+                    onNext = setup::next,
+                    onNotNow = setup::skipStep,
+                    onBack = { if (!setup.back()) stage = WelcomeStage.WELCOME },
+                    onSkipSetup = finishSetup,
+                    onFinish = finishSetup
+                )
+                WelcomeStage.WELCOME -> DisheWelcomePage(
+                    onStartJourney = { stage = WelcomeStage.SETUP },
                     onRestoreFromBackup = {
                         restoreLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                    }
+                    },
+                    manageSystemBars = false
                 )
             }
         }
@@ -172,11 +207,7 @@ private fun tourAccent(): SplitAccent {
 private fun isDarkBackground(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
 @Composable
-private fun WelcomeTour(
-    weightUnit: WeightUnit,
-    onSelectWeightUnit: (WeightUnit) -> Unit,
-    onDone: () -> Unit
-) {
+private fun WelcomeTour(onDone: () -> Unit) {
     val accent = LocalSplitAccent.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState { 3 }
@@ -259,13 +290,6 @@ private fun WelcomeTour(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            AnimatedVisibility(
-                visible = pager.currentPage == 2,
-                enter = SculptMotion.expandRevealEnter(reducedMotion),
-                exit = SculptMotion.expandRevealExit(reducedMotion)
-            ) {
-                UnitPicker(selected = weightUnit, onSelect = onSelectWeightUnit)
-            }
             PagerDots(count = 3, current = pager.currentPage)
             val ctaInteraction = remember { MutableInteractionSource() }
             Button(
@@ -430,48 +454,6 @@ private fun SetRowPreview() {
         ) {
             Icon(Icons.Rounded.Timer, contentDescription = null, tint = accent.primary.asTextOn(darkTheme = true), modifier = Modifier.size(18.dp))
             Text("01:30  ·  Rest", color = Color.White, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
-        }
-    }
-}
-
-@Composable
-private fun UnitPicker(selected: WeightUnit, onSelect: (WeightUnit) -> Unit) {
-    val accent = LocalSplitAccent.current
-    val reducedMotion = LocalReducedMotion.current
-    Row(
-        modifier = Modifier
-            .clip(SculptShapes.PillRadius)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        WeightUnit.entries.forEach { unit ->
-            val isOn = unit == selected
-            val interaction = remember(unit) { MutableInteractionSource() }
-            val bg by animateColorAsState(
-                targetValue = if (isOn) accent.primary else Color.Transparent,
-                animationSpec = SculptMotion.fastTween(reducedMotion),
-                label = "welcomeUnitBg"
-            )
-            val fg by animateColorAsState(
-                targetValue = if (isOn) accent.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                animationSpec = SculptMotion.fastTween(reducedMotion),
-                label = "welcomeUnitFg"
-            )
-            Box(
-                modifier = Modifier
-                    .sculptPressScale(interaction, 0.94f)
-                    .clip(SculptShapes.PillRadius)
-                    .background(bg)
-                    .clickable(interactionSource = interaction, indication = null) { onSelect(unit) }
-                    .padding(horizontal = 22.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = "I lift in ${unit.label}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = fg
-                )
-            }
         }
     }
 }

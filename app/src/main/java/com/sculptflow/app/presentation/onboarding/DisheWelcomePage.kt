@@ -60,9 +60,11 @@ import com.sculptflow.app.designsystem.theme.sculptPressScale
 fun DisheWelcomePage(
     onStartJourney: () -> Unit,
     onRestoreFromBackup: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** False when the screen around it (the first-open flow) already keeps the bar icons light. */
+    manageSystemBars: Boolean = true
 ) {
-    DisheLightSystemBarIcons()
+    if (manageSystemBars) DisheLightSystemBarIcons()
     val reducedMotion = LocalReducedMotion.current
     val pathProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
     LaunchedEffect(reducedMotion) {

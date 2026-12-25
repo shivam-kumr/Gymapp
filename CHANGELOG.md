@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 — About you
+
+### New
+- **A short "about you" setup on a new phone.** After the welcome page, "Start your journey" now asks six quick questions before the tour, one per screen, in the welcome page's carbon look: height and age (the height ruler, cm or ft·in), today's weight (the weight dial, kg or lbs), tape measurements (waist, glutes / hips, thigh, arm, neck, each optional, with "How to measure"), goal (and an optional target weight), how often she trains (and a daily gym reminder), and cycle-aware training (opt-in, with the last period start). A Ready page shows her answers and her daily calories, protein and water.
+- **Quick and forgiving.** Every question has "Not now", "Skip setup" jumps to the tour, a progress bar shows where she is, Back goes to the previous question (and from the first one to the welcome page, never into the app), and Back from the tour returns to the Ready page.
+- **Nothing new is stored.** Each answer goes where More already keeps it (Goals and profile, Body check-in, Reminders, Cycle-aware training), so all of it can be changed later from More and is in backups exactly as before. Weight and measurements become the first body check-in ("Starting point"); doing setup again the same day updates that check-in instead of adding another.
+- **Who sees it.** Only a phone with no workouts sees the welcome and setup. "Restore from backup" skips both. Phones that already have workouts never see it.
+- **Preview without changing anything:** `adb shell am start -S -n com.sculptflow.app/.MainActivity --ez dishe_preview_setup true` opens the setup straight away and saves nothing (`dishe_preview_welcome` still opens the welcome page, now followed by the setup).
+
+### Changed
+- The kg / lbs choice moved from the last tour page into setup (weight step), next to the weight dial.
+
 ## 1.0.2
 
 ### Changed

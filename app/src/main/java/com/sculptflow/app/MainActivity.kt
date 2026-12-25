@@ -102,8 +102,8 @@ import com.sculptflow.domain.model.BoyfriendPerk
 import kotlinx.serialization.Serializable
 import com.sculptflow.domain.usecase.PersonalRecordHit
 import com.sculptflow.app.presentation.train.LiveWorkoutScreen
+import com.sculptflow.app.presentation.onboarding.ProfileSetupViewModel
 import com.sculptflow.app.presentation.onboarding.WelcomeScreen
-import com.sculptflow.app.presentation.more.MoreEvent
 import com.sculptflow.app.presentation.components.PersonalRecordCelebration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -135,6 +135,9 @@ class MainActivity : ComponentActivity() {
     /** Bumped by the welcome preview intent (see [EXTRA_PREVIEW_WELCOME]). */
     private val previewWelcomeRequests = mutableIntStateOf(0)
 
+    /** Bumped by the setup preview intent (see [EXTRA_PREVIEW_SETUP]). */
+    private val previewSetupRequests = mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -143,6 +146,7 @@ class MainActivity : ComponentActivity() {
             handleLiveWorkoutIntent(intent)
             handleWidgetIntent(intent)
             handlePreviewWelcomeIntent(intent)
+            handlePreviewSetupIntent(intent)
         }
         // The window behind the first frame follows the app's own theme, not only the phone's.
         val dark = when (container.preferencesStore.state.value.themeMode) {
@@ -157,7 +161,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             SculptFlowRoot(
                 container = container,
-                previewWelcomeRequest = previewWelcomeRequests.intValue
+                previewWelcomeRequest = previewWelcomeRequests.intValue,
+                previewSetupRequest = previewSetupRequests.intValue
             )
         }
     }
@@ -167,18 +172,30 @@ class MainActivity : ComponentActivity() {
         handleLiveWorkoutIntent(intent)
         handleWidgetIntent(intent)
         handlePreviewWelcomeIntent(intent)
+        handlePreviewSetupIntent(intent)
     }
 
     /**
      * Shows the welcome page again on a phone that already has workouts, to check the brand page
      * without clearing data. Started from a computer:
      * adb shell am start -n com.sculptflow.app/.MainActivity --ez dishe_preview_welcome true
-     * The preview changes nothing: restore and the kg/lbs choice are switched off while it shows.
+     * The preview changes nothing: restore is off and the setup's answers are not saved.
      */
     private fun handlePreviewWelcomeIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_PREVIEW_WELCOME, false) != true) return
         intent.removeExtra(EXTRA_PREVIEW_WELCOME)
         previewWelcomeRequests.intValue += 1
+    }
+
+    /**
+     * Opens the "about you" setup straight away, as a preview that saves nothing, on a phone that
+     * already has her data. Started from a computer:
+     * adb shell am start -S -n com.sculptflow.app/.MainActivity --ez dishe_preview_setup true
+     */
+    private fun handlePreviewSetupIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_PREVIEW_SETUP, false) != true) return
+        intent.removeExtra(EXTRA_PREVIEW_SETUP)
+        previewSetupRequests.intValue += 1
     }
 
     /**
@@ -210,6 +227,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_DAY_TYPE = "day_type"
         const val EXTRA_PREVIEW_WELCOME = "dishe_preview_welcome"
+        const val EXTRA_PREVIEW_SETUP = "dishe_preview_setup"
     }
 
     /** A tap on the live workout notification (or its Edit button) opens the workout here. */
@@ -221,12 +239,17 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int = 0) {
+private fun SculptFlowRoot(
+    container: AppContainer,
+    previewWelcomeRequest: Int = 0,
+    previewSetupRequest: Int = 0
+) {
     val trainViewModel: TrainViewModel = viewModel(factory = TrainViewModel.Factory(container))
     val calendarViewModel: CalendarViewModel = viewModel(factory = CalendarViewModel.Factory(container))
     val progressViewModel: ProgressViewModel = viewModel(factory = ProgressViewModel.Factory(container))
     val moreViewModel: MoreViewModel = viewModel(factory = MoreViewModel.Factory(container))
     val libraryViewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory(container))
+    val profileSetupViewModel: ProfileSetupViewModel = viewModel(factory = ProfileSetupViewModel.Factory(container))
 
     // The Train state changes every second while the rest timer runs. Only the pieces the root
     // needs are observed here (deduplicated), so the whole app no longer recomposes each tick.
@@ -257,6 +280,8 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
     var showWelcome by remember { mutableStateOf<Boolean?>(null) }
     // A preview of the welcome page on a phone that has history (adb intent): changes nothing.
     var welcomePreview by remember { mutableStateOf(false) }
+    // The setup preview (adb intent) opens the welcome flow straight on the setup's first page.
+    var previewStartsInSetup by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val prefs = container.preferencesStore.state.value
         val firstOpen = if (prefs.hasSeenWelcome) {
@@ -272,6 +297,16 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
     LaunchedEffect(previewWelcomeRequest) {
         if (previewWelcomeRequest > 0) {
             welcomePreview = true
+            previewStartsInSetup = false
+            profileSetupViewModel.startOver()
+            showWelcome = true
+        }
+    }
+    LaunchedEffect(previewSetupRequest) {
+        if (previewSetupRequest > 0) {
+            welcomePreview = true
+            previewStartsInSetup = true
+            profileSetupViewModel.startOver()
             showWelcome = true
         }
     }
@@ -836,6 +871,7 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
                     val finishWelcome = {
                         if (!welcomePreview) container.preferencesStore.markWelcomeSeen()
                         welcomePreview = false
+                        previewStartsInSetup = false
                         showWelcome = false
                     }
                     BackHandler {
@@ -852,10 +888,9 @@ private fun SculptFlowRoot(container: AppContainer, previewWelcomeRequest: Int =
                             .pointerInput(Unit) { detectTapGestures { } }
                     ) {
                         WelcomeScreen(
-                            weightUnit = moreState.weightUnit,
-                            onSelectWeightUnit = { unit ->
-                                if (!welcomePreview) moreViewModel.onEvent(MoreEvent.SetWeightUnit(unit))
-                            },
+                            setup = profileSetupViewModel,
+                            preview = welcomePreview,
+                            startInSetup = previewStartsInSetup,
                             onRestoreBackup = { raw ->
                                 // First open has no workouts yet, so there is nothing to replace and no confirm step.
                                 // The result (restored counts, or why it failed) shows as a message in the app.

@@ -50,9 +50,15 @@ class AppStartupAndMigrationTest {
         composeRule.waitForIdle()
 
         // Dismiss the first-open WelcomeScreen overlay introduced in v0.7.0
-        // The dishé welcome page comes first; "Start your journey" opens the tour with "Skip".
+        // The dishé welcome page comes first; "Start your journey" opens the "about you" setup
+        // ("Skip setup"), then the tour ("Skip").
         if (composeRule.onAllNodesWithText("Start your journey").fetchSemanticsNodes().isNotEmpty()) {
             composeRule.onNodeWithText("Start your journey").performClick()
+            composeRule.mainClock.advanceTimeBy(500L)
+            composeRule.waitForIdle()
+        }
+        if (composeRule.onAllNodesWithText("Skip setup").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("Skip setup").performClick()
             composeRule.mainClock.advanceTimeBy(500L)
             composeRule.waitForIdle()
         }
