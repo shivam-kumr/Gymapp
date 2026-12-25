@@ -10,7 +10,6 @@ import com.sculptflow.app.presentation.components.prettyDateLabel
 import com.sculptflow.domain.model.setsRepsLabel
 import com.sculptflow.domain.model.MuscleGroup
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.using
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
