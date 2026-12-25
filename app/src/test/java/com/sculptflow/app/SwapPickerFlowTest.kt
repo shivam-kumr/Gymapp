@@ -64,12 +64,16 @@ class SwapPickerFlowTest {
         if (rule.onAllNodesWithText("Start your journey").fetchSemanticsNodes().isNotEmpty()) {
             rule.onNodeWithText("Start your journey").performClick()
             rule.mainClock.advanceTimeBy(500L)
-            rule.waitForIdle()
+            rule.waitUntil(5_000L) {
+                rule.onAllNodesWithText("Skip setup").fetchSemanticsNodes().isNotEmpty()
+            }
         }
         if (rule.onAllNodesWithText("Skip setup").fetchSemanticsNodes().isNotEmpty()) {
             rule.onNodeWithText("Skip setup").performClick()
             rule.mainClock.advanceTimeBy(500L)
-            rule.waitForIdle()
+            rule.waitUntil(5_000L) {
+                rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()
+            }
         }
         if (rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()) {
             rule.onNodeWithText("Skip").performClick()

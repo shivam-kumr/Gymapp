@@ -5,7 +5,7 @@ enum class WorkoutDayType(
     val shortLabel: String,
     val isGymLiftDay: Boolean = true
 ) {
-    STRETCH("Stretch & Mobility", "Stretch", isGymLiftDay = false),
+    STRETCH("Stretch", "Stretch", isGymLiftDay = false),
     PULL("Pull Day", "Pull"),
     PUSH("Push Day", "Push"),
     LEGS("Legs & Peach", "Legs & Peach"),
