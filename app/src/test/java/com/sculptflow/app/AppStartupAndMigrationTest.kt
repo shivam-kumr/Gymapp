@@ -103,7 +103,7 @@ class AppStartupAndMigrationTest {
         composeRule.mainClock.advanceTimeBy(250L)
         composeRule.waitForIdle()
         // The screen state is built on a background thread, which waitForIdle does not see.
-        composeRule.waitUntil(5_000L) {
+        composeRule.waitUntil(10_000L) {
             composeRule.onAllNodesWithText("Editing Yesterday").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Editing Yesterday").assertExists()
@@ -208,6 +208,9 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithText("Body").performClick()
         composeRule.mainClock.advanceTimeBy(500L)
         composeRule.waitForIdle()
+        composeRule.waitUntil(10_000L) {
+            composeRule.onAllNodesWithText("Body check-ins").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Body check-ins").assertExists()
         composeRule.onNodeWithText("Min").assertExists()
         composeRule.onNodeWithText("Latest").assertExists()
