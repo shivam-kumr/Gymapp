@@ -241,15 +241,18 @@ class AppStartupAndMigrationTest {
         composeRule.onNodeWithText("Height").performClick()
         composeRule.mainClock.advanceTimeBy(300L)
         composeRule.waitForIdle()
+        // Adjust the open height ruler via its accessibility progress action & verify save + BMI unlock
         composeRule.onAllNodesWithText("163", substring = true).onFirst().assertExists()
-        composeRule.onNodeWithContentDescription("Increase height").performScrollTo()
+        composeRule.onNodeWithContentDescription("Height").performScrollTo()
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription("Increase height").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription("Increase height").performClick()
+        composeRule.onNodeWithContentDescription("Height")
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(45f) } // 120 + 45 = 165 cm
         composeRule.mainClock.advanceTimeBy(450L)
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("165", substring = true).onFirst().assertExists()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("Saved").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Saved").assertExists()
         composeRule.onNodeWithText("Save check-in").performClick()
         composeRule.mainClock.advanceTimeBy(4_500L)
