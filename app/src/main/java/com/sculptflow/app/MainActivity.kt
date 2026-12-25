@@ -140,9 +140,30 @@ class MainActivity : ComponentActivity() {
     /** Bumped by the setup preview intent (see [EXTRA_PREVIEW_SETUP]). */
     private val previewSetupRequests = mutableIntStateOf(0)
 
+    /**
+     * On a 90 or 120 Hz phone, asks for the screen's fastest mode at the same resolution. Some
+     * phones keep apps at 60 Hz unless they ask; the phone can still drop the rate to save battery
+     * (low power mode, still screen), and nothing changes on a 60 Hz screen like the realme X.
+     */
+    private fun preferFastestRefreshRate() {
+        runCatching {
+            @Suppress("DEPRECATION")
+            val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay
+            val current = display?.mode ?: return
+            val fastest = display.supportedModes
+                .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+                .maxByOrNull { it.refreshRate }
+                ?: return
+            if (fastest.refreshRate > current.refreshRate + 1f || window.attributes.preferredDisplayModeId != fastest.modeId) {
+                window.attributes = window.attributes.also { it.preferredDisplayModeId = fastest.modeId }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        preferFastestRefreshRate()
         val container = (application as SculptFlowApp).container
         if (savedInstanceState == null) {
             handleLiveWorkoutIntent(intent)
