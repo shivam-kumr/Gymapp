@@ -204,7 +204,7 @@ sealed interface TrainEvent {
     /** Undo for [RemoveFromRoutine] on a built-in exercise. */
     data class RestoreToRoutine(val dayType: WorkoutDayType, val exerciseId: String) : TrainEvent
     data object RestoreRemovedForDay : TrainEvent
-    /** The X on the cycle note: hides it for this stretch of harder days. */
+    /** The X on the cycle note: hides it for the rest of today. */
     data object DismissCycleNote : TrainEvent
     /** One-tap feel rating; null clears it. */
     data class SetExerciseEffort(val exercise: Exercise, val effort: EffortRating?) : TrainEvent
@@ -1080,7 +1080,7 @@ class TrainViewModel(
     }
 }
 
-/** True while a cycle note she closed should stay closed. */
+/** True while a cycle note she closed today should stay closed. */
 private fun cycleNoteQuiet(dismissedIso: String?): Boolean {
     val dismissed = dismissedIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return false
     val daysSince = java.time.temporal.ChronoUnit.DAYS.between(dismissed, LocalDate.now())

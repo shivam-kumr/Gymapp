@@ -46,12 +46,12 @@ data class UserPreferences(
      * Legs & Peach days). Only the plan changes: her logged history for them stays.
      */
     val removedRoutineExercises: Set<String> = emptySet(),
-    /** The day she closed the cycle note; it stays closed for [CYCLE_NOTE_QUIET_DAYS] days. */
+    /** The day she closed the cycle note; it stays closed for the rest of that day. */
     val cycleNoteDismissedIso: String? = null
 )
 
-/** One stretch of likely harder days is at most a week, so a closed note stays closed that long. */
-const val CYCLE_NOTE_QUIET_DAYS = 7L
+/** Closing the cycle note hides it for the rest of that day only. */
+const val CYCLE_NOTE_QUIET_DAYS = 1L
 
 const val PROFILE_PHOTO = "photo"
 const val PROFILE_AVATAR_PREFIX = "avatar:"
