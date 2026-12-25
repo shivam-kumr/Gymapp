@@ -16,13 +16,16 @@ import com.sculptflow.app.designsystem.theme.readableOn
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.FitnessCenter
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.material.icons.rounded.Edit
+import com.sculptflow.app.presentation.components.ProfilePictureImage
+import com.sculptflow.app.presentation.components.ProfilePictureSheet
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -150,6 +153,11 @@ fun MoreScreen(
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
     var showRestEditor by remember { mutableStateOf(false) }
     var showProfileSheet by remember { mutableStateOf(false) }
+    var showPictureSheet by remember { mutableStateOf(false) }
+    // The system photo picker: she chooses one picture and dishé never sees the rest of her gallery.
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) onEvent(MoreEvent.UseProfilePhoto(uri)) }
     var showCycleSheet by remember { mutableStateOf(false) }
     var showHealthSheet by remember { mutableStateOf(false) }
     val healthPermissionLauncher = rememberLauncherForActivityResult(
@@ -283,20 +291,39 @@ fun MoreScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    // Tap to upload her photo or pick an avatar; the pencil shows it can change.
                     Box(
                         modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(accent.softContainer)
-                            .border(1.dp, accent.primary.copy(alpha = 0.35f), CircleShape),
-                        contentAlignment = Alignment.Center
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClickLabel = "Change profile picture",
+                                onClick = { showPictureSheet = true }
+                            )
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Person,
-                            contentDescription = null,
-                            tint = accent.text,
-                            modifier = Modifier.size(28.dp)
+                        ProfilePictureImage(
+                            picture = state.profilePicture,
+                            photoStamp = state.profilePhotoStamp,
+                            size = 72.dp,
+                            modifier = Modifier.border(1.dp, accent.primary.copy(alpha = 0.35f), CircleShape)
                         )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(accent.primary)
+                                .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = null,
+                                tint = accent.onPrimary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
                     }
 
                     Column(
@@ -1026,6 +1053,23 @@ fun MoreScreen(
             },
             onEvent = onEvent,
             onDismiss = { showCycleSheet = false }
+        )
+    }
+
+    if (showPictureSheet) {
+        ProfilePictureSheet(
+            picture = state.profilePicture,
+            photoStamp = state.profilePhotoStamp,
+            onUploadPhoto = {
+                showPictureSheet = false
+                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            onChooseAvatar = { onEvent(MoreEvent.ChooseProfileAvatar(it.id)) },
+            onRemove = {
+                onEvent(MoreEvent.RemoveProfilePicture)
+                showPictureSheet = false
+            },
+            onDismiss = { showPictureSheet = false }
         )
     }
 

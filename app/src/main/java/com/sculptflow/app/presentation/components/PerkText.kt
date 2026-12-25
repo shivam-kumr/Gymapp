@@ -40,6 +40,36 @@ object PerkText {
         else -> "Waiting for you"
     }
 
+    /** Where a milestone stands, for its pop-up: how far away, or whether its treat is opened. */
+    fun milestoneState(perk: BoyfriendPerk): String = when {
+        perk.isClaimed -> "Opened and enjoyed"
+        perk.isScratched && perk.savedForLater -> "Opened, saved for later"
+        perk.isScratched -> "Opened, waiting for you"
+        perk.isUnlocked -> "Earned! Not opened yet"
+        else -> toGo(perk)
+    }
+
+    /** "8 more days in a row", "1 more gym day": what is left before this treat unlocks. */
+    fun toGo(perk: BoyfriendPerk): String {
+        val left = perk.remaining.coerceAtLeast(1)
+        return when (perk.kind) {
+            PerkKind.STREAK -> if (left == 1) "1 more day in a row" else "$left more days in a row"
+            PerkKind.TOTAL_DAYS -> if (left == 1) "1 more gym day" else "$left more gym days"
+            else -> "Not earned yet"
+        }
+    }
+
+    /** The day it was earned or enjoyed, when the app knows it. */
+    fun milestoneDate(perk: BoyfriendPerk): String? {
+        val claimed = perk.claimedDateIso
+        val earned = perk.unlockedDateIso
+        return when {
+            perk.isClaimed && claimed != null -> "Enjoyed ${date(claimed)}"
+            perk.isUnlocked && earned != null -> "Earned ${date(earned)}"
+            else -> null
+        }
+    }
+
     /** With the year, because these stay around as memories. */
     fun date(iso: String): String = runCatching {
         LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("MMM d, yyyy"))

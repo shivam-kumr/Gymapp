@@ -1,6 +1,7 @@
 package com.sculptflow.app.data.local
 
 import android.content.Context
+import com.sculptflow.app.platform.ProfilePhotoStore
 import com.sculptflow.domain.model.ActivityLevel
 import com.sculptflow.domain.model.AppThemeMode
 import com.sculptflow.domain.model.BodyGoalFocus
@@ -34,10 +35,18 @@ data class UserPreferences(
     val gymReminderMinute: Int = 0,
     val streakSaverEnabled: Boolean = true,
     val hasSeenWelcome: Boolean = false,
-    val batteryPromptDismissed: Boolean = false
+    val batteryPromptDismissed: Boolean = false,
+    /** "avatar:<id>" for one of the drawn avatars, [PROFILE_PHOTO] for her own photo, or null. */
+    val profilePicture: String? = null,
+    /** Changes whenever her photo changes, so the screen shows the new one. */
+    val profilePhotoStamp: Long = 0L
 )
 
+const val PROFILE_PHOTO = "photo"
+const val PROFILE_AVATAR_PREFIX = "avatar:"
+
 class PreferencesStore(context: Context) {
+    private val appContext: Context = context.applicationContext
     private val prefs = context.getSharedPreferences("sculpt_prefs", Context.MODE_PRIVATE)
 
     private val _state = MutableStateFlow(readState())
@@ -97,8 +106,32 @@ class PreferencesStore(context: Context) {
             gymReminderMinute = prefs.getInt(KEY_REMINDER_MINUTE, 0).coerceIn(0, 59),
             streakSaverEnabled = prefs.getBoolean(KEY_STREAK_SAVER, true),
             hasSeenWelcome = prefs.getBoolean(KEY_WELCOME_SEEN, false),
-            batteryPromptDismissed = prefs.getBoolean(KEY_BATTERY_PROMPT_DISMISSED, false)
+            batteryPromptDismissed = prefs.getBoolean(KEY_BATTERY_PROMPT_DISMISSED, false),
+            profilePicture = prefs.getString(KEY_PROFILE_PICTURE, null)?.takeIf(::isUsablePicture),
+            profilePhotoStamp = photoStamp()
         )
+    }
+
+    private fun photoStamp(): Long = ProfilePhotoStore.file(appContext).lastModified()
+
+    /** An avatar id that looks right, or her photo when the file is really there. */
+    private fun isUsablePicture(value: String): Boolean = when {
+        value == PROFILE_PHOTO -> ProfilePhotoStore.exists(appContext)
+        value.startsWith(PROFILE_AVATAR_PREFIX) -> value.removePrefix(PROFILE_AVATAR_PREFIX).matches(Regex("[a-z_]{1,32}"))
+        else -> false
+    }
+
+    /**
+     * Saves her profile picture choice; null goes back to the plain placeholder. A choice that can't
+     * be shown (her photo when its file is missing) changes nothing.
+     */
+    fun setProfilePicture(value: String?) {
+        if (value != null && !isUsablePicture(value)) return
+        val usable = value
+        val editor = prefs.edit()
+        if (usable == null) editor.remove(KEY_PROFILE_PICTURE) else editor.putString(KEY_PROFILE_PICTURE, usable)
+        editor.apply()
+        _state.value = _state.value.copy(profilePicture = usable, profilePhotoStamp = photoStamp())
     }
 
     fun dismissBatteryPrompt() {
@@ -287,6 +320,7 @@ class PreferencesStore(context: Context) {
         private const val KEY_STREAK_SAVER = "streak_saver_enabled"
         private const val KEY_WELCOME_SEEN = "welcome_seen"
         private const val KEY_BATTERY_PROMPT_DISMISSED = "battery_prompt_dismissed"
+        private const val KEY_PROFILE_PICTURE = "profile_picture"
         const val KEY_WIDGET_SPLIT = "widget_split_label"
         const val KEY_WIDGET_STREAK = "widget_streak_days"
         const val KEY_WIDGET_FREEZES = "widget_freezes_left"

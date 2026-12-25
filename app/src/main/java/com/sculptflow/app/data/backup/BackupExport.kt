@@ -1,6 +1,8 @@
 package com.sculptflow.app.data.backup
 
+import com.sculptflow.app.data.local.PROFILE_PHOTO
 import com.sculptflow.app.di.AppContainer
+import com.sculptflow.app.platform.ProfilePhotoStore
 
 /** The one place that builds a backup file, for both "Export full backup" and the daily backup. */
 suspend fun AppContainer.buildBackup(): BuiltBackup {
@@ -16,7 +18,11 @@ suspend fun AppContainer.buildBackup(): BuiltBackup {
         null
     }
     val goals = runCatching { goalRepository.getGoalsOnce() }.getOrDefault(emptyList())
-    val settings = preferencesStore.state.value.toBackup()
+    val prefs = preferencesStore.state.value
+    val settings = prefs.toBackup().let { base ->
+        // Her photo goes along only while it is her profile picture.
+        if (prefs.profilePicture == PROFILE_PHOTO) base.copy(profilePhotoJpegBase64 = ProfilePhotoStore.readBase64(appContext)) else base
+    }
     return BuiltBackup(
         json = WorkoutBackupCodec.encodeFull(logs, bodyMetrics, perks, routineAdditions, cycle, goals, settings),
         hasHistory = logs.isNotEmpty() || bodyMetrics.isNotEmpty()

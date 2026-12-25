@@ -1,6 +1,9 @@
 package com.sculptflow.app.data.backup
 
+import android.content.Context
+import com.sculptflow.app.data.local.PROFILE_PHOTO
 import com.sculptflow.app.data.local.PreferencesStore
+import com.sculptflow.app.platform.ProfilePhotoStore
 import com.sculptflow.app.data.local.UserPreferences
 import com.sculptflow.domain.model.BodyMetricType
 import kotlinx.serialization.Serializable
@@ -27,7 +30,11 @@ data class BackupSettingsDto(
     val gymReminderEnabled: Boolean? = null,
     val gymReminderHour: Int? = null,
     val gymReminderMinute: Int? = null,
-    val streakSaverEnabled: Boolean? = null
+    val streakSaverEnabled: Boolean? = null,
+    /** From 1.2.0: "avatar:<id>" or "photo". */
+    val profilePicture: String? = null,
+    /** Her own photo, a small JPEG as Base64, only when [profilePicture] is "photo". */
+    val profilePhotoJpegBase64: String? = null
 )
 
 fun UserPreferences.toBackup() = BackupSettingsDto(
@@ -46,7 +53,8 @@ fun UserPreferences.toBackup() = BackupSettingsDto(
     gymReminderEnabled = gymReminderEnabled,
     gymReminderHour = gymReminderHour,
     gymReminderMinute = gymReminderMinute,
-    streakSaverEnabled = streakSaverEnabled
+    streakSaverEnabled = streakSaverEnabled,
+    profilePicture = profilePicture
 )
 
 fun PreferencesStore.restore(backup: BackupSettingsDto) {
@@ -71,6 +79,14 @@ fun PreferencesStore.restore(backup: BackupSettingsDto) {
         minute = backup.gymReminderMinute ?: now.gymReminderMinute,
         streakSaverEnabled = backup.streakSaverEnabled ?: now.streakSaverEnabled
     )
+    // A photo only counts once its file is back (see restoreProfilePhoto); an avatar always does.
+    backup.profilePicture?.let(::setProfilePicture)
+}
+
+/** Puts her photo from the backup file back, before [restore] picks it. Older files have none. */
+fun PreferencesStore.restoreProfilePhoto(context: Context, backup: BackupSettingsDto) {
+    val photo = backup.profilePhotoJpegBase64 ?: return
+    if (backup.profilePicture == PROFILE_PHOTO) ProfilePhotoStore.writeBase64(context, photo)
 }
 
 private inline fun <reified T : Enum<T>> named(name: String?, fallback: T): T =

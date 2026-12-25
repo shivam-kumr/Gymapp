@@ -61,7 +61,6 @@ import com.sculptflow.app.designsystem.components.HeartShape
 import com.sculptflow.app.designsystem.components.PerkHeadingFont
 import com.sculptflow.app.designsystem.components.PerkLook
 import com.sculptflow.app.designsystem.components.PerkNoteFont
-import com.sculptflow.app.designsystem.components.SculptChip
 import com.sculptflow.app.designsystem.components.drawFoil
 import com.sculptflow.app.designsystem.components.drawGingham
 import com.sculptflow.app.designsystem.components.drawHeartRim
@@ -139,31 +138,55 @@ internal fun PerksTabContent(
         }
 
         val openPerk: (BoyfriendPerk) -> Unit = { onEvent(ProgressEvent.OpenScratchCard(it)) }
+        // The milestone pop-up keeps the id, so it always shows the perk as it is now.
+        var milestoneId by rememberSaveable { mutableStateOf<String?>(null) }
+        var showWholePath by rememberSaveable { mutableStateOf(false) }
+        val showMilestone: (BoyfriendPerk) -> Unit = { milestoneId = it.id }
         if (state.perks.isNotEmpty()) {
             // Starts on the path with the closest treat.
             var chosenPath by rememberSaveable { mutableStateOf<PerkKind?>(null) }
             val path = chosenPath ?: state.perks.nextToEarn()?.kind ?: PerkKind.STREAK
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PerkSectionTitle("Reward path")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SculptChip(
-                        label = "Days in a row",
-                        selected = path == PerkKind.STREAK,
-                        onClick = { chosenPath = PerkKind.STREAK }
-                    )
-                    SculptChip(
-                        label = "All gym days",
-                        selected = path == PerkKind.TOTAL_DAYS,
-                        onClick = { chosenPath = PerkKind.TOTAL_DAYS }
-                    )
-                }
+                RewardPathChips(path = path, onPath = { chosenPath = it })
                 key(path) {
-                    RewardTrail(
+                    RewardTrailPreview(
                         perks = state.perks.trail(path),
-                        cardIsOpen = state.activeScratchPerk != null,
-                        onOpen = openPerk
+                        onOpen = openPerk,
+                        onHeart = showMilestone
                     )
                 }
+                SeeWholePathButton(
+                    treatCount = state.perks.trail(path).size,
+                    onClick = { showWholePath = true }
+                )
+            }
+            if (showWholePath) {
+                RewardPathSheet(
+                    perks = state.perks,
+                    path = path,
+                    onPath = { chosenPath = it },
+                    cardIsOpen = state.activeScratchPerk != null || milestoneId != null,
+                    onOpen = openPerk,
+                    onHeart = showMilestone,
+                    onDismiss = { showWholePath = false }
+                )
+            }
+        }
+        milestoneId?.let { id ->
+            val perk = state.perks.firstOrNull { it.id == id }
+            if (perk == null) {
+                // It left the list (a restore, say): just close the pop-up.
+                LaunchedEffect(id) { milestoneId = null }
+            } else {
+                MilestonePopup(
+                    perk = perk,
+                    onOpenTreat = {
+                        milestoneId = null
+                        openPerk(perk)
+                    },
+                    onDismiss = { milestoneId = null }
+                )
             }
         }
 
