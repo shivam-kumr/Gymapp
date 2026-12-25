@@ -95,6 +95,9 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import android.view.SoundEffectConstants
+import android.os.SystemClock
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -150,7 +153,7 @@ fun CurvedMetricDialSlider(
     secondaryReadout: String? = null,
     allowManualTyping: Boolean = true
 ) {
-    val haptic = LocalHapticFeedback.current
+    val playTick = rememberScaleTick()
     val darkTheme = LocalDarkTheme.current
     val reducedMotion = LocalReducedMotion.current
     val density = LocalDensity.current
@@ -227,7 +230,7 @@ fun CurvedMetricDialSlider(
                 enabled = value > minValue + 0.001,
                 onClick = {
                     val prev = clampRoundValue(((latestValue - minValue) / step) - 1.0)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    playTick()
                     latestOnValueChange(prev)
                 }
             )
@@ -279,7 +282,7 @@ fun CurvedMetricDialSlider(
                 enabled = value < maxValue - 0.001,
                 onClick = {
                     val next = clampRoundValue(((latestValue - minValue) / step) + 1.0)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    playTick()
                     latestOnValueChange(next)
                 }
             )
@@ -325,7 +328,7 @@ fun CurvedMetricDialSlider(
                             val target = parsed.coerceIn(minValue, maxValue)
                             val snapped = clampRoundValue((target - minValue) / step)
                             latestOnValueChange(snapped)
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            playTick()
                         }
                         isManualEditMode = false
                     },
@@ -367,7 +370,7 @@ fun CurvedMetricDialSlider(
                                 val currentTick = nextStep.roundToInt().coerceIn(0, totalSteps)
                                 if (currentTick != lastSnappedTick) {
                                     lastSnappedTick = currentTick
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    playTick()
                                     latestOnValueChange(clampRoundValue(currentTick.toDouble()))
                                 }
                             }
@@ -613,7 +616,7 @@ fun FittrVerticalHeightPicker(
     accentColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val playTick = rememberScaleTick()
     val darkTheme = LocalDarkTheme.current
     val reducedMotion = LocalReducedMotion.current
     val density = LocalDensity.current
@@ -754,7 +757,7 @@ fun FittrVerticalHeightPicker(
                         enabled = heightCm > minCm + 0.1,
                         onClick = {
                             val prev = (latestCm - 1.0).coerceIn(minCm, maxCm).roundToInt().toDouble()
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            playTick()
                             latestOnChange(prev)
                         }
                     )
@@ -764,7 +767,7 @@ fun FittrVerticalHeightPicker(
                         enabled = heightCm < maxCm - 0.1,
                         onClick = {
                             val next = (latestCm + 1.0).coerceIn(minCm, maxCm).roundToInt().toDouble()
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            playTick()
                             latestOnChange(next)
                         }
                     )
@@ -802,7 +805,7 @@ fun FittrVerticalHeightPicker(
                                     val currentTick = nextStep.roundToInt().coerceIn(0, totalSteps)
                                     if (currentTick != lastTick) {
                                         lastTick = currentTick
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        playTick()
                                         latestOnChange((minCm + currentTick).coerceIn(minCm, maxCm))
                                     }
                                 }
@@ -830,7 +833,7 @@ fun FittrVerticalHeightPicker(
                                                 val tick = this.value.coerceIn(0f, totalSteps.toFloat()).roundToInt()
                                                 if (tick != prevTick) {
                                                     prevTick = tick
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    playTick()
                                                     latestOnChange((minCm + tick).coerceIn(minCm, maxCm))
                                                 }
                                             }
@@ -1413,3 +1416,29 @@ internal fun flingRestTick(
 /** Longer throws glide longer: about 0.3 s for a nudge, at most 1.1 s for a hard flick. */
 internal fun glideDurationMs(distanceSteps: Float): Int =
     (280f + distanceSteps * 22f).roundToInt().coerceIn(280, 1100)
+
+/**
+ * One tick of the ruler or dial: the short vibration it always had, plus Android's own soft key
+ * click. The click follows the phone's settings: none when the phone is on silent or vibrate, or
+ * when Touch sounds is off. A fast glide plays at most one click every 35 ms, so it purrs rather
+ * than rattles. No sound file is bundled.
+ */
+@Composable
+internal fun rememberScaleTick(): () -> Unit {
+    val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
+    return remember(haptic, view) {
+        var lastSoundAt = 0L
+        val tick: () -> Unit = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            val now = SystemClock.uptimeMillis()
+            if (now - lastSoundAt >= MIN_TICK_SOUND_GAP_MS) {
+                lastSoundAt = now
+                view.playSoundEffect(SoundEffectConstants.CLICK)
+            }
+        }
+        tick
+    }
+}
+
+private const val MIN_TICK_SOUND_GAP_MS = 35L

@@ -15,6 +15,7 @@
 ### Smoother
 - **Setup moves like a page turn.** Next pushes the whole page left in about a fifth of a second; the new page's words then rise into place (the Ready page a little slower). Back is instant.
 - **The height ruler glides after a flick** for up to about a second and settles exactly on a whole cm, with a tick on each cm and no bounce. Before, a hard flick moved it about one cm. Also in Body check-in.
+- **A soft tick you can hear.** The height ruler and weight dial now give a quiet click on each step along with the vibration, in setup and Body check-in. It uses the phone's own key click (no sound file) and stays silent when the phone is on silent or vibrate, or Touch sounds is off.
 - **The weight dial stops where she lets go** and settles on the nearest 0.1, like a kitchen scale, instead of coasting past her number.
 - **Faster to start.** dishé now ships a startup profile, so its own code is ready on first open instead of being compiled while she uses it (the first Train day switch was the slowest frame).
 - **Lighter screens.** Ticking a set no longer redraws every exercise card; switching days on Train reuses the cards instead of rebuilding the list; a Calendar month change no longer re-measures the screen (the grid is always six weeks tall); the background glow is kept between frames instead of being repainted; and the app under the welcome and setup stops animating.
