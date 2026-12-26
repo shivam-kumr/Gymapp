@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -108,6 +109,7 @@ fun NextTimeHintLine(
     if (suggestion == null) return
     val accent = LocalSplitAccent.current
     val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
     val useLabel = nextTimeUseLabel(suggestion, weightUnit)?.takeIf { showUse && onUse != null }
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -128,6 +130,7 @@ fun NextTimeHintLine(
                     .minimumInteractiveComponentSize()
                     .clip(SculptShapes.PillRadius)
                     .clickable {
+                        focusManager.clearFocus()
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onUse()
                     }

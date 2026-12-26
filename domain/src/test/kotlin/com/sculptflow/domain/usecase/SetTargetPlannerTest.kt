@@ -30,7 +30,7 @@ class SetTargetPlannerTest {
         assertTrue(SetTargetPlanner.shouldEase(flexEnabled = true, effort = EffortRating.HARD))
 
         val eased = SetTargetPlanner.targetFor(40.0, "10", 12, flexEnabled = false, effort = EffortRating.HARD)
-        assertEquals(36.0, eased.weightKg)
+        assertEquals(35.0, eased.weightKg)
         assertTrue(eased.isEased)
         val right = SetTargetPlanner.targetFor(40.0, "10", 12, flexEnabled = false, effort = EffortRating.RIGHT)
         assertEquals(40.0, right.weightKg)
@@ -38,10 +38,15 @@ class SetTargetPlannerTest {
     }
 
     @Test
-    fun `eased weight is about ten percent lighter rounded down to half a kilo`() {
-        assertEquals(36.0, SetTargetPlanner.ease(SetTarget(40.0, 10)).weightKg)
-        assertEquals(11.0, SetTargetPlanner.ease(SetTarget(12.5, 10)).weightKg)
-        // Small weights still drop by at least one step.
+    fun `eased weight snaps to practical gym increments`() {
+        assertEquals(70.0, SetTargetPlanner.ease(SetTarget(80.0, 10)).weightKg)
+        assertEquals(55.0, SetTargetPlanner.ease(SetTarget(60.0, 10)).weightKg)
+        assertEquals(35.0, SetTargetPlanner.ease(SetTarget(40.0, 10)).weightKg)
+        assertEquals(30.0, SetTargetPlanner.ease(SetTarget(32.5, 10)).weightKg)
+        assertEquals(17.5, SetTargetPlanner.ease(SetTarget(20.0, 10)).weightKg)
+        assertEquals(10.0, SetTargetPlanner.ease(SetTarget(12.5, 10)).weightKg)
+        assertEquals(9.0, SetTargetPlanner.ease(SetTarget(10.0, 10)).weightKg)
+        assertEquals(5.0, SetTargetPlanner.ease(SetTarget(6.0, 10)).weightKg)
         assertEquals(2.0, SetTargetPlanner.ease(SetTarget(2.5, 12)).weightKg)
         val eased = SetTargetPlanner.ease(SetTarget(40.0, 10))
         assertEquals(10, eased.reps)
@@ -90,7 +95,7 @@ class SetTargetPlannerTest {
         val hard = com.sculptflow.domain.model.EffortRating.HARD
         val first = SetTargetPlanner.targetFor(40.0, "10", 10, true, hard, ticked(40.0))
         val second = SetTargetPlanner.targetFor(40.0, "10", 10, true, hard, ticked(40.0, first.weightKg!!))
-        assertEquals(36.0, first.weightKg)
+        assertEquals(35.0, first.weightKg)
         assertEquals(first, second)
     }
 }

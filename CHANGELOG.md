@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1 — Gym-floor polish: End workout dialog, cursor dismissal, real weights
+
+### Changed
+- **Live Workout header button says "End workout"** (or "End" before anything is logged) instead of "Finish", so it can't be confused with finishing just the current exercise. When exercises are still left, tapping it asks *"End today's workout?"* (*Keep going* / *End workout*) before opening the recap.
+- **No more stuck blinking cursor** after editing weight, reps, or notes. Keyboard **Done**, tapping empty space, ticking a set, tapping BW/Plates/Swap/Easy/Right/Hard/Add set/Remove set, or swiping between exercises all clear focus cleanly.
+- **Hard eases to real gym weights** instead of awkward numbers like 29 kg or 36 kg: 5 kg steps at 50 kg+ (80 → 70, 60 → 55), 2.5 kg steps at 10–49.9 kg (40 → 35, 32.5 → 30, 20 → 17.5), and 1 kg steps under 10 kg (10 → 9, 6 → 5). "Hard twice in a row" uses the same rounding.
+
+### Fixed
+- Ticking a blank set on the Train set table now fills the planned weight just like Live Workout, and **Add set** on Train caps at 10 sets to match Live Workout.
+
 ## 1.3.0 — One way of logging, in three places
 
 Live Workout stays the main way to log at the gym. The Train set table and card tick are the quick way to log or fix sets. The Form Guide is mostly for learning the form, and its log now opens the same set rows. All three now plan, ease and log the same numbers.

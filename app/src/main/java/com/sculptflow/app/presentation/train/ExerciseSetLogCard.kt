@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -68,8 +69,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -595,6 +598,7 @@ private fun InlineHevySetTable(
     footerContent: @Composable () -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
     val prevShort = remember(previousHint, weightUnit) {
         if (previousHint?.weightKg != null && previousHint.weightKg!! > 0.0) {
             val w = weightUnit.formatValue(previousHint.weightKg!!)
@@ -604,9 +608,13 @@ private fun InlineHevySetTable(
         }
     }
 
+    val clearFocusInteraction = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(interactionSource = clearFocusInteraction, indication = null) {
+                focusManager.clearFocus()
+            }
             .padding(bottom = 12.dp)
     ) {
         if (showTopDivider) {
@@ -640,7 +648,10 @@ private fun InlineHevySetTable(
                     .minimumInteractiveComponentSize()
                     .clip(SculptShapes.PillRadius)
                     .semantics { contentDescription = "Start ${formatRestSeconds(restSecs)} rest timer" }
-                    .clickable(onClick = onStartRest)
+                    .clickable {
+                        focusManager.clearFocus()
+                        onStartRest()
+                    }
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
@@ -675,6 +686,7 @@ private fun InlineHevySetTable(
                             contentDescription = if (bwOn) "Bodyweight on for the sets left. Tap to go back to the plan" else "Bodyweight for the sets left"
                         }
                         .clickable {
+                            focusManager.clearFocus()
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSetsChanged(toggleBodyweight(sets), false)
                         }
@@ -697,7 +709,10 @@ private fun InlineHevySetTable(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .clip(SculptShapes.PillRadius)
-                        .clickable(onClick = onOpenPlateCalculator)
+                        .clickable {
+                            focusManager.clearFocus()
+                            onOpenPlateCalculator()
+                        }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
@@ -728,7 +743,10 @@ private fun InlineHevySetTable(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .clip(SculptShapes.PillRadius)
-                        .clickable(onClick = onOpenSwap)
+                        .clickable {
+                            focusManager.clearFocus()
+                            onOpenSwap()
+                        }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
@@ -763,7 +781,10 @@ private fun InlineHevySetTable(
                     softWrap = false,
                     modifier = Modifier
                         .clip(SculptShapes.InnerThumbRadius)
-                        .clickable(onClick = onOpenGuide)
+                        .clickable {
+                            focusManager.clearFocus()
+                            onOpenGuide()
+                        }
                         .padding(horizontal = 6.dp, vertical = 14.dp)
                 )
             }
@@ -967,17 +988,28 @@ private fun InlineHevySetTable(
                         .clip(SculptShapes.InnerThumbRadius)
                         .background(checkBg)
                         .clickable {
+                            focusManager.clearFocus()
                             SculptHaptics.completion(haptic, nowDone = !setRow.isCompleted)
                             val parsedKg = weightInput.replace(',', '.').toDoubleOrNull()?.let { weightUnit.toKg(it) }
                             val parsedReps = repsInput.toIntOrNull() ?: target.reps
                             val nextDone = !setRow.isCompleted
                             val next = sets.mapIndexed { i, item ->
                                 if (i == index) {
-                                    item.copy(
-                                        weightKg = parsedKg ?: item.weightKg,
-                                        reps = parsedReps,
-                                        isCompleted = nextDone
-                                    )
+                                    if (nextDone) {
+                                        SetTargetPlanner.fillForCompletion(
+                                            item.copy(
+                                                weightKg = parsedKg ?: item.weightKg,
+                                                reps = parsedReps
+                                            ),
+                                            target
+                                        )
+                                    } else {
+                                        item.copy(
+                                            weightKg = parsedKg ?: item.weightKg,
+                                            reps = parsedReps,
+                                            isCompleted = false
+                                        )
+                                    }
                                 } else {
                                     item
                                 }
@@ -996,8 +1028,8 @@ private fun InlineHevySetTable(
             }
         }
 
-        // Hevy-style full-width `+ Add Set` pill
-        Surface(
+        // Hevy-style full-width `+ Add Set` pill (capped at 10 sets to match Live Workout)
+        if (sets.size < 10) Surface(
             shape = SculptShapes.PillRadius,
             color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier
@@ -1005,6 +1037,7 @@ private fun InlineHevySetTable(
                 .padding(horizontal = 12.dp, vertical = 6.dp)
                 .clip(SculptShapes.PillRadius)
                 .clickable {
+                    focusManager.clearFocus()
                     val last = sets.lastOrNull()
                     val nextSet = WorkoutSetEntry(
                         setNumber = sets.size + 1,
@@ -1063,6 +1096,7 @@ private fun SetNumberBox(
     isDecimal: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val focusManager = LocalFocusManager.current
     Surface(
         shape = SculptShapes.InnerThumbRadius,
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -1074,8 +1108,10 @@ private fun SetNumberBox(
                 onValueChange = onValueChange,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = if (isDecimal) KeyboardType.Decimal else KeyboardType.Number
+                    keyboardType = if (isDecimal) KeyboardType.Decimal else KeyboardType.Number,
+                    imeAction = ImeAction.Done
                 ),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 textStyle = MaterialTheme.typography.labelLarge.copy(
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",

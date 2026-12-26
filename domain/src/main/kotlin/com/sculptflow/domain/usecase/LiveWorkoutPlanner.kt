@@ -7,7 +7,7 @@ import com.sculptflow.domain.model.ExerciseLogEntry
 import com.sculptflow.domain.model.MuscleGroup
 import com.sculptflow.domain.model.WorkoutDayType
 import com.sculptflow.domain.model.WorkoutSetEntry
-import kotlin.math.floor
+import kotlin.math.round
 
 /** The weight and reps a set is planned at when she ticks it without typing anything. */
 data class SetTarget(
@@ -22,9 +22,9 @@ data class SetTarget(
  * lock-screen notification both use it, so a set ticked in either place is logged identically.
  */
 object SetTargetPlanner {
-    /** How much lighter an eased set is. Rounded down to the nearest 0.5 kg. */
+    /** How much lighter an eased set is, snapped to practical gym increments. */
     const val EASE_FRACTION = 0.10
-    private const val WEIGHT_STEP_KG = 0.5
+    private const val MIN_EASEABLE_KG = 1.0
     private const val EASED_REP_DROP = 2
 
     fun baseTarget(previousWeightKg: Double?, previousRepsLabel: String?, defaultReps: Int): SetTarget {
@@ -43,15 +43,33 @@ object SetTargetPlanner {
     fun shouldEase(flexEnabled: Boolean, effort: EffortRating?): Boolean =
         effort == EffortRating.HARD
 
+    /**
+     * Practical gym weight step for easing: 5 kg at 50 kg+, 2.5 kg at 10–49.9 kg, and 1 kg below
+     * 10 kg, so Hard never lands on awkward numbers like 29 kg or 72 kg.
+     */
+    internal fun gymStepKg(rawKg: Double): Double = when {
+        rawKg >= 50.0 -> 5.0
+        rawKg >= 10.0 -> 2.5
+        else -> 1.0
+    }
+
     fun ease(target: SetTarget): SetTarget {
         if (target.isEased) return target
         val weight = target.weightKg
-        if (weight != null && weight > WEIGHT_STEP_KG) {
-            var eased = floor(weight * (1.0 - EASE_FRACTION) / WEIGHT_STEP_KG) * WEIGHT_STEP_KG
-            if (eased >= weight) eased = weight - WEIGHT_STEP_KG
-            return SetTarget(weightKg = roundKg(eased), reps = target.reps, isEased = true)
+        if (weight != null && weight > MIN_EASEABLE_KG) {
+            val raw = weight * (1.0 - EASE_FRACTION)
+            val step = gymStepKg(raw)
+            var eased = round(raw / step) * step
+            if (eased >= weight) {
+                val dropStep = gymStepKg(weight)
+                eased = weight - dropStep
+                if (eased <= 0.0) eased = weight - step
+            }
+            if (eased > 0.0) {
+                return SetTarget(weightKg = roundKg(eased), reps = target.reps, isEased = true)
+            }
         }
-        // Bodyweight (or a near-empty bar): ease the reps instead.
+        // Bodyweight (or a near-empty load): ease the reps instead.
         return SetTarget(
             weightKg = weight,
             reps = (target.reps - EASED_REP_DROP).coerceAtLeast(1),
