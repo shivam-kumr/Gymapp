@@ -103,6 +103,24 @@ class AutoBackupTest {
         assertEquals(BackupProblem.LAST_TRY_FAILED, backup.state.value.problem)
         assertEquals("the last good time stays", savedAt, backup.state.value.lastBackupAtEpochMs)
 
+        // A goal repository read failure during buildBackup must fail loudly and leave the
+        // existing valid backup file completely untouched.
+        var failGoalRead = false
+        val goodBackup = BuiltBackup("""{"goals":[{"id":"g1"}]}""", hasHistory = true)
+        val guarded = AutoBackup(app) {
+            if (failGoalRead) throw IOException("goals read failed") else goodBackup
+        }
+        nextWriteGoesToFile()
+        assertEquals(BackupResult.SAVED, guarded.backUpNow())
+        val savedJson = file.toString()
+        assertEquals(goodBackup.json, savedJson)
+
+        failGoalRead = true
+        nextWriteGoesToFile()
+        assertEquals(BackupResult.FAILED, guarded.backUpNow())
+        assertEquals("", file.toString())
+        assertEquals(BackupProblem.LAST_TRY_FAILED, guarded.state.value.problem)
+
         nextWriteGoesToFile()
         assertEquals(BackupResult.SAVED, backup.backUpNow())
         assertEquals(null, backup.state.value.problem)
@@ -130,5 +148,17 @@ class AutoBackupTest {
         assertEquals("today, 14:05", friendlyTime(at("2026-12-24T14:05"), today, ZoneOffset.UTC))
         assertEquals("yesterday, 09:30", friendlyTime(at("2026-12-23T09:30"), today, ZoneOffset.UTC))
         assertTrue(friendlyTime(at("2026-12-12T21:10"), today, ZoneOffset.UTC).startsWith("12 "))
+    }
+}
+
+/** Gradle runs JUnit 5; this starts the Robolectric class above. */
+class AutoBackupBridgeTest {
+    @org.junit.jupiter.api.Test
+    fun runAutoBackupTests() {
+        val result = org.junit.runner.JUnitCore.runClasses(AutoBackupTest::class.java)
+        org.junit.jupiter.api.Assertions.assertTrue(
+            result.wasSuccessful() && result.runCount == 4,
+            result.failures.joinToString("\n") { it.trace }
+        )
     }
 }

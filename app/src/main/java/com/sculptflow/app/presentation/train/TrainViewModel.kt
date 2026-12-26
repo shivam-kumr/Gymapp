@@ -59,9 +59,11 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 import com.sculptflow.domain.model.GoalProgress
 import com.sculptflow.domain.model.RecoverySummary
+import com.sculptflow.domain.usecase.PersonalRecordKind
 import com.sculptflow.domain.usecase.SwapOption
 import com.sculptflow.domain.usecase.ExerciseSearch
 import com.sculptflow.domain.usecase.SwapSuggester
+import com.sculptflow.domain.usecase.WorkoutPlanCompletion
 
 data class TrainUiState(
     val selectedDateIso: String = LocalDate.now().toString(),
@@ -72,6 +74,8 @@ data class TrainUiState(
     val selectedMuscleFilter: MuscleGroup? = null,
     val availableMuscles: List<MuscleGroup> = emptyList(),
     val exercises: List<Exercise> = emptyList(),
+    /** Complete resolved daily plan (swaps, removals, custom additions applied), ignoring muscle filter. */
+    val allExercises: List<Exercise> = emptyList(),
     val customAddedExerciseIds: Set<String> = emptySet(),
     /** Built-in exercises she took out of this day's routine; "Bring back" puts them all back. */
     val removedFromDayCount: Int = 0,
@@ -499,20 +503,15 @@ class TrainViewModel(
         }
 
         val effectiveMuscle = selection.muscle?.takeIf { it in availableMuscles }
-        val baseExercises = if (effectiveMuscle == null) {
-            allExercisesForDay
-        } else {
-            allExercisesForDay.filter { it.muscleGroup == effectiveMuscle }
-        }
         val swapMap = currentDayLog?.swappedExerciseIds.orEmpty()
         val swappedOriginals = mutableMapOf<String, Exercise>()
         // Guard against swaps that point at an exercise already on today's list (or already used
         // by another swap): duplicate ids would crash the LazyColumn keys on every launch.
         val occupiedIds = allExercisesForDay.mapTo(HashSet()) { it.id }
-        val displayedExercises = if (activeDay == WorkoutDayType.STRETCH) {
-            baseExercises
+        val allResolvedExercises = if (activeDay == WorkoutDayType.STRETCH) {
+            allExercisesForDay
         } else {
-            baseExercises.map { base ->
+            allExercisesForDay.map { base ->
                 val replacementId = swapMap[base.id]
                 val replacement = replacementId
                     ?.takeIf { it != base.id && it !in occupiedIds }
@@ -524,6 +523,14 @@ class TrainViewModel(
                 } else {
                     base
                 }
+            }
+        }.distinctBy { it.id }
+        val displayedExercises = if (effectiveMuscle == null) {
+            allResolvedExercises
+        } else {
+            allResolvedExercises.filter { resolved ->
+                val original = swappedOriginals[resolved.id] ?: resolved
+                original.muscleGroup == effectiveMuscle
             }
         }
 
@@ -574,6 +581,7 @@ class TrainViewModel(
             selectedMuscleFilter = effectiveMuscle,
             availableMuscles = availableMuscles,
             exercises = displayedExercises.distinctBy { it.id },
+            allExercises = allResolvedExercises,
             customAddedExerciseIds = customAddedIds,
             removedFromDayCount = removedHere.count { it.id !in loggedHere },
             swappedOriginalByDisplayedId = swappedOriginals,
@@ -982,11 +990,13 @@ class TrainViewModel(
         }
     }
 
-    /** True when every other exercise is already finished, so finishing this one ends the workout. */
-    private fun finishesWorkout(state: TrainUiState, exerciseId: String): Boolean =
-        state.exercises.isNotEmpty() && state.exercises.all { ex ->
+    /** True when every other exercise in the full daily plan is already finished. */
+    private fun finishesWorkout(state: TrainUiState, exerciseId: String): Boolean {
+        val fullPlan = state.allExercises.ifEmpty { state.exercises }
+        return fullPlan.isNotEmpty() && fullPlan.all { ex ->
             ex.id == exerciseId || state.logEntriesByExerciseId[ex.id]?.isFullyLogged == true
         }
+    }
 
     private fun nextUpAfter(state: TrainUiState, exercise: Exercise, setsAfter: List<WorkoutSetEntry>): String? =
         LiveWorkoutPlanner.nextUpLabel(
@@ -1028,8 +1038,8 @@ class TrainViewModel(
                 entry.setsDetail.any { it.isCompleted } ||
                 (entry.isCompleted && entry.setsDetail.isEmpty())
         }
-        val completedEntries = dayLog?.completedExercises.orEmpty()
         var sessionVol = 0.0
+        val seenPrGroups = mutableSetOf<String>()
         val newPrNames = mutableListOf<String>()
         val improvedNames = mutableListOf<String>()
         val catalogMap = (container.exerciseRepository.getCatalogExercises() +
@@ -1046,30 +1056,37 @@ class TrainViewModel(
                     defaultReps = catalogExercise?.defaultReps ?: 10
                 )
                 val groupId = groupOfExercise(entry.exerciseId)
-                // Use the single authoritative PR detector (all-time history; first lift is never a PR).
-                val doneSets = entry.setsDetail.filter { it.isCompleted }
-                val candidateSet = doneSets.maxByOrNull { it.weightKg ?: 0.0 }
-                    ?: if (entry.isCompleted && w > 0.0) {
+                // Use the single authoritative PR detector across ALL completed sets
+                // (all-time history; first lift is never a PR; catches e1RM PRs on lighter high-rep sets).
+                val doneSets = entry.setsDetail.filter { it.isCompleted }.ifEmpty {
+                    if (entry.isCompleted && w > 0.0) {
                         val reps = entry.completedReps?.let { Regex("\\d+").find(it)?.value?.toIntOrNull() }
                             ?: catalogExercise?.defaultReps
-                        WorkoutSetEntry(setNumber = 1, weightKg = w, reps = reps, isCompleted = true)
-                    } else null
-                val prHit = candidateSet?.let { set ->
-                    prDetector.detect(
-                        logs = logs,
-                        dateIso = dateIso,
-                        prGroupId = groupId,
-                        exerciseName = entry.exerciseName,
-                        groupOfExercise = groupOfExercise,
-                        completedSet = set,
-                        otherSetsToday = emptyList()
-                    )
+                        listOf(WorkoutSetEntry(setNumber = 1, weightKg = w, reps = reps, isCompleted = true))
+                    } else {
+                        emptyList()
+                    }
                 }
+                val prHit = prDetector.detectBestForSets(
+                    logs = logs,
+                    dateIso = dateIso,
+                    prGroupId = groupId,
+                    exerciseName = entry.exerciseName,
+                    groupOfExercise = groupOfExercise,
+                    completedSets = doneSets,
+                    otherSetsToday = emptyList()
+                )
                 if (prHit != null) {
-                    newPrNames += entry.exerciseName
+                    if (seenPrGroups.add(groupId)) {
+                        newPrNames += if (prHit.kind == PersonalRecordKind.BEST_ESTIMATED_1RM) {
+                            "${entry.exerciseName} (est. 1RM)"
+                        } else {
+                            entry.exerciseName
+                        }
+                    }
                 } else {
                     val prevWeight = state.previousHintsByGroup[groupId]?.weightKg ?: 0.0
-                    val bestToday = candidateSet?.weightKg ?: w
+                    val bestToday = doneSets.mapNotNull { it.weightKg }.maxOrNull() ?: w
                     if (prevWeight > 0.0 && bestToday > prevWeight + 0.01) {
                         val diff = bestToday - prevWeight
                         improvedNames += "${entry.exerciseName} (+${state.weightUnit.formatValue(diff)} ${state.weightUnit.suffix})"
@@ -1078,37 +1095,38 @@ class TrainViewModel(
             }
         }
 
-        val plannedCount = state.exercises.count { !it.isPrePostStretch }
-        val fullyCompletedCount = completedEntries.count { it.isFullyLogged }
-        val loggedSetsCount = startedEntries.sumOf { entry ->
-            entry.setsDetail.count { it.isCompleted }.takeIf { it > 0 } ?: (entry.completedSets ?: 1)
-        }
-        val isDailyPlanComplete = plannedCount > 0 && fullyCompletedCount >= plannedCount
+        // Evaluate daily plan completion strictly against the complete resolved daily plan,
+        // never against the muscle-filtered displayed exercise list.
+        val completion = WorkoutPlanCompletion.evaluate(
+            plannedExercises = state.allExercises.ifEmpty { state.exercises },
+            dayType = state.selectedDayType,
+            dayLog = dayLog
+        )
         val nextPerk = container.observeBoyfriendPerks().first().nextToEarn()
         return WorkoutCompletionRecap(
             dateIso = dateIso,
             dayType = state.selectedDayType,
-            completedCount = fullyCompletedCount,
+            completedCount = completion.completedPlannedCount,
             totalVolumeKg = (sessionVol * 10.0).roundToInt() / 10.0,
-            newPrCount = newPrNames.distinct().size,
-            newPrNames = newPrNames.distinct(),
+            newPrCount = newPrNames.size,
+            newPrNames = newPrNames,
             currentStreakDays = stats.currentStreakDays,
             nextPerkTitle = nextPerk?.title,
             nextPerkDaysRemaining = nextPerk?.remaining,
             encouragementNote = MilestoneEncouragements.noteForSession(
                 dayType = state.selectedDayType,
-                completedCount = fullyCompletedCount,
-                startedCount = startedEntries.size,
-                loggedSetsCount = loggedSetsCount,
-                isDailyPlanComplete = isDailyPlanComplete,
+                completedCount = completion.completedPlannedCount,
+                startedCount = completion.startedCount,
+                loggedSetsCount = completion.loggedSetsCount,
+                isDailyPlanComplete = completion.isDailyPlanComplete,
                 streakDays = stats.currentStreakDays
             ),
             unlockedPerks = unlockedPerks,
             funFact = container.nextFunFact(sessionVol),
-            loggedSetsCount = loggedSetsCount,
-            startedExerciseCount = startedEntries.size,
-            plannedExerciseCount = plannedCount,
-            isDailyPlanComplete = isDailyPlanComplete,
+            loggedSetsCount = completion.loggedSetsCount,
+            startedExerciseCount = completion.startedCount,
+            plannedExerciseCount = completion.plannedCount,
+            isDailyPlanComplete = completion.isDailyPlanComplete,
             improvedNames = improvedNames.distinct()
         )
     }
@@ -1175,17 +1193,15 @@ class TrainViewModel(
         if (newlyDone.isEmpty()) return
         val logs = runCatching { container.workoutLogRepository.getAllLogsOnce() }.getOrNull() ?: return
         val repo = container.exerciseRepository
-        val best = newlyDone.mapNotNull { set ->
-            container.detectPersonalRecord.detect(
-                logs = logs,
-                dateIso = dateIso,
-                prGroupId = exercise.prGroupId,
-                exerciseName = exercise.name,
-                groupOfExercise = { id -> repo.getExerciseById(id)?.prGroupId ?: id },
-                completedSet = set,
-                otherSetsToday = sets.filter { it.setNumber != set.setNumber }
-            )
-        }.maxByOrNull { it.estimated1RmKg } ?: return
+        val best = container.detectPersonalRecord.detectBestForSets(
+            logs = logs,
+            dateIso = dateIso,
+            prGroupId = exercise.prGroupId,
+            exerciseName = exercise.name,
+            groupOfExercise = { id -> repo.getExerciseById(id)?.prGroupId ?: id },
+            completedSets = newlyDone,
+            otherSetsToday = sets.filter { candidate -> newlyDone.none { it.setNumber == candidate.setNumber } }
+        ) ?: return
         newlyDone.forEach { celebratedRecordKeys += keyOf(it) }
         _effects.emit(TrainEffect.PersonalRecord(best))
     }

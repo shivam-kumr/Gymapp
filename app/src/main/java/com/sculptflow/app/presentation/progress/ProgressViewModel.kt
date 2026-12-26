@@ -24,6 +24,7 @@ import com.sculptflow.domain.model.BodyMetricTrend
 import com.sculptflow.domain.model.BodyMetricType
 import com.sculptflow.domain.model.BodyTimeframe
 import com.sculptflow.domain.model.BoyfriendPerk
+import com.sculptflow.domain.model.countUnlockedIn
 import com.sculptflow.domain.model.FunComparisons
 import com.sculptflow.domain.model.FunFact
 import com.sculptflow.domain.model.CycleEnergyTag
@@ -323,13 +324,10 @@ class ProgressViewModel(
             )
         }
         val currentMonth = YearMonth.now()
-        val currentMonthPrefix = currentMonth.toString()
         val wrapped = container.observeProgressAndAchievements.computeMonthlyWrapped(
             logs = workout.logs,
             month = currentMonth,
-            unlockedPerksCount = bodyData.perks.count { perk ->
-                perk.isUnlocked && perk.unlockedDateIso?.startsWith(currentMonthPrefix) == true
-            }
+            unlockedPerksCount = bodyData.perks.countUnlockedIn(currentMonth)
         )
 
         ProgressUiState(

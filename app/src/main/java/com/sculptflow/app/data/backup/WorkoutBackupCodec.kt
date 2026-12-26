@@ -154,6 +154,13 @@ data class CycleBackup(
     val periodStarts: List<PeriodStart>
 )
 
+/**
+ * Thrown during preflight backup validation when a file contains unsupported categories that
+ * cannot be mapped without corrupting historical records. Callers must leave local data untouched.
+ */
+class BackupCompatibilityException(val issues: List<String>) :
+    IllegalArgumentException("Unsupported backup categories: ${issues.joinToString("; ")}")
+
 object WorkoutBackupCodec {
     private val json = Json {
         prettyPrint = true
@@ -283,21 +290,42 @@ object WorkoutBackupCodec {
         val includesRoutineAdditions = "routineAdditions" in topLevelKeys
         val includesGoals = "goals" in topLevelKeys
         val warnings = mutableListOf<String>()
-        val logs = payload.sessions.map { s ->
-            val dayType = runCatching { WorkoutDayType.valueOf(s.dayType) }.getOrElse {
-                warnings += "${s.dateIso}: unknown workout day '${s.dayType}' (loaded as Pull)"
-                WorkoutDayType.PULL
+        val compatibilityIssues = mutableListOf<String>()
+
+        // Preflight validation: never silently reclassify unknown categories into Pull/Back/Workout
+        // or drop unknown entries, because re-exporting would permanently corrupt historical data.
+        payload.sessions.forEach { s ->
+            if (runCatching { WorkoutDayType.valueOf(s.dayType) }.isFailure) {
+                compatibilityIssues += "${s.dateIso}: unsupported workout day '${s.dayType}'"
             }
-            val status = runCatching { SessionStatus.valueOf(s.status) }.getOrElse {
-                warnings += "${s.dateIso}: unknown session status '${s.status}' (loaded as Workout)"
-                SessionStatus.WORKOUT
+            if (runCatching { SessionStatus.valueOf(s.status) }.isFailure) {
+                compatibilityIssues += "${s.dateIso}: unsupported session status '${s.status}'"
             }
-            val cyclePhase = s.cyclePhaseTag.takeIf { it.isNotBlank() }?.let { raw ->
-                runCatching { CycleEnergyTag.valueOf(raw) }.getOrElse {
-                    warnings += "${s.dateIso}: unknown cycle tag '$raw' (skipped)"
-                    null
+            if (s.cyclePhaseTag.isNotBlank() && runCatching { CycleEnergyTag.valueOf(s.cyclePhaseTag) }.isFailure) {
+                compatibilityIssues += "${s.dateIso}: unsupported cycle tag '${s.cyclePhaseTag}'"
+            }
+            s.entries.forEach { e ->
+                if (runCatching { WorkoutDayType.valueOf(e.dayType) }.isFailure) {
+                    compatibilityIssues += "${e.dateIso} ${e.exerciseName}: unsupported day '${e.dayType}'"
+                }
+                if (runCatching { MuscleGroup.valueOf(e.muscleGroup) }.isFailure) {
+                    compatibilityIssues += "${e.dateIso} ${e.exerciseName}: unsupported muscle '${e.muscleGroup}'"
                 }
             }
+        }
+        payload.routineAdditions.forEach { a ->
+            if (runCatching { WorkoutDayType.valueOf(a.dayType) }.isFailure) {
+                compatibilityIssues += "Custom exercise '${a.exerciseId}': unsupported day '${a.dayType}'"
+            }
+        }
+        if (compatibilityIssues.isNotEmpty()) {
+            throw BackupCompatibilityException(compatibilityIssues)
+        }
+
+        val logs = payload.sessions.map { s ->
+            val dayType = WorkoutDayType.valueOf(s.dayType)
+            val status = SessionStatus.valueOf(s.status)
+            val cyclePhase = s.cyclePhaseTag.takeIf { it.isNotBlank() }?.let { CycleEnergyTag.valueOf(it) }
             DailyWorkoutLog(
                 dateIso = s.dateIso,
                 dayType = dayType,
@@ -307,21 +335,13 @@ object WorkoutBackupCodec {
                 swappedExerciseIds = s.swappedExercises,
                 cyclePhaseTag = cyclePhase,
                 entries = s.entries.map { e ->
-                    val entryDay = runCatching { WorkoutDayType.valueOf(e.dayType) }.getOrElse {
-                        warnings += "${e.dateIso} ${e.exerciseName}: unknown day '${e.dayType}' (loaded as Pull)"
-                        WorkoutDayType.PULL
-                    }
-                    val entryMuscle = runCatching { MuscleGroup.valueOf(e.muscleGroup) }.getOrElse {
-                        warnings += "${e.dateIso} ${e.exerciseName}: unknown muscle '${e.muscleGroup}' (loaded as Back)"
-                        MuscleGroup.BACK
-                    }
                     ExerciseLogEntry(
                         id = e.id,
                         dateIso = e.dateIso,
                         exerciseId = e.exerciseId,
                         exerciseName = e.exerciseName,
-                        dayType = entryDay,
-                        muscleGroup = entryMuscle,
+                        dayType = WorkoutDayType.valueOf(e.dayType),
+                        muscleGroup = MuscleGroup.valueOf(e.muscleGroup),
                         isCompleted = e.isCompleted,
                         weightKg = e.weightKg,
                         completedSets = e.completedSets,
@@ -360,12 +380,8 @@ object WorkoutBackupCodec {
                 claimedDateIso = p.claimedDateIso
             )
         }
-        val additions = payload.routineAdditions.mapNotNull { a ->
-            val day = runCatching { WorkoutDayType.valueOf(a.dayType) }.getOrNull()
-            if (day == null) {
-                warnings += "Custom exercise '${a.exerciseId}': unknown day '${a.dayType}' (skipped)"
-                return@mapNotNull null
-            }
+        val additions = payload.routineAdditions.map { a ->
+            val day = WorkoutDayType.valueOf(a.dayType)
             RoutineExerciseAddition(
                 id = a.id.ifBlank { "${day.name}__${a.exerciseId}" },
                 dayType = day,

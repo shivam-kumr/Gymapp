@@ -598,7 +598,10 @@ private fun LiveActionPanel(
                 val weightKg = openSet.weightKg ?: target.weightKg
                 fun changeWeight(direction: Int) = onAdjustSet(openIndex) { set ->
                     val shown = weightUnit.fromKg(set.weightKg ?: target.weightKg ?: 0.0)
-                    set.copy(weightKg = weightUnit.toKg((shown + direction * step).coerceIn(0.0, 999.0)))
+                    set.copy(
+                        weightKg = weightUnit.toKg((shown + direction * step).coerceIn(0.0, 999.0)),
+                        autoFilledWeight = false
+                    )
                 }
                 LiveStepper(
                     value = weightKg?.let { weightUnit.formatValue(it) } ?: "–",
@@ -616,7 +619,10 @@ private fun LiveActionPanel(
                     canDecrease = reps > 1,
                     onChange = { direction ->
                         onAdjustSet(openIndex) { set ->
-                            set.copy(reps = ((set.reps ?: target.reps) + direction).coerceIn(1, 999))
+                            set.copy(
+                                reps = ((set.reps ?: target.reps) + direction).coerceIn(1, 999),
+                                autoFilledReps = false
+                            )
                         }
                     },
                     modifier = Modifier.weight(1f)
@@ -1083,7 +1089,11 @@ private fun LiveExercisePage(
                 loading = plateLoading,
                 onApplyWarmupWeight = { warmupKg ->
                     if (openIndex >= 0) {
-                        onEditSets { all -> all.mapIndexed { i, s -> if (i == openIndex) s.copy(weightKg = warmupKg) else s } }
+                        onEditSets { all ->
+                            all.mapIndexed { i, s ->
+                                if (i == openIndex) s.copy(weightKg = warmupKg, autoFilledWeight = false) else s
+                            }
+                        }
                     }
                 },
                 onDismiss = { showPlateCalc = false }
@@ -1401,7 +1411,7 @@ private fun LiveSetRow(
                         val kg = cleaned.replace(',', '.').toDoubleOrNull()?.let { weightUnit.toKg(it) }
                         sentWeights.addLast(kg)
                         while (sentWeights.size > 12) sentWeights.removeFirst()
-                        onChange { it.copy(weightKg = kg, autoFilled = false) }
+                        onChange { it.copy(weightKg = kg, autoFilledWeight = false) }
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -1419,7 +1429,7 @@ private fun LiveSetRow(
                         val reps = repsText.toIntOrNull()
                         sentReps.addLast(reps)
                         while (sentReps.size > 12) sentReps.removeFirst()
-                        onChange { it.copy(reps = reps, autoFilled = false) }
+                        onChange { it.copy(reps = reps, autoFilledReps = false) }
                     },
                     modifier = Modifier.weight(1f)
                 )

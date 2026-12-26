@@ -123,9 +123,15 @@ data class WorkoutSetEntry(
     val weightKg: Double? = null,
     val reps: Int? = null,
     val isCompleted: Boolean = false,
-    /** True when values were filled automatically by whole-card tick, so unticking restores them cleanly. */
-    val autoFilled: Boolean = false
-)
+    /** True when [weightKg] was filled automatically by whole-card tick, so unticking restores it cleanly. */
+    val autoFilledWeight: Boolean = false,
+    /** True when [reps] was filled automatically by whole-card tick, so unticking restores it cleanly. */
+    val autoFilledReps: Boolean = false
+) {
+    /** True when both fields were filled automatically by whole-card tick. */
+    val autoFilled: Boolean
+        get() = autoFilledWeight && autoFilledReps
+}
 
 fun parseSetsCsv(raw: String): List<WorkoutSetEntry> {
     if (raw.isBlank()) return emptyList()
@@ -136,8 +142,17 @@ fun parseSetsCsv(raw: String): List<WorkoutSetEntry> {
         val weight = parts[1].takeIf { it.isNotBlank() }?.toDoubleOrNull()
         val reps = parts[2].takeIf { it.isNotBlank() }?.toIntOrNull()
         val done = parts[3] == "1"
-        val autoFilled = parts.getOrNull(4) == "a"
-        WorkoutSetEntry(setNumber = setNo, weightKg = weight, reps = reps, isCompleted = done, autoFilled = autoFilled)
+        val flag = parts.getOrNull(4)
+        val autoFilledWeight = flag == "a" || flag == "w"
+        val autoFilledReps = flag == "a" || flag == "r"
+        WorkoutSetEntry(
+            setNumber = setNo,
+            weightKg = weight,
+            reps = reps,
+            isCompleted = done,
+            autoFilledWeight = autoFilledWeight,
+            autoFilledReps = autoFilledReps
+        )
     }
 }
 
@@ -156,7 +171,13 @@ fun serializeSetsCsv(sets: List<WorkoutSetEntry>): String =
         }.orEmpty()
         val r = set.reps?.toString().orEmpty()
         val d = if (set.isCompleted) "1" else "0"
-        if (set.autoFilled) "${set.setNumber}:$w:$r:$d:a" else "${set.setNumber}:$w:$r:$d"
+        val flag = when {
+            set.autoFilledWeight && set.autoFilledReps -> ":a"
+            set.autoFilledWeight -> ":w"
+            set.autoFilledReps -> ":r"
+            else -> ""
+        }
+        "${set.setNumber}:$w:$r:$d$flag"
     }
 
 data class ExerciseLogEntry(
@@ -561,3 +582,9 @@ data class BoyfriendPerk(
 /** The locked perk she is closest to. */
 fun List<BoyfriendPerk>.nextToEarn(): BoyfriendPerk? =
     filter { !it.isUnlocked }.minByOrNull { it.remaining }
+
+/** Perks unlocked within the given calendar year and month (ISO date prefix match). */
+fun List<BoyfriendPerk>.countUnlockedIn(month: java.time.YearMonth): Int {
+    val prefix = month.toString()
+    return count { perk -> perk.isUnlocked && perk.unlockedDateIso?.startsWith(prefix) == true }
+}

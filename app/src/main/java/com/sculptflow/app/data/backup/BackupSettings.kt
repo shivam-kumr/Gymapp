@@ -91,10 +91,15 @@ fun PreferencesStore.restore(backup: BackupSettingsDto) {
     backup.plateOverrides?.let(::setPlateOverrides)
 }
 
-/** Puts her photo from the backup file back, before [restore] picks it. Older files have none. */
-fun PreferencesStore.restoreProfilePhoto(context: Context, backup: BackupSettingsDto) {
-    val photo = backup.profilePhotoJpegBase64 ?: return
-    if (backup.profilePicture == PROFILE_PHOTO) ProfilePhotoStore.writeBase64(context, photo)
+/**
+ * Puts her photo from the backup file back, before [restore] picks it.
+ * Returns `true` when no photo was expected or the photo was restored cleanly, and `false` when
+ * the backup requested a photo but its data was missing, corrupted, oversized, or couldn't be saved.
+ */
+fun PreferencesStore.restoreProfilePhoto(context: Context, backup: BackupSettingsDto): Boolean {
+    if (backup.profilePicture != PROFILE_PHOTO) return true
+    val photo = backup.profilePhotoJpegBase64 ?: return false
+    return ProfilePhotoStore.writeBase64(context, photo)
 }
 
 private inline fun <reified T : Enum<T>> named(name: String?, fallback: T): T =

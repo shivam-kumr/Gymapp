@@ -161,18 +161,21 @@ object LiveWorkoutPlanner {
     }
 
     /**
-     * Ticks a whole exercise at once. Open sets are filled from the previous set (or [target]) and
-     * marked [WorkoutSetEntry.autoFilled] so unticking the whole card restores untouched planned
-     * sets cleanly—keeping anything she manually entered.
+     * Ticks a whole exercise at once. Open fields are filled from the previous set (or [target]) and
+     * tracked per field ([WorkoutSetEntry.autoFilledWeight] / [WorkoutSetEntry.autoFilledReps]) so
+     * unticking the whole card restores untouched planned fields cleanly—preserving anything she
+     * manually entered, including mixed cases like manual weight with blank reps.
      */
     fun toggleAllSets(sets: List<WorkoutSetEntry>, target: SetTarget): List<WorkoutSetEntry> {
         if (sets.all { it.isCompleted }) {
             return sets.map { set ->
-                if (set.autoFilled) {
-                    set.copy(weightKg = null, reps = null, isCompleted = false, autoFilled = false)
-                } else {
-                    set.copy(isCompleted = false)
-                }
+                set.copy(
+                    weightKg = if (set.autoFilledWeight) null else set.weightKg,
+                    reps = if (set.autoFilledReps) null else set.reps,
+                    isCompleted = false,
+                    autoFilledWeight = false,
+                    autoFilledReps = false
+                )
             }
         }
         var last = sets.lastOrNull { it.isCompleted }
@@ -180,12 +183,14 @@ object LiveWorkoutPlanner {
             if (set.isCompleted) {
                 set.also { last = it }
             } else {
-                val filledAutomatically = set.weightKg == null && set.reps == null
+                val fillWeight = set.weightKg == null
+                val fillReps = set.reps == null
                 set.copy(
                     weightKg = set.weightKg ?: last?.weightKg ?: target.weightKg,
                     reps = set.reps ?: last?.reps ?: target.reps,
                     isCompleted = true,
-                    autoFilled = filledAutomatically
+                    autoFilledWeight = fillWeight,
+                    autoFilledReps = fillReps
                 ).also { last = it }
             }
         }
@@ -304,5 +309,72 @@ object LiveWorkoutPlanner {
         return sets.mapIndexed { index, set ->
             if (index == openIndex) SetTargetPlanner.fillForCompletion(set, target) else set
         }
+    }
+}
+
+/**
+ * Filter-independent evaluation of a day's workout completion against the complete resolved daily
+ * plan (swaps, removals, and custom additions already applied; muscle filter NOT applied).
+ */
+data class DailyPlanCompletionResult(
+    val plannedCount: Int,
+    val completedPlannedCount: Int,
+    val startedCount: Int,
+    val loggedSetsCount: Int,
+    val isDailyPlanComplete: Boolean
+)
+
+object WorkoutPlanCompletion {
+    fun evaluate(
+        plannedExercises: List<Exercise>,
+        dayType: WorkoutDayType,
+        dayLog: DailyWorkoutLog?
+    ): DailyPlanCompletionResult {
+        val entriesById = dayLog?.entries.orEmpty().associateBy { it.exerciseId }
+        val completedStretches = dayLog?.completedStretchIds.orEmpty()
+        val isStretchDay = dayType == WorkoutDayType.STRETCH
+
+        val requiredExercises = if (isStretchDay) {
+            plannedExercises
+        } else {
+            plannedExercises.filter { !it.isPrePostStretch }
+        }.distinctBy { it.id }
+
+        val completedPlannedCount = requiredExercises.count { ex ->
+            if (isStretchDay || ex.isPrePostStretch) {
+                ex.id in completedStretches
+            } else {
+                entriesById[ex.id]?.isFullyLogged == true
+            }
+        }
+
+        val startedEntries = dayLog?.entries.orEmpty().filter { entry ->
+            entry.isFullyLogged ||
+                entry.setsDetail.any { it.isCompleted } ||
+                (entry.isCompleted && entry.setsDetail.isEmpty())
+        }
+        val loggedSetsCount = startedEntries.sumOf { entry ->
+            entry.setsDetail.count { it.isCompleted }.takeIf { it > 0 } ?: (entry.completedSets ?: 1)
+        }
+        val startedStretchCount = if (isStretchDay) {
+            requiredExercises.count { it.id in completedStretches }
+        } else {
+            0
+        }
+        val startedCount = if (isStretchDay) {
+            startedStretchCount
+        } else {
+            startedEntries.size
+        }
+
+        val plannedCount = requiredExercises.size
+        val isComplete = plannedCount > 0 && completedPlannedCount == plannedCount
+        return DailyPlanCompletionResult(
+            plannedCount = plannedCount,
+            completedPlannedCount = completedPlannedCount,
+            startedCount = startedCount,
+            loggedSetsCount = if (isStretchDay) startedStretchCount else loggedSetsCount,
+            isDailyPlanComplete = isComplete
+        )
     }
 }

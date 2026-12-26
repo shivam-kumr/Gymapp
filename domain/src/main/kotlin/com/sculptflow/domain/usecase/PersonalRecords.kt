@@ -106,6 +106,43 @@ class DetectPersonalRecordUseCase {
             else -> null
         }
     }
+
+    /**
+     * Evaluates every completed set for an exercise on [dateIso] against all other days' history
+     * and returns the strongest record hit (preferring [PersonalRecordKind.HEAVIEST_WEIGHT] over
+     * [PersonalRecordKind.BEST_ESTIMATED_1RM], then highest weight/e1RM).
+     * Never selects only the heaviest set up front, so lower-weight/higher-rep estimated 1RM PRs
+     * and equal-weight sets with higher reps are detected accurately.
+     */
+    fun detectBestForSets(
+        logs: List<DailyWorkoutLog>,
+        dateIso: String,
+        prGroupId: String,
+        exerciseName: String,
+        groupOfExercise: (String) -> String,
+        completedSets: List<WorkoutSetEntry>,
+        otherSetsToday: List<WorkoutSetEntry> = emptyList()
+    ): PersonalRecordHit? {
+        val hits = completedSets.filter { it.isCompleted }.mapNotNull { set ->
+            detect(
+                logs = logs,
+                dateIso = dateIso,
+                prGroupId = prGroupId,
+                exerciseName = exerciseName,
+                groupOfExercise = groupOfExercise,
+                completedSet = set,
+                otherSetsToday = otherSetsToday
+            )
+        }
+        return hits.maxWithOrNull(
+            compareBy<PersonalRecordHit>(
+                { it.kind == PersonalRecordKind.HEAVIEST_WEIGHT },
+                { if (it.kind == PersonalRecordKind.HEAVIEST_WEIGHT) it.weightKg else it.estimated1RmKg },
+                { it.estimated1RmKg },
+                { it.reps }
+            )
+        )
+    }
 }
 
 /**

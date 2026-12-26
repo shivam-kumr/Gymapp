@@ -54,7 +54,7 @@ class WorkoutBackupCodecCycleTest {
     }
 
     @Test
-    fun `unknown backup categories produce explicit warnings`() {
+    fun `unknown backup categories fail preflight validation without corrupting history`() {
         val unknownFile = """
             {"schemaVersion": 6, "exportedAtEpochMs": 1, "sessions": [
               {"dateIso": "2026-12-20", "dayType": "FUTURE_SPLIT", "status": "NEW_STATUS", "cyclePhaseTag": "NEW_PHASE", "entries": [
@@ -65,12 +65,16 @@ class WorkoutBackupCodecCycleTest {
               {"id": "x", "dayType": "FUTURE_SPLIT", "exerciseId": "hip_thrust"}
             ]}
         """.trimIndent()
-        val bundle = WorkoutBackupCodec.decodeFull(unknownFile).getOrThrow()
-        assertTrue(bundle.warnings.size >= 5)
-        assertTrue(bundle.warnings.any { it.contains("FUTURE_SPLIT") })
-        assertTrue(bundle.warnings.any { it.contains("NEW_MUSCLE") })
-        assertTrue(bundle.warnings.any { it.contains("NEW_STATUS") })
-        assertTrue(bundle.warnings.any { it.contains("NEW_PHASE") })
+        val result = WorkoutBackupCodec.decodeFull(unknownFile)
+        assertTrue(result.isFailure)
+        val err = result.exceptionOrNull()
+        assertTrue(err is BackupCompatibilityException)
+        val issues = (err as BackupCompatibilityException).issues
+        assertTrue(issues.size >= 5)
+        assertTrue(issues.any { it.contains("FUTURE_SPLIT") })
+        assertTrue(issues.any { it.contains("NEW_MUSCLE") })
+        assertTrue(issues.any { it.contains("NEW_STATUS") })
+        assertTrue(issues.any { it.contains("NEW_PHASE") })
     }
 
     @Test

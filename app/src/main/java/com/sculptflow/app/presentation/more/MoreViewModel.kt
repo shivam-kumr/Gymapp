@@ -428,25 +428,32 @@ class MoreViewModel(
                         }
                     }
                     bundle.settings?.let { settings ->
-                        if (settings.profilePhotoJpegBase64 != null) {
-                            runCatching { container.preferencesStore.restoreProfilePhoto(container.appContext, settings) }
-                                .onFailure {
-                                    hasIssues = true
-                                    reportLines += "✗ Profile photo could not be restored"
-                                }
+                        val photoOk = runCatching {
+                            container.preferencesStore.restoreProfilePhoto(container.appContext, settings)
+                        }.getOrDefault(false)
+                        if (!photoOk) {
+                            hasIssues = true
+                            reportLines += "✗ Profile photo could not be restored"
                         }
-                        runCatching { container.preferencesStore.restore(settings) }
+                        // Never select a missing or failed restored photo.
+                        val settingsToRestore = if (!photoOk && settings.profilePicture == PROFILE_PHOTO) {
+                            settings.copy(profilePicture = null)
+                        } else {
+                            settings
+                        }
+                        runCatching { container.preferencesStore.restore(settingsToRestore) }
                             .onSuccess { reportLines += "✓ Workout preferences" }
                             .onFailure {
                                 hasIssues = true
                                 reportLines += "✗ Preferences could not be restored"
                             }
-                        runCatching {
+                        val remindersOk = runCatching {
                             GymReminderScheduler.syncSchedules(
                                 container.appContext,
                                 container.preferencesStore.state.value
                             )
-                        }.onFailure {
+                        }.getOrDefault(false)
+                        if (!remindersOk) {
                             hasIssues = true
                             reportLines += "✗ Reminder schedule could not be updated"
                         }
@@ -476,10 +483,19 @@ class MoreViewModel(
                         _effects.emit(MoreEffect.StatusMessage(message))
                     }
                 },
-                onFailure = {
-                    _effects.emit(
-                        MoreEffect.StatusMessage("Backup file couldn't be read. Use a dishé backup file (older Sculpt & Peach backups work too).")
-                    )
+                onFailure = { err ->
+                    if (err is com.sculptflow.app.data.backup.BackupCompatibilityException) {
+                        val lines = buildList {
+                            add("Your existing data was not changed.")
+                            add("This backup contains unsupported categories:")
+                            err.issues.take(6).forEach { add("• $it") }
+                        }
+                        _effects.emit(MoreEffect.RestoreReport("Backup needs a newer app version", lines))
+                    } else {
+                        _effects.emit(
+                            MoreEffect.StatusMessage("Backup file couldn't be read. Use a dishé backup file (older Sculpt & Peach backups work too).")
+                        )
+                    }
                 }
             )
         }

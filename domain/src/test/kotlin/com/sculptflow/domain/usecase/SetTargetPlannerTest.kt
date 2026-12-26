@@ -2,6 +2,7 @@ package com.sculptflow.domain.usecase
 
 import com.sculptflow.domain.model.EffortRating
 import com.sculptflow.domain.model.WorkoutSetEntry
+import com.sculptflow.domain.model.countUnlockedIn
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -123,6 +124,94 @@ class SetTargetPlannerTest {
         assertFalse(unticked[0].autoFilled)
         assertEquals(45.0, unticked[1].weightKg)
         assertEquals(8, unticked[1].reps)
+    }
+
+    @Test
+    fun `mixed manual and auto-filled fields preserve only manual input on untick and CSV round-trip`() {
+        val mixed = listOf(
+            WorkoutSetEntry(1, weightKg = 75.0, reps = null, isCompleted = false),  // manual weight only
+            WorkoutSetEntry(2, weightKg = null, reps = 15, isCompleted = false),    // manual reps only
+            WorkoutSetEntry(3, weightKg = null, reps = null, isCompleted = false),  // fully blank
+            WorkoutSetEntry(4, weightKg = 60.0, reps = 10, isCompleted = false)     // both manual
+        )
+        val ticked = LiveWorkoutPlanner.toggleAllSets(mixed, SetTarget(50.0, 12))
+        assertFalse(ticked[0].autoFilledWeight)
+        assertTrue(ticked[0].autoFilledReps)
+        assertTrue(ticked[1].autoFilledWeight)
+        assertFalse(ticked[1].autoFilledReps)
+        assertTrue(ticked[2].autoFilledWeight && ticked[2].autoFilledReps)
+        assertFalse(ticked[3].autoFilledWeight || ticked[3].autoFilledReps)
+
+        // Save to CSV and reload (verifies :r, :w, :a, and plain 4-field encoding)
+        val csv = com.sculptflow.domain.model.serializeSetsCsv(ticked)
+        assertTrue(csv.contains("1:75:12:1:r"))
+        assertTrue(csv.contains("2:75:15:1:w"))
+        assertTrue(csv.contains("3:75:15:1:a"))
+        assertTrue(csv.contains("4:60:10:1"))
+        val reloaded = com.sculptflow.domain.model.parseSetsCsv(csv)
+
+        // User edits reps on set 1 manually after auto-fill -> clears autoFilledReps.
+        val edited = reloaded.map { s ->
+            if (s.setNumber == 1) s.copy(reps = 9, autoFilledReps = false) else s
+        }
+        val unticked = LiveWorkoutPlanner.toggleAllSets(edited, SetTarget(50.0, 12))
+        assertEquals(75.0, unticked[0].weightKg)
+        assertEquals(9, unticked[0].reps)
+        assertNull(unticked[1].weightKg)
+        assertEquals(15, unticked[1].reps)
+        assertNull(unticked[2].weightKg)
+        assertNull(unticked[2].reps)
+        assertEquals(60.0, unticked[3].weightKg)
+        assertEquals(10, unticked[3].reps)
+
+        // Untick followed by Hard still eases the reset blank fields.
+        val eased = SetTargetPlanner.targetFor(
+            previousWeightKg = 50.0,
+            previousRepsLabel = "12",
+            defaultReps = 12,
+            flexEnabled = false,
+            effort = EffortRating.HARD,
+            todaySets = unticked
+        )
+        assertEquals(45.0, eased.weightKg)
+        val filledByHard = SetTargetPlanner.fillForCompletion(unticked[2], eased)
+        assertEquals(45.0, filledByHard.weightKg)
+        assertEquals(12, filledByHard.reps)
+    }
+
+    @Test
+    fun `legacy 4-field CSVs parse as manual values`() {
+        val legacy = com.sculptflow.domain.model.parseSetsCsv("1:40:10:1|2:42.5:8:0")
+        assertEquals(2, legacy.size)
+        assertFalse(legacy[0].autoFilledWeight || legacy[0].autoFilledReps)
+        assertFalse(legacy[1].autoFilledWeight || legacy[1].autoFilledReps)
+    }
+
+    @Test
+    fun `monthly perk count respects month and year boundaries`() {
+        fun perk(id: String, unlocked: Boolean, date: String?) = com.sculptflow.domain.model.BoyfriendPerk(
+            id = id,
+            kind = com.sculptflow.domain.model.PerkKind.STREAK,
+            target = 10,
+            title = id,
+            subtitle = "",
+            isUnlocked = unlocked,
+            isScratched = false,
+            isClaimed = false,
+            unlockedDateIso = date
+        )
+        val perks = listOf(
+            perk("oct", true, "2026-10-31"),
+            perk("nov", true, "2026-11-30"),
+            perk("dec1", true, "2026-12-01"),
+            perk("dec2", true, "2026-12-31"),
+            perk("jan", true, "2027-01-01"),
+            perk("locked", false, "2026-12-15"),
+            perk("undated", true, null)
+        )
+        assertEquals(1, perks.countUnlockedIn(java.time.YearMonth.of(2026, 11)))
+        assertEquals(2, perks.countUnlockedIn(java.time.YearMonth.of(2026, 12)))
+        assertEquals(1, perks.countUnlockedIn(java.time.YearMonth.of(2027, 1)))
     }
 
     @Test

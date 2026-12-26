@@ -570,7 +570,12 @@ internal fun ExerciseSetLogger(
                 // The warm-up goes on the first set she hasn't done yet.
                 val first = seedSets.indexOfFirst { !it.isCompleted }
                 if (first >= 0) {
-                    onSaveSets(seedSets.mapIndexed { idx, set -> if (idx == first) set.copy(weightKg = warmupKg) else set }, false)
+                    onSaveSets(
+                        seedSets.mapIndexed { idx, set ->
+                            if (idx == first) set.copy(weightKg = warmupKg, autoFilledWeight = false) else set
+                        },
+                        false
+                    )
                 }
             },
             onDismiss = { showPlateCalc = false }
@@ -949,7 +954,7 @@ private fun InlineHevySetTable(
                         sentWeightsKg.addLast(kgVal)
                         while (sentWeightsKg.size > 12) sentWeightsKg.removeFirst()
                         val next = sets.mapIndexed { i, item ->
-                            if (i == index) item.copy(weightKg = kgVal, autoFilled = false) else item
+                            if (i == index) item.copy(weightKg = kgVal, autoFilledWeight = false) else item
                         }
                         onSetsChanged(next, false)
                     },
@@ -967,7 +972,7 @@ private fun InlineHevySetTable(
                         sentReps.addLast(r)
                         while (sentReps.size > 12) sentReps.removeFirst()
                         val next = sets.mapIndexed { i, item ->
-                            if (i == index) item.copy(reps = r, autoFilled = false) else item
+                            if (i == index) item.copy(reps = r, autoFilledReps = false) else item
                         }
                         onSetsChanged(next, false)
                     },
@@ -1007,7 +1012,9 @@ private fun InlineHevySetTable(
                                         item.copy(
                                             weightKg = parsedKg ?: item.weightKg,
                                             reps = parsedReps,
-                                            isCompleted = false
+                                            isCompleted = false,
+                                            autoFilledWeight = false,
+                                            autoFilledReps = false
                                         )
                                     }
                                 } else {

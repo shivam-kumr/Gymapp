@@ -27,35 +27,45 @@ object GymReminderScheduler {
     private const val REQ_STREAK_SAVER = 1002
     internal const val CHANNEL_REMINDERS = "sculpt_reminders"
 
-    fun syncSchedules(context: Context, prefs: UserPreferences) {
+    /** Returns true if all enabled reminders were scheduled cleanly. */
+    fun syncSchedules(context: Context, prefs: UserPreferences): Boolean {
         val appContext = context.applicationContext
-        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+            ?: return !(prefs.gymReminderEnabled || prefs.streakSaverEnabled)
 
+        var ok = true
         if (prefs.gymReminderEnabled) {
-            scheduleDailyAlarm(
-                context = appContext,
-                alarmManager = alarmManager,
-                action = ACTION_DAILY_REMINDER,
-                requestCode = REQ_DAILY,
-                hour = prefs.gymReminderHour,
-                minute = prefs.gymReminderMinute
-            )
+            if (!scheduleDailyAlarm(
+                    context = appContext,
+                    alarmManager = alarmManager,
+                    action = ACTION_DAILY_REMINDER,
+                    requestCode = REQ_DAILY,
+                    hour = prefs.gymReminderHour,
+                    minute = prefs.gymReminderMinute
+                )
+            ) {
+                ok = false
+            }
         } else {
             cancelAlarm(appContext, alarmManager, ACTION_DAILY_REMINDER, REQ_DAILY)
         }
 
         if (prefs.streakSaverEnabled) {
-            scheduleDailyAlarm(
-                context = appContext,
-                alarmManager = alarmManager,
-                action = ACTION_STREAK_SAVER,
-                requestCode = REQ_STREAK_SAVER,
-                hour = 21,
-                minute = 30
-            )
+            if (!scheduleDailyAlarm(
+                    context = appContext,
+                    alarmManager = alarmManager,
+                    action = ACTION_STREAK_SAVER,
+                    requestCode = REQ_STREAK_SAVER,
+                    hour = 21,
+                    minute = 30
+                )
+            ) {
+                ok = false
+            }
         } else {
             cancelAlarm(appContext, alarmManager, ACTION_STREAK_SAVER, REQ_STREAK_SAVER)
         }
+        return ok
     }
 
     private fun scheduleDailyAlarm(
@@ -65,7 +75,7 @@ object GymReminderScheduler {
         requestCode: Int,
         hour: Int,
         minute: Int
-    ) {
+    ): Boolean {
         val target = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, hour)
             set(Calendar.MINUTE, minute)
@@ -76,9 +86,9 @@ object GymReminderScheduler {
             }
         }
         val pi = pendingIntentFor(context, action, requestCode)
-        runCatching {
+        return runCatching {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, target.timeInMillis, pi)
-        }
+        }.isSuccess
     }
 
     private fun cancelAlarm(

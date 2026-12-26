@@ -52,11 +52,28 @@ object ProfilePhotoStore {
 
     /** Puts a photo from a backup back. False when the data isn't a usable picture. */
     fun writeBase64(context: Context, base64: String): Boolean = runCatching {
-        val bytes = Base64.decode(base64, Base64.DEFAULT)
-        if (bytes.size !in 1..MAX_BYTES) return@runCatching false
+        if (base64.isBlank()) return@runCatching false
+        // Reject stray non-Base64 characters (Base64.DEFAULT silently skips invalid chars like '%').
+        val compact = base64.replace(Regex("\\s+"), "")
+        if (!BASE64_REGEX.matches(compact)) return@runCatching false
+        val bytes = Base64.decode(compact, Base64.NO_WRAP)
+        if (bytes.size !in 1..MAX_BYTES || !looksLikeSupportedImage(bytes)) return@runCatching false
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching false
         write(context, squareAndShrink(bitmap))
     }.getOrDefault(false)
+
+    private val BASE64_REGEX = Regex("^[A-Za-z0-9+/]+={0,2}$")
+
+    private fun looksLikeSupportedImage(bytes: ByteArray): Boolean {
+        val isJpeg = bytes.size >= 3 &&
+            bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte()
+        val isPng = bytes.size >= 8 &&
+            bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() && bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte()
+        val isWebp = bytes.size >= 12 &&
+            bytes[0] == 'R'.code.toByte() && bytes[1] == 'I'.code.toByte() && bytes[2] == 'F'.code.toByte() && bytes[3] == 'F'.code.toByte() &&
+            bytes[8] == 'W'.code.toByte() && bytes[9] == 'E'.code.toByte() && bytes[10] == 'B'.code.toByte() && bytes[11] == 'P'.code.toByte()
+        return isJpeg || isPng || isWebp
+    }
 
     private fun write(context: Context, bitmap: Bitmap): Boolean {
         val target = file(context)

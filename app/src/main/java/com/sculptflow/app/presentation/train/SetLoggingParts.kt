@@ -67,8 +67,10 @@ fun applyNextTime(sets: List<WorkoutSetEntry>, suggestion: NextTimeSuggestion): 
     sets.map { set ->
         when {
             set.isCompleted -> set
-            suggestion.weightKg != null && set.weightKg == null -> set.copy(weightKg = suggestion.weightKg)
-            suggestion.reps != null && set.reps == null -> set.copy(reps = suggestion.reps)
+            suggestion.weightKg != null && set.weightKg == null ->
+                set.copy(weightKg = suggestion.weightKg, autoFilledWeight = false)
+            suggestion.reps != null && set.reps == null ->
+                set.copy(reps = suggestion.reps, autoFilledReps = false)
             else -> set
         }
     }
@@ -89,7 +91,7 @@ fun toggleBodyweight(sets: List<WorkoutSetEntry>): List<WorkoutSetEntry> {
     val open = sets.filter { !it.isCompleted }
     val allBw = open.isNotEmpty() && open.all { it.weightKg == 0.0 }
     return sets.map { set ->
-        if (set.isCompleted) set else set.copy(weightKg = if (allBw) null else 0.0)
+        if (set.isCompleted) set else set.copy(weightKg = if (allBw) null else 0.0, autoFilledWeight = false)
     }
 }
 
