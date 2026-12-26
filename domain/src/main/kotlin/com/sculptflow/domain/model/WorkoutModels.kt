@@ -122,7 +122,9 @@ data class WorkoutSetEntry(
     val setNumber: Int,
     val weightKg: Double? = null,
     val reps: Int? = null,
-    val isCompleted: Boolean = false
+    val isCompleted: Boolean = false,
+    /** True when values were filled automatically by whole-card tick, so unticking restores them cleanly. */
+    val autoFilled: Boolean = false
 )
 
 fun parseSetsCsv(raw: String): List<WorkoutSetEntry> {
@@ -134,7 +136,8 @@ fun parseSetsCsv(raw: String): List<WorkoutSetEntry> {
         val weight = parts[1].takeIf { it.isNotBlank() }?.toDoubleOrNull()
         val reps = parts[2].takeIf { it.isNotBlank() }?.toIntOrNull()
         val done = parts[3] == "1"
-        WorkoutSetEntry(setNumber = setNo, weightKg = weight, reps = reps, isCompleted = done)
+        val autoFilled = parts.getOrNull(4) == "a"
+        WorkoutSetEntry(setNumber = setNo, weightKg = weight, reps = reps, isCompleted = done, autoFilled = autoFilled)
     }
 }
 
@@ -153,7 +156,7 @@ fun serializeSetsCsv(sets: List<WorkoutSetEntry>): String =
         }.orEmpty()
         val r = set.reps?.toString().orEmpty()
         val d = if (set.isCompleted) "1" else "0"
-        "${set.setNumber}:$w:$r:$d"
+        if (set.autoFilled) "${set.setNumber}:$w:$r:$d:a" else "${set.setNumber}:$w:$r:$d"
     }
 
 data class ExerciseLogEntry(

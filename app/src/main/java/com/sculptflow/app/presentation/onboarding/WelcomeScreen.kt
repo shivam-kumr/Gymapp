@@ -256,7 +256,7 @@ private fun WelcomeTour(onDone: () -> Unit) {
                 1 -> WelcomePage(
                     eyebrow = AnnotatedString("Between sets"),
                     title = "Log it with one hand",
-                    body = "Start a workout to go one exercise at a time. Tick a set with a tap or a swipe, last session's numbers are already there, and the rest timer starts on its own."
+                    body = "Start a workout to go one exercise at a time. Tick a set with a tap or a swipe, last session's numbers are already there, and a one-tap rest timer is ready (turn on Auto-start in More if you like)."
                 ) {
                     SetRowPreview()
                 }

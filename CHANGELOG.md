@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.0 — Honest recaps, accurate PRs, complete backup safety
+
+Addresses all nine engineering findings from the independent visual & code audit:
+
+### Fixed
+- **Partial workout recap** (`TrainViewModel`, `TrainRecapAndPlateSheets`, `TrainingInsightsModels`): distinguishes logged sets, started exercises, fully completed exercises, ended sessions, and completed daily plans. Ending early shows **"Session ended"** with `Done X/Y`, `Sets`, and `Volume`, plus an honest partial-session message instead of *"Session complete"*.
+- **No more false personal bests in the recap** (`TrainViewModel`): uses `DetectPersonalRecordUseCase` (all-time history; first-ever lift is never a PR). Lifts heavier than the previous session without beating the all-time best are shown separately under **"Up from last time!"**.
+- **Cycle backup privacy consistency** (`WorkoutBackupCodec`): when cycle inclusion is off, session-level `cyclePhaseTag` values are excluded alongside period starts.
+- **No silent partial restores** (`MoreViewModel`, `MainActivity`): checks every restore category (workouts, check-ins, custom exercises, goals, cycle, profile photo, preferences, reminders, rewards) and shows a detailed dialog whenever anything fails or encounters unrecognized values.
+- **Goal export failures fail loudly** (`BackupExport`): stopped swallowing `getGoalsOnce()` errors into `emptyList()`, so automatic backups never overwrite a good file with empty goals.
+- **Monthly Wrapped perk count** (`ProgressViewModel`): counts only perks unlocked in the displayed month (`unlockedDateIso`), instead of the lifetime total.
+- **Reversible whole-card tick/untick** (`WorkoutModels`, `LiveWorkoutPlanner`, `ExerciseSetLogCard`, `LiveWorkoutScreen`): tracks `autoFilled` (backwards-compatible optional 5th CSV field) so unticking a whole card clears auto-filled targets cleanly while preserving manual entries, keeping `Hard` easing consistent with Undo.
+- **Tour rest-timer copy** (`WelcomeScreen`): no longer claims the rest timer starts automatically by default; states it's one tap away (with optional Auto-start in More).
+- **Unknown backup categories reported** (`WorkoutBackupCodec`): records explicit decode `warnings` for unrecognized day types, statuses, muscle groups, cycle tags, and skipped custom exercises instead of silently falling back.
+
 ## 1.3.1 — Gym-floor polish: End workout dialog, cursor dismissal, real weights
 
 ### Changed

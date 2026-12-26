@@ -322,10 +322,14 @@ class ProgressViewModel(
                 targetPrGroupOrExerciseId = exId
             )
         }
+        val currentMonth = YearMonth.now()
+        val currentMonthPrefix = currentMonth.toString()
         val wrapped = container.observeProgressAndAchievements.computeMonthlyWrapped(
             logs = workout.logs,
-            month = YearMonth.now(),
-            unlockedPerksCount = bodyData.perks.count { it.isUnlocked }
+            month = currentMonth,
+            unlockedPerksCount = bodyData.perks.count { perk ->
+                perk.isUnlocked && perk.unlockedDateIso?.startsWith(currentMonthPrefix) == true
+            }
         )
 
         ProgressUiState(

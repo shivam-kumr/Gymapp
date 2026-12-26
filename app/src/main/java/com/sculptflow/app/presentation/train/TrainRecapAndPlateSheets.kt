@@ -137,9 +137,10 @@ fun WorkoutRecapShareSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val badgeColor = if (recap.isDailyPlanComplete) SculptPalette.SuccessGreen else accent.primary
                 Surface(
                     shape = SculptShapes.PillRadius,
-                    color = SculptPalette.SuccessGreen.copy(alpha = 0.16f)
+                    color = badgeColor.copy(alpha = 0.16f)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -149,13 +150,13 @@ fun WorkoutRecapShareSheet(
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
                             contentDescription = null,
-                            tint = SculptPalette.SuccessGreen.asText(),
+                            tint = badgeColor.asText(),
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "Session complete",
+                            text = if (recap.isDailyPlanComplete) "Session complete" else "Session ended",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = SculptPalette.SuccessGreen.asText()
+                            color = badgeColor.asText()
                         )
                     }
                 }
@@ -176,24 +177,45 @@ fun WorkoutRecapShareSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                RecapStatCard(
-                    label = "Exercises",
-                    value = "${recap.completedCount}",
-                    accentColor = accent.primary,
-                    modifier = Modifier.weight(1f)
-                )
-                RecapStatCard(
-                    label = "Volume",
-                    value = formatVolume(recap.totalVolumeKg, weightUnit),
-                    accentColor = accent.primary,
-                    modifier = Modifier.weight(1f)
-                )
-                RecapStatCard(
-                    label = "Streak",
-                    value = "${recap.currentStreakDays}d",
-                    accentColor = SculptPalette.CardioPrimary,
-                    modifier = Modifier.weight(1f)
-                )
+                if (recap.isDailyPlanComplete) {
+                    RecapStatCard(
+                        label = "Exercises",
+                        value = "${recap.completedCount}",
+                        accentColor = accent.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    RecapStatCard(
+                        label = "Volume",
+                        value = formatVolume(recap.totalVolumeKg, weightUnit),
+                        accentColor = accent.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    RecapStatCard(
+                        label = "Streak",
+                        value = "${recap.currentStreakDays}d",
+                        accentColor = SculptPalette.CardioPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    RecapStatCard(
+                        label = "Done",
+                        value = if (recap.plannedExerciseCount > 0) "${recap.completedCount}/${recap.plannedExerciseCount}" else "${recap.completedCount}",
+                        accentColor = accent.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    RecapStatCard(
+                        label = "Sets",
+                        value = "${recap.loggedSetsCount}",
+                        accentColor = accent.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    RecapStatCard(
+                        label = "Volume",
+                        value = formatVolume(recap.totalVolumeKg, weightUnit),
+                        accentColor = SculptPalette.CardioPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             if (recap.newPrNames.isNotEmpty()) {
@@ -219,7 +241,7 @@ fun WorkoutRecapShareSheet(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "New best weight today!",
+                                text = "New all-time best!",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = if (darkTheme) SculptPalette.MustBadgeFgDark else SculptPalette.MustBadgeFgLight
                             )
@@ -229,6 +251,31 @@ fun WorkoutRecapShareSheet(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
+                    }
+                }
+            }
+
+            if (recap.improvedNames.isNotEmpty()) {
+                Surface(
+                    shape = SculptShapes.RowRadius,
+                    color = accent.softContainer
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Up from last time!",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = accent.onSoftContainer
+                        )
+                        Text(
+                            text = recap.improvedNames.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
             }

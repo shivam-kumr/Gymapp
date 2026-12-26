@@ -113,7 +113,13 @@ data class WorkoutCompletionRecap(
     val encouragementNote: String,
     val unlockedPerks: List<BoyfriendPerk> = emptyList(),
     /** What she lifted in this workout, as something fun to picture. */
-    val funFact: FunFact? = null
+    val funFact: FunFact? = null,
+    val loggedSetsCount: Int = 0,
+    val startedExerciseCount: Int = 0,
+    val plannedExerciseCount: Int = 0,
+    val isDailyPlanComplete: Boolean = true,
+    /** Lifts heavier than the immediately previous session, without beating the all-time best. */
+    val improvedNames: List<String> = emptyList()
 )
 
 object MilestoneEncouragements {
@@ -152,6 +158,23 @@ object MilestoneEncouragements {
         val list = notesBySplit[dayType].orEmpty()
         if (list.isEmpty()) return "Consistent sessions build lasting momentum!"
         return list[(completedCount + streakDays) % list.size]
+    }
+
+    fun noteForSession(
+        dayType: WorkoutDayType,
+        completedCount: Int,
+        startedCount: Int,
+        loggedSetsCount: Int,
+        isDailyPlanComplete: Boolean,
+        streakDays: Int
+    ): String {
+        if (isDailyPlanComplete) return noteFor(dayType, completedCount, streakDays)
+        if (loggedSetsCount <= 0 && startedCount <= 0) {
+            return "No sets logged yet. Come back whenever you're ready."
+        }
+        val setsWord = if (loggedSetsCount == 1) "set" else "sets"
+        val exWord = if (startedCount == 1) "exercise" else "exercises"
+        return "Logged $loggedSetsCount $setsWord across $startedCount $exWord. Pick up the rest anytime today."
     }
 }
 

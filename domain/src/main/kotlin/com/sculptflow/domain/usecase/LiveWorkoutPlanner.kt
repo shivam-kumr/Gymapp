@@ -161,20 +161,31 @@ object LiveWorkoutPlanner {
     }
 
     /**
-     * Ticks a whole exercise at once. Open sets are filled from the previous set (or [target]),
-     * so what she already logged is kept. Unticking keeps the numbers but clears the ticks.
+     * Ticks a whole exercise at once. Open sets are filled from the previous set (or [target]) and
+     * marked [WorkoutSetEntry.autoFilled] so unticking the whole card restores untouched planned
+     * sets cleanly—keeping anything she manually entered.
      */
     fun toggleAllSets(sets: List<WorkoutSetEntry>, target: SetTarget): List<WorkoutSetEntry> {
-        if (sets.all { it.isCompleted }) return sets.map { it.copy(isCompleted = false) }
+        if (sets.all { it.isCompleted }) {
+            return sets.map { set ->
+                if (set.autoFilled) {
+                    set.copy(weightKg = null, reps = null, isCompleted = false, autoFilled = false)
+                } else {
+                    set.copy(isCompleted = false)
+                }
+            }
+        }
         var last = sets.lastOrNull { it.isCompleted }
         return sets.map { set ->
             if (set.isCompleted) {
                 set.also { last = it }
             } else {
+                val filledAutomatically = set.weightKg == null && set.reps == null
                 set.copy(
                     weightKg = set.weightKg ?: last?.weightKg ?: target.weightKg,
                     reps = set.reps ?: last?.reps ?: target.reps,
-                    isCompleted = true
+                    isCompleted = true,
+                    autoFilled = filledAutomatically
                 ).also { last = it }
             }
         }

@@ -17,7 +17,9 @@ suspend fun AppContainer.buildBackup(): BuiltBackup {
     } else {
         null
     }
-    val goals = runCatching { goalRepository.getGoalsOnce() }.getOrDefault(emptyList())
+    // Do not swallow goal read failures into an empty list: a failed read must fail the backup
+    // instead of silently overwriting a good backup with zero goals.
+    val goals = goalRepository.getGoalsOnce()
     val prefs = preferencesStore.state.value
     val settings = prefs.toBackup().let { base ->
         // Her photo goes along only while it is her profile picture.

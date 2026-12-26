@@ -30,21 +30,47 @@ class WorkoutBackupCodecCycleTest {
     )
 
     @Test
-    fun `default export carries no period starts`() {
-        val json = WorkoutBackupCodec.encodeFull(logs, emptyList(), emptyList())
+    fun `default export excludes cyclePhaseTag and period starts`() {
+        val taggedLogs = logs.map { it.copy(cyclePhaseTag = com.sculptflow.domain.model.CycleEnergyTag.LOW_ENERGY) }
+        val json = WorkoutBackupCodec.encodeFull(taggedLogs, emptyList(), emptyList(), cycle = null)
         assertFalse(json.contains("periodStarts"))
-        assertFalse(json.contains("2026-12-01"))
-        assertNull(WorkoutBackupCodec.decodeFull(json).getOrThrow().cycle)
+        assertFalse(json.contains("LOW_ENERGY"))
+        val decoded = WorkoutBackupCodec.decodeFull(json).getOrThrow()
+        assertNull(decoded.cycle)
+        assertNull(decoded.logs.single().cyclePhaseTag)
     }
 
     @Test
-    fun `opted-in export round-trips period starts`() {
+    fun `opted-in export round-trips period starts and cyclePhaseTag`() {
+        val taggedLogs = logs.map { it.copy(cyclePhaseTag = com.sculptflow.domain.model.CycleEnergyTag.LOW_ENERGY) }
         val cycle = CycleBackup(enabled = true, periodStarts = listOf(PeriodStart("2026-12-01"), PeriodStart("2026-11-03")))
-        val json = WorkoutBackupCodec.encodeFull(logs, emptyList(), emptyList(), emptyList(), cycle)
-        val restored = WorkoutBackupCodec.decodeFull(json).getOrThrow().cycle
+        val json = WorkoutBackupCodec.encodeFull(taggedLogs, emptyList(), emptyList(), emptyList(), cycle)
+        val decoded = WorkoutBackupCodec.decodeFull(json).getOrThrow()
+        val restored = decoded.cycle
         assertNotNull(restored)
         assertTrue(restored!!.enabled)
         assertEquals(listOf("2026-12-01", "2026-11-03"), restored.periodStarts.map { it.dateIso })
+        assertEquals(com.sculptflow.domain.model.CycleEnergyTag.LOW_ENERGY, decoded.logs.single().cyclePhaseTag)
+    }
+
+    @Test
+    fun `unknown backup categories produce explicit warnings`() {
+        val unknownFile = """
+            {"schemaVersion": 6, "exportedAtEpochMs": 1, "sessions": [
+              {"dateIso": "2026-12-20", "dayType": "FUTURE_SPLIT", "status": "NEW_STATUS", "cyclePhaseTag": "NEW_PHASE", "entries": [
+                {"id": "a", "dateIso": "2026-12-20", "exerciseId": "hip_thrust", "exerciseName": "Hip Thrust",
+                 "dayType": "FUTURE_SPLIT", "muscleGroup": "NEW_MUSCLE", "isCompleted": true}
+              ]}
+            ], "routineAdditions": [
+              {"id": "x", "dayType": "FUTURE_SPLIT", "exerciseId": "hip_thrust"}
+            ]}
+        """.trimIndent()
+        val bundle = WorkoutBackupCodec.decodeFull(unknownFile).getOrThrow()
+        assertTrue(bundle.warnings.size >= 5)
+        assertTrue(bundle.warnings.any { it.contains("FUTURE_SPLIT") })
+        assertTrue(bundle.warnings.any { it.contains("NEW_MUSCLE") })
+        assertTrue(bundle.warnings.any { it.contains("NEW_STATUS") })
+        assertTrue(bundle.warnings.any { it.contains("NEW_PHASE") })
     }
 
     @Test

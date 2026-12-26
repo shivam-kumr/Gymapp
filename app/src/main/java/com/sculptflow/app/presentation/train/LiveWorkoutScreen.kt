@@ -1401,7 +1401,7 @@ private fun LiveSetRow(
                         val kg = cleaned.replace(',', '.').toDoubleOrNull()?.let { weightUnit.toKg(it) }
                         sentWeights.addLast(kg)
                         while (sentWeights.size > 12) sentWeights.removeFirst()
-                        onChange { it.copy(weightKg = kg) }
+                        onChange { it.copy(weightKg = kg, autoFilled = false) }
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -1419,7 +1419,7 @@ private fun LiveSetRow(
                         val reps = repsText.toIntOrNull()
                         sentReps.addLast(reps)
                         while (sentReps.size > 12) sentReps.removeFirst()
-                        onChange { it.copy(reps = reps) }
+                        onChange { it.copy(reps = reps, autoFilled = false) }
                     },
                     modifier = Modifier.weight(1f)
                 )

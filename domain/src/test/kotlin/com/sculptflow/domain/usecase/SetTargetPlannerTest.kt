@@ -98,4 +98,45 @@ class SetTargetPlannerTest {
         assertEquals(35.0, first.weightKg)
         assertEquals(first, second)
     }
+
+    @Test
+    fun `whole card untick clears auto-filled sets and keeps manual numbers`() {
+        val planned = listOf(
+            WorkoutSetEntry(1, weightKg = null, reps = null, isCompleted = false),
+            WorkoutSetEntry(2, weightKg = 45.0, reps = 8, isCompleted = false)
+        )
+        val tickedAll = LiveWorkoutPlanner.toggleAllSets(planned, SetTarget(40.0, 10))
+        assertTrue(tickedAll[0].isCompleted && tickedAll[0].autoFilled)
+        assertEquals(40.0, tickedAll[0].weightKg)
+        assertTrue(tickedAll[1].isCompleted && !tickedAll[1].autoFilled)
+        assertEquals(45.0, tickedAll[1].weightKg)
+
+        // CSV round-trip preserves autoFilled without affecting 4-field legacy CSVs.
+        val csv = com.sculptflow.domain.model.serializeSetsCsv(tickedAll)
+        val parsed = com.sculptflow.domain.model.parseSetsCsv(csv)
+        assertTrue(parsed[0].autoFilled)
+        assertFalse(parsed[1].autoFilled)
+
+        val unticked = LiveWorkoutPlanner.toggleAllSets(parsed, SetTarget(40.0, 10))
+        assertNull(unticked[0].weightKg)
+        assertNull(unticked[0].reps)
+        assertFalse(unticked[0].autoFilled)
+        assertEquals(45.0, unticked[1].weightKg)
+        assertEquals(8, unticked[1].reps)
+    }
+
+    @Test
+    fun `recap encouragement distinguishes partial from complete session`() {
+        val partial = com.sculptflow.domain.model.MilestoneEncouragements.noteForSession(
+            dayType = com.sculptflow.domain.model.WorkoutDayType.LEGS,
+            completedCount = 0,
+            startedCount = 1,
+            loggedSetsCount = 1,
+            isDailyPlanComplete = false,
+            streakDays = 3
+        )
+        assertTrue(partial.contains("1 set"))
+        assertTrue(partial.contains("1 exercise"))
+        assertFalse(partial.contains("complete", ignoreCase = true))
+    }
 }

@@ -463,6 +463,8 @@ private fun SculptFlowRoot(
         }
     }
 
+    var restoreReport by remember { mutableStateOf<MoreEffect.RestoreReport?>(null) }
+
     LaunchedEffect(Unit) {
         moreViewModel.effects.collect { effect ->
             when (effect) {
@@ -473,8 +475,24 @@ private fun SculptFlowRoot(
                         duration = SnackbarDuration.Short
                     )
                 }
+                is MoreEffect.RestoreReport -> {
+                    restoreReport = effect
+                }
             }
         }
+    }
+
+    restoreReport?.let { report ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { restoreReport = null },
+            title = { androidx.compose.material3.Text(report.title) },
+            text = { androidx.compose.material3.Text(report.lines.joinToString("\n")) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { restoreReport = null }) {
+                    androidx.compose.material3.Text("Done")
+                }
+            }
+        )
     }
 
     // Opening the live workout from the notification, at the exercise it was showing.

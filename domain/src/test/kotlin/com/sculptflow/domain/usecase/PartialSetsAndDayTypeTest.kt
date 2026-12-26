@@ -55,7 +55,9 @@ class PartialSetsAndDayTypeTest {
         assertTrue(all.all { it.isCompleted })
         val cleared = LiveWorkoutPlanner.toggleAllSets(all, SetTarget(30.0, 12))
         assertTrue(cleared.none { it.isCompleted })
-        assertEquals(all.map { it.weightKg }, cleared.map { it.weightKg })
+        // Logged sets keep their numbers; sets filled automatically reset to open planned sets.
+        assertEquals(listOf(40.0, 42.5, null, null), cleared.map { it.weightKg })
+        assertEquals(listOf(10, 8, null, null), cleared.map { it.reps })
     }
 
     @Test

@@ -129,6 +129,7 @@ sealed interface MoreEvent {
 
 sealed interface MoreEffect {
     data class StatusMessage(val message: String) : MoreEffect
+    data class RestoreReport(val title: String, val lines: List<String>) : MoreEffect
 }
 
 class MoreViewModel(
@@ -394,9 +395,23 @@ class MoreViewModel(
                         )
                         return@fold
                     }
+                    val reportLines = mutableListOf<String>()
+                    var hasIssues = false
+                    reportLines += "✓ ${bundle.logs.size} workouts"
+                    if (bundle.includesBodyAndPerks) {
+                        reportLines += "✓ ${bundle.bodyMetrics.size} body check-ins"
+                    }
+                    if (bundle.includesRoutineAdditions) {
+                        reportLines += "✓ ${bundle.routineAdditions.size} custom exercises"
+                    }
                     // Goals only change when the file has them (backups from v0.9.0 on).
                     if (bundle.includesGoals) {
                         runCatching { container.goalRepository.replaceAllGoals(bundle.goals) }
+                            .onSuccess { reportLines += "✓ ${bundle.goals.size} goals" }
+                            .onFailure {
+                                hasIssues = true
+                                reportLines += "✗ Goals could not be restored"
+                            }
                     }
                     // Cycle data is only touched when the file carries it; otherwise the phone's stays.
                     bundle.cycle?.let { cycle ->
@@ -405,28 +420,61 @@ class MoreViewModel(
                             if (cycle.enabled) container.cycleRepository.setEnabled(true)
                             // It is only in the file when she wanted it in her backups, so keep it that way.
                             container.cycleRepository.setIncludeInBackup(true)
+                        }.onSuccess {
+                            reportLines += "✓ Cycle history (${cycle.periodStarts.size} starts)"
+                        }.onFailure {
+                            hasIssues = true
+                            reportLines += "✗ Cycle history could not be restored"
                         }
                     }
                     bundle.settings?.let { settings ->
+                        if (settings.profilePhotoJpegBase64 != null) {
+                            runCatching { container.preferencesStore.restoreProfilePhoto(container.appContext, settings) }
+                                .onFailure {
+                                    hasIssues = true
+                                    reportLines += "✗ Profile photo could not be restored"
+                                }
+                        }
+                        runCatching { container.preferencesStore.restore(settings) }
+                            .onSuccess { reportLines += "✓ Workout preferences" }
+                            .onFailure {
+                                hasIssues = true
+                                reportLines += "✗ Preferences could not be restored"
+                            }
                         runCatching {
-                            container.preferencesStore.restoreProfilePhoto(container.appContext, settings)
-                            container.preferencesStore.restore(settings)
                             GymReminderScheduler.syncSchedules(
                                 container.appContext,
                                 container.preferencesStore.state.value
                             )
+                        }.onFailure {
+                            hasIssues = true
+                            reportLines += "✗ Reminder schedule could not be updated"
                         }
                     }
                     runCatching { container.syncBoyfriendPerks() }
-                    val message = when {
-                        bundle.includesBodyAndPerks && bundle.includesRoutineAdditions ->
-                            "Restored ${bundle.logs.size} workouts, ${bundle.bodyMetrics.size} check-ins & ${bundle.routineAdditions.size} custom exercises"
-                        bundle.includesBodyAndPerks ->
-                            "Restored ${bundle.logs.size} workouts & ${bundle.bodyMetrics.size} check-ins"
-                        else ->
-                            "Restored ${bundle.logs.size} workouts (check-ins and perks kept as they were)"
+                        .onSuccess { reportLines += "✓ Rewards" }
+                        .onFailure {
+                            hasIssues = true
+                            reportLines += "✗ Rewards could not be refreshed"
+                        }
+                    if (bundle.warnings.isNotEmpty()) {
+                        hasIssues = true
+                        reportLines += "⚠ ${bundle.warnings.size} unrecognized backup value(s):"
+                        bundle.warnings.take(5).forEach { w -> reportLines += "  • $w" }
                     }
-                    _effects.emit(MoreEffect.StatusMessage(message))
+                    if (hasIssues) {
+                        _effects.emit(MoreEffect.RestoreReport("Backup partially restored", reportLines))
+                    } else {
+                        val message = when {
+                            bundle.includesBodyAndPerks && bundle.includesRoutineAdditions ->
+                                "Restored ${bundle.logs.size} workouts, ${bundle.bodyMetrics.size} check-ins & ${bundle.routineAdditions.size} custom exercises"
+                            bundle.includesBodyAndPerks ->
+                                "Restored ${bundle.logs.size} workouts & ${bundle.bodyMetrics.size} check-ins"
+                            else ->
+                                "Restored ${bundle.logs.size} workouts (check-ins and perks kept as they were)"
+                        }
+                        _effects.emit(MoreEffect.StatusMessage(message))
+                    }
                 },
                 onFailure = {
                     _effects.emit(

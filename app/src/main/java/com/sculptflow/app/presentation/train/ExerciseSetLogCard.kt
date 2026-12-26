@@ -949,7 +949,7 @@ private fun InlineHevySetTable(
                         sentWeightsKg.addLast(kgVal)
                         while (sentWeightsKg.size > 12) sentWeightsKg.removeFirst()
                         val next = sets.mapIndexed { i, item ->
-                            if (i == index) item.copy(weightKg = kgVal) else item
+                            if (i == index) item.copy(weightKg = kgVal, autoFilled = false) else item
                         }
                         onSetsChanged(next, false)
                     },
@@ -967,7 +967,7 @@ private fun InlineHevySetTable(
                         sentReps.addLast(r)
                         while (sentReps.size > 12) sentReps.removeFirst()
                         val next = sets.mapIndexed { i, item ->
-                            if (i == index) item.copy(reps = r) else item
+                            if (i == index) item.copy(reps = r, autoFilled = false) else item
                         }
                         onSetsChanged(next, false)
                     },

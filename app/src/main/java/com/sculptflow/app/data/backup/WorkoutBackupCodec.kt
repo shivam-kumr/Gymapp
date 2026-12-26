@@ -144,7 +144,9 @@ data class FullBackupBundle(
     /** False for backups made before goals existed, so restoring them keeps the phone's goals. */
     val includesGoals: Boolean = false,
     /** Null for backups made before settings were in the file. */
-    val settings: BackupSettingsDto? = null
+    val settings: BackupSettingsDto? = null,
+    /** Unknown/unrecognized enum values or skipped entries encountered during decode. */
+    val warnings: List<String> = emptyList()
 )
 
 data class CycleBackup(
@@ -183,7 +185,8 @@ object WorkoutBackupCodec {
                     notes = log.notes,
                     status = log.status.name,
                     swappedExercises = log.swappedExerciseIds,
-                    cyclePhaseTag = log.cyclePhaseTag?.name.orEmpty(),
+                    // Respect includeInBackup: never leak cyclePhaseTag when cycle data is excluded.
+                    cyclePhaseTag = if (cycle != null) log.cyclePhaseTag?.name.orEmpty() else "",
                     entries = log.entries.map { entry ->
                         BackupEntryDto(
                             id = entry.id,
@@ -279,29 +282,46 @@ object WorkoutBackupCodec {
         val includesBodyAndPerks = "bodyMetrics" in topLevelKeys || "perks" in topLevelKeys
         val includesRoutineAdditions = "routineAdditions" in topLevelKeys
         val includesGoals = "goals" in topLevelKeys
+        val warnings = mutableListOf<String>()
         val logs = payload.sessions.map { s ->
+            val dayType = runCatching { WorkoutDayType.valueOf(s.dayType) }.getOrElse {
+                warnings += "${s.dateIso}: unknown workout day '${s.dayType}' (loaded as Pull)"
+                WorkoutDayType.PULL
+            }
+            val status = runCatching { SessionStatus.valueOf(s.status) }.getOrElse {
+                warnings += "${s.dateIso}: unknown session status '${s.status}' (loaded as Workout)"
+                SessionStatus.WORKOUT
+            }
+            val cyclePhase = s.cyclePhaseTag.takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { CycleEnergyTag.valueOf(raw) }.getOrElse {
+                    warnings += "${s.dateIso}: unknown cycle tag '$raw' (skipped)"
+                    null
+                }
+            }
             DailyWorkoutLog(
                 dateIso = s.dateIso,
-                dayType = runCatching { WorkoutDayType.valueOf(s.dayType) }
-                    .getOrDefault(WorkoutDayType.PULL),
+                dayType = dayType,
                 completedStretchIds = s.completedStretchIds.toSet(),
                 notes = s.notes,
-                status = runCatching { SessionStatus.valueOf(s.status) }
-                    .getOrDefault(SessionStatus.WORKOUT),
+                status = status,
                 swappedExerciseIds = s.swappedExercises,
-                cyclePhaseTag = s.cyclePhaseTag.takeIf { it.isNotBlank() }?.let { raw ->
-                    runCatching { CycleEnergyTag.valueOf(raw) }.getOrNull()
-                },
+                cyclePhaseTag = cyclePhase,
                 entries = s.entries.map { e ->
+                    val entryDay = runCatching { WorkoutDayType.valueOf(e.dayType) }.getOrElse {
+                        warnings += "${e.dateIso} ${e.exerciseName}: unknown day '${e.dayType}' (loaded as Pull)"
+                        WorkoutDayType.PULL
+                    }
+                    val entryMuscle = runCatching { MuscleGroup.valueOf(e.muscleGroup) }.getOrElse {
+                        warnings += "${e.dateIso} ${e.exerciseName}: unknown muscle '${e.muscleGroup}' (loaded as Back)"
+                        MuscleGroup.BACK
+                    }
                     ExerciseLogEntry(
                         id = e.id,
                         dateIso = e.dateIso,
                         exerciseId = e.exerciseId,
                         exerciseName = e.exerciseName,
-                        dayType = runCatching { WorkoutDayType.valueOf(e.dayType) }
-                            .getOrDefault(WorkoutDayType.PULL),
-                        muscleGroup = runCatching { MuscleGroup.valueOf(e.muscleGroup) }
-                            .getOrDefault(MuscleGroup.BACK),
+                        dayType = entryDay,
+                        muscleGroup = entryMuscle,
                         isCompleted = e.isCompleted,
                         weightKg = e.weightKg,
                         completedSets = e.completedSets,
@@ -341,7 +361,11 @@ object WorkoutBackupCodec {
             )
         }
         val additions = payload.routineAdditions.mapNotNull { a ->
-            val day = runCatching { WorkoutDayType.valueOf(a.dayType) }.getOrNull() ?: return@mapNotNull null
+            val day = runCatching { WorkoutDayType.valueOf(a.dayType) }.getOrNull()
+            if (day == null) {
+                warnings += "Custom exercise '${a.exerciseId}': unknown day '${a.dayType}' (skipped)"
+                return@mapNotNull null
+            }
             RoutineExerciseAddition(
                 id = a.id.ifBlank { "${day.name}__${a.exerciseId}" },
                 dayType = day,
@@ -388,7 +412,8 @@ object WorkoutBackupCodec {
                             )
                         }
                 )
-            }
+            },
+            warnings = warnings
         )
     }
 }

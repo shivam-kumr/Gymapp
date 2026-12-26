@@ -65,7 +65,13 @@ class WorkoutBackupCodecV2Test {
             )
         )
 
-        val encoded = WorkoutBackupCodec.encodeFull(logs, metrics, perks, additions)
+        val encoded = WorkoutBackupCodec.encodeFull(
+            logs = logs,
+            bodyMetrics = metrics,
+            perkRecords = perks,
+            routineAdditions = additions,
+            cycle = CycleBackup(enabled = true, periodStarts = emptyList())
+        )
         val decoded = WorkoutBackupCodec.decodeFull(encoded)
 
         assertTrue(decoded.isSuccess)
