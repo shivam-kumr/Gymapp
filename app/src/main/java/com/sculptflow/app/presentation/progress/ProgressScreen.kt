@@ -23,10 +23,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,7 +65,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -168,26 +175,34 @@ fun ProgressScreen(
             }
         }
 
-        // Top 3-up Stat Summary Tiles with count-up animation
+        // Top 3-up Stat Summary Tiles with count-up animation and matched heights
         item(key = "summary_tiles") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ProgressStatTile(
                     title = "Volume",
                     value = formatVolume(animatedVolume.toDouble(), state.weightUnit),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
                 ProgressStatTile(
                     title = "Sets logged",
                     value = animatedSets.roundToInt().toString(),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
                 ProgressStatTile(
                     title = "Cardio",
                     value = "${animatedCardio.roundToInt()}m",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
             }
         }
@@ -356,55 +371,99 @@ private fun StatsTabContent(
                         compact = true
                     )
                 } else {
-                    val maxVol = state.summary.weeklyVolumeBars.maxOf { it.volumeKg }.coerceAtLeast(1.0)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(110.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        state.summary.weeklyVolumeBars.forEachIndexed { idx, bar ->
-                            val targetFrac = (bar.volumeKg / maxVol).toFloat().coerceIn(0f, 1f)
-                            val barProgress = remember(bar.weekLabel, bar.volumeKg) {
-                                Animatable(if (reducedMotion) 1f else 0f)
-                            }
-                            LaunchedEffect(bar.weekLabel, bar.volumeKg, reducedMotion) {
-                                if (!reducedMotion) {
-                                    barProgress.snapTo(0f)
-                                    delay(idx * 45L)
-                                    barProgress.animateTo(1f, SculptMotion.gentleSpring())
-                                } else {
-                                    barProgress.snapTo(1f)
+                    val bars = state.summary.weeklyVolumeBars
+                    val maxVol = bars.maxOf { it.volumeKg }.coerceAtLeast(1.0)
+                    val labelStyle = MaterialTheme.typography.labelSmall
+                    val labelColor = if (LocalDarkTheme.current) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        Color(0xFF4F5A6E)
+                    }
+                    val textMeasurer = rememberTextMeasurer()
+                    val fontScale = LocalDensity.current.fontScale
+                    val density = LocalDensity.current
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val totalWidthPx = constraints.maxWidth
+                        val gapPx = with(density) { 8.dp.roundToPx() }
+                        val minLabelGapPx = with(density) { 6.dp.roundToPx() }
+                        val visibleIndices = remember(bars, totalWidthPx, fontScale, labelStyle) {
+                            computeVisibleChartLabelIndices(
+                                labels = bars.map { it.weekLabel },
+                                availableWidthPx = totalWidthPx,
+                                gapBetweenBarsPx = gapPx,
+                                minLabelGapPx = minLabelGapPx,
+                                measureWidthPx = { txt ->
+                                    textMeasurer.measure(txt, labelStyle, maxLines = 1, softWrap = false).size.width
+                                }
+                            )
+                        }
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(82.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                bars.forEachIndexed { idx, bar ->
+                                    val targetFrac = (bar.volumeKg / maxVol).toFloat().coerceIn(0f, 1f)
+                                    val barProgress = remember(bar.weekLabel, bar.volumeKg) {
+                                        Animatable(if (reducedMotion) 1f else 0f)
+                                    }
+                                    LaunchedEffect(bar.weekLabel, bar.volumeKg, reducedMotion) {
+                                        if (!reducedMotion) {
+                                            barProgress.snapTo(0f)
+                                            delay(idx * 45L)
+                                            barProgress.animateTo(1f, SculptMotion.gentleSpring())
+                                        } else {
+                                            barProgress.snapTo(1f)
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier.weight(1f),
+                                        contentAlignment = Alignment.BottomCenter
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(0.55f)
+                                                // A week with nothing lifted stays empty; a light week is still visible.
+                                                .height(
+                                                    if (targetFrac <= 0f) {
+                                                        0.dp
+                                                    } else {
+                                                        (74f * targetFrac * barProgress.value).coerceAtLeast(4f).dp
+                                                    }
+                                                )
+                                                .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                                                .background(accentColor)
+                                        )
+                                    }
                                 }
                             }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Bottom
+                            Spacer(modifier = Modifier.height(6.dp))
+                            // Adaptive axis labels: never overlap or clip, preserve first/last where space allows.
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(0.55f)
-                                        // A week with nothing lifted stays empty; a light week is still visible.
-                                        .height(
-                                            if (targetFrac <= 0f) {
-                                                0.dp
-                                            } else {
-                                                (74f * targetFrac * barProgress.value).coerceAtLeast(4f).dp
-                                            }
-                                        )
-                                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                                        .background(accentColor)
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = bar.weekLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                                bars.forEachIndexed { idx, bar ->
+                                    Box(
+                                        modifier = Modifier.weight(1f),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (idx in visibleIndices) {
+                                            Text(
+                                                text = bar.weekLabel,
+                                                style = labelStyle,
+                                                color = labelColor,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -714,29 +773,93 @@ private fun ProgressStatTile(
     value: String,
     modifier: Modifier = Modifier
 ) {
+    val measurer = rememberTextMeasurer()
+    val fontScale = LocalDensity.current.fontScale
+    val baseStyle = TabularDisplayStyle.copy(fontSize = 20.sp, lineHeight = 24.sp)
+    var roomWidthPx by remember { mutableIntStateOf(0) }
+    val fitSize = remember(value, roomWidthPx, fontScale) {
+        if (roomWidthPx <= 0) {
+            20
+        } else {
+            (20 downTo 14).firstOrNull { spVal ->
+                measurer.measure(
+                    value,
+                    baseStyle.copy(fontSize = spVal.sp),
+                    softWrap = false,
+                    maxLines = 1
+                ).size.width <= roomWidthPx
+            } ?: 14
+        }
+    }
     LiquidGlassSurface(modifier = modifier, shape = SculptShapes.CardRadius) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 10.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
                 text = value,
-                style = TabularDisplayStyle.copy(fontSize = 20.sp, lineHeight = 24.sp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { roomWidthPx = it.width },
+                style = baseStyle.copy(
+                    fontSize = fitSize.sp,
+                    lineHeight = (fitSize * 1.2f).sp
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false
             )
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
     }
+}
+
+/**
+ * Selects which bar-chart x-axis labels can be displayed without overlap for the current width
+ * and measured text sizes, keeping first and last labels whenever space allows.
+ */
+internal fun computeVisibleChartLabelIndices(
+    labels: List<String>,
+    availableWidthPx: Int,
+    gapBetweenBarsPx: Int,
+    minLabelGapPx: Int,
+    measureWidthPx: (String) -> Int
+): Set<Int> {
+    if (labels.isEmpty() || availableWidthPx <= 0) return emptySet()
+    if (labels.size == 1) return setOf(0)
+    val n = labels.size
+    val slotWidth = ((availableWidthPx - gapBetweenBarsPx * (n - 1)).coerceAtLeast(n)) / n.toFloat()
+    val widths = labels.map { measureWidthPx(it).coerceAtLeast(1) }
+
+    fun centerOf(i: Int): Float = i * (slotWidth + gapBetweenBarsPx) + slotWidth / 2f
+    fun fits(indices: List<Int>): Boolean {
+        for (k in 0 until indices.lastIndex) {
+            val a = indices[k]
+            val b = indices[k + 1]
+            val aRight = (centerOf(a) + widths[a] / 2f).coerceAtMost(availableWidthPx.toFloat())
+            val bLeft = (centerOf(b) - widths[b] / 2f).coerceAtLeast(0f)
+            if (bLeft - aRight < minLabelGapPx) return false
+        }
+        return true
+    }
+
+    // Try progressively sparser even strides (1, 2, 3, ...), always including last label if it fits.
+    for (stride in 1 until n) {
+        val candidates = (0 until n step stride).toMutableList()
+        if (candidates.last() != n - 1) candidates += (n - 1)
+        if (fits(candidates)) return candidates.toSet()
+    }
+    // Fallback: first and last if they don't overlap, otherwise first only.
+    val edges = listOf(0, n - 1)
+    return if (fits(edges)) edges.toSet() else setOf(0)
 }
 
 @Composable

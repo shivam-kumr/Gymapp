@@ -3,7 +3,11 @@ package com.sculptflow.app.presentation.train
 import com.sculptflow.domain.model.formatRestSeconds
 import com.sculptflow.app.designsystem.theme.SculptText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,7 +43,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -132,6 +135,8 @@ fun TrainScreen(
     onStartLiveWorkout: () -> Unit = {},
     /** Set while a live workout for this day is running. */
     liveStartedAtMs: Long? = null,
+    /** Optional (exerciseId to message) from temporary Hard easing, passed into Form Guide modal. */
+    difficultyFeedback: Pair<String, String>? = null,
     modifier: Modifier = Modifier
 ) {
     val accent = LocalSplitAccent.current
@@ -644,10 +649,11 @@ fun TrainScreen(
                         ) {
                             val stretchGreen = if (darkTheme) Color(0xFF34D399) else Color(0xFF047857)
                             val waterBlue = SculptPalette.InfoBlue.asText()
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                itemVerticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (state.selectedDayType != WorkoutDayType.STRETCH &&
                                     state.mandatoryStretches.isNotEmpty()
@@ -1028,6 +1034,7 @@ fun TrainScreen(
             plateLoading = state.plateLoadingFor(guideExercise),
             onSetPlatesShown = { shown -> onEvent(TrainEvent.SetPlatesShown(guideExercise.id, shown)) },
             onSaveNote = { notes -> onEvent(TrainEvent.SaveExerciseNote(guideExercise, notes)) },
+            difficultyFeedbackMessage = difficultyFeedback?.takeIf { it.first == guideExercise.id }?.second,
             onStartRest = { secs, label -> onEvent(TrainEvent.StartTimer(secs, label)) }
         )
     }
@@ -1102,18 +1109,24 @@ private fun TrainQuickAction(
 private fun FittedTitle(text: String) {
     val style = SculptText.ScreenTitle
     val measurer = rememberTextMeasurer()
+    val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints {
         val room = constraints.maxWidth
-        val fontSize = remember(text, room, style, measurer) {
-            (style.fontSize.value.toInt() downTo 16).firstOrNull { size ->
+        val fitSize = remember(text, room, style, measurer, fontScale) {
+            (style.fontSize.value.toInt() downTo 18).firstOrNull { size ->
                 measurer.measure(text, style.copy(fontSize = size.sp), softWrap = false, maxLines = 1).size.width <= room
-            } ?: 16
+            }
         }
+        val finalSize = fitSize ?: 20
         Text(
             text = text,
-            style = style.copy(fontSize = fontSize.sp),
+            style = style.copy(
+                fontSize = finalSize.sp,
+                lineHeight = (finalSize * 1.18f).sp
+            ),
             color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
+            maxLines = if (fitSize != null) 1 else 2,
+            softWrap = fitSize == null,
             overflow = TextOverflow.Ellipsis
         )
     }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.1 — UI/UX refinements for readability, feedback & large text
+
+### Improved
+- **Responsive exercise quick actions (UI-01):** expanded exercise card action pills (`Rest`, `BW`, `Plates`, `Swap`, `Form guide`) now wrap cleanly with `FlowRow` instead of clipping or hiding behind horizontal scrolling on 360 dp phones and larger font scales.
+- **Large-font & narrow-width layouts (UI-02):** Train day titles wrap cleanly instead of truncating (`Legs & P...`); Progress summary tiles match heights, retain units, and allow 2-line labels; Goals headers wrap cleanly beside `New goal`; More's profile pills and `"Keep dishé running"` actions wrap cleanly so `Not now` and `How` are never clipped at 150% font scale.
+- **Temporary difficulty adjustment feedback (UI-03):** selecting **Hard** when eligible remaining sets actually ease now shows a non-blocking, auto-dismissing (~4.5s) floating pill above the bottom bar/panel (or inside the Form Guide sheet) instead of a persistent inline line. Separate from the Undo snackbar, skipped for duplicates or manual-only remaining sets, and dismissed on exercise switch or rating change.
+- **Complex exercise prescription readability (UI-04):** simple exercises keep their compact single-line row beside `Sets ⌄`; longer prescriptions (tempo, supersets, rest-pause) take full width above `Sets ⌄` so rep ranges and cues never squish or truncate.
+- **Targeted contrast (UI-05):** local readability nudges only where measured contrast was low — partial check-circle track (`0.35 → 0.55`), Live Workout ghost previous numbers (`0.75 → 0.90`), light-mode previous/metadata/chart labels (`#4F5A6E` / `#525D70`). Global palette tokens unchanged.
+- **Onboarding bottom spacing (UI-07):** added comfortable extra scroll clearance above the pinned bottom button on the Measurements and Final summary steps.
+- **Adaptive chart labels (UI-09):** Weekly volume chart dynamically thins x-axis labels to prevent overlap at narrow widths and large font scales while keeping all bars/data intact; body trend chart clamps boundary dates cleanly without overlap.
+
+### Verified (no change required)
+- **Floating bottom navigation clearance (UI-08):** verified clear access to final scrollable content across tabs on 360 dp without modifying the floating navigation bar.
+
 ## 1.4.0 — Honest recaps, accurate PRs, complete backup safety
 
 Addresses all nine engineering findings from the independent visual & code audit:

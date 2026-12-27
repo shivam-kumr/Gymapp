@@ -299,6 +299,7 @@ private fun SculptFlowRoot(
     // Height of the live workout's bottom panel, so messages sit above "Complete set".
     var livePanelHeightPx by remember { mutableIntStateOf(0) }
     var pendingRecord by remember { mutableStateOf<PersonalRecordHit?>(null) }
+    var activeDifficultyFeedback by remember { mutableStateOf<TrainEffect.DifficultyAdjusted?>(null) }
     // null = still checking; first open only shows the welcome to people with no workouts yet.
     var showWelcome by remember { mutableStateOf<Boolean?>(null) }
     // A preview of the welcome page on a phone that has history (adb intent): changes nothing.
@@ -442,6 +443,15 @@ private fun SculptFlowRoot(
                 }
                 is TrainEffect.PersonalRecord -> {
                     pendingRecord = effect.hit
+                }
+                is TrainEffect.DifficultyAdjusted -> {
+                    activeDifficultyFeedback = effect
+                }
+                is TrainEffect.DismissDifficultyFeedback -> {
+                    val current = activeDifficultyFeedback
+                    if (current != null && (effect.exerciseId == null || current.exerciseId == effect.exerciseId)) {
+                        activeDifficultyFeedback = null
+                    }
                 }
             }
         }
@@ -669,6 +679,7 @@ private fun SculptFlowRoot(
                                 liveStartedAtMs = liveSession
                                     ?.takeIf { it.dateIso == trainState.selectedDateIso }
                                     ?.startedAtMs,
+                                difficultyFeedback = activeDifficultyFeedback?.let { it.exerciseId to it.message },
                                 onOpenUnlockedPerk = { perk ->
                                     if (heldPerk?.id == perk.id) heldPerk = null
                                     pendingCelebrationPerk = perk
@@ -704,6 +715,7 @@ private fun SculptFlowRoot(
                                 sessionStartedAtMs = liveStart
                                     ?.takeIf { it.first == trainState.selectedDateIso }
                                     ?.second,
+                                difficultyFeedback = activeDifficultyFeedback?.let { it.exerciseId to it.message },
                                 onEvent = trainViewModel::onEvent,
                                 onPanelHeightChange = { livePanelHeightPx = it },
                                 onMinimize = { navController.popBackStack() },
@@ -804,6 +816,58 @@ private fun SculptFlowRoot(
                     isFullScreenSubRoute -> 20.dp
                     else -> SculptBottomBarDefaults.TotalHeight + 8.dp
                 }
+                // Auto-dismiss temporary Hard difficulty feedback respecting accessibility timeouts.
+                LaunchedEffect(activeDifficultyFeedback?.token) {
+                    val current = activeDifficultyFeedback ?: return@LaunchedEffect
+                    val am = context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE)
+                        as? android.view.accessibility.AccessibilityManager
+                    val timeoutMs = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && am != null) {
+                        am.getRecommendedTimeoutMillis(4_500, android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT)
+                            .toLong()
+                            .coerceAtLeast(4_000L)
+                    } else {
+                        4_500L
+                    }
+                    kotlinx.coroutines.delay(timeoutMs)
+                    if (activeDifficultyFeedback?.token == current.token) {
+                        activeDifficultyFeedback = null
+                    }
+                }
+                LaunchedEffect(currentDestination?.route) {
+                    val onWorkoutRoute = currentDestination?.hasRoute<TrainRoute>() == true ||
+                        currentDestination?.hasRoute<LiveWorkoutRoute>() == true
+                    if (!onWorkoutRoute) {
+                        activeDifficultyFeedback = null
+                    }
+                }
+
+                // Separate non-blocking floating message for Hard easing: never cancels or hides Undo snackbars.
+                // When the Form Guide modal sheet is open it renders inside the sheet instead.
+                val onWorkoutRoute = currentDestination?.hasRoute<TrainRoute>() == true || isLiveWorkout
+                val guideIsOpen = if (onWorkoutRoute && activeDifficultyFeedback != null) {
+                    trainViewModel.uiState.collectAsStateWithLifecycle().value.activeGuideExercise != null
+                } else {
+                    false
+                }
+                if (onWorkoutRoute && !guideIsOpen) {
+                    val feedbackBottom = if (snackbarHostState.currentSnackbarData != null) {
+                        snackbarBottom + 60.dp
+                    } else {
+                        snackbarBottom
+                    }
+                    com.sculptflow.app.presentation.train.DifficultyFeedbackPill(
+                        message = activeDifficultyFeedback?.message,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .then(if (aboveLivePanel) Modifier else Modifier.navigationBarsPadding())
+                            .padding(
+                                bottom = feedbackBottom,
+                                start = 16.dp,
+                                end = 16.dp
+                            )
+                    )
+                }
+
                 SnackbarHost(
                     hostState = snackbarHostState,
                     modifier = Modifier

@@ -378,3 +378,113 @@ object WorkoutPlanCompletion {
         )
     }
 }
+
+/**
+ * Computes concise temporary feedback when the user explicitly selects Hard and the existing
+ * [SetTargetPlanner] actually eases one or more eligible remaining sets.
+ * Returns `null` when no remaining set exists, all remaining values are protected manual inputs,
+ * or nothing actually changed.
+ */
+object DifficultyFeedback {
+    data class AdjustmentResult(
+        val changedSetCount: Int,
+        val isBodyweightReps: Boolean,
+        val unifiedWeightKg: Double?,
+        val unifiedReps: Int?,
+        val message: String
+    )
+
+    fun evaluateHardAdjustment(
+        previousWeightKg: Double?,
+        previousRepsLabel: String?,
+        defaultReps: Int,
+        flexEnabled: Boolean,
+        currentEffort: EffortRating?,
+        sets: List<WorkoutSetEntry>,
+        formatWeight: (Double) -> String
+    ): AdjustmentResult? {
+        if (currentEffort == EffortRating.HARD) return null
+        val openSets = sets.filter { !it.isCompleted }
+        if (openSets.isEmpty()) return null
+
+        val beforeTarget = SetTargetPlanner.targetFor(
+            previousWeightKg = previousWeightKg,
+            previousRepsLabel = previousRepsLabel,
+            defaultReps = defaultReps,
+            flexEnabled = flexEnabled,
+            effort = currentEffort,
+            todaySets = sets
+        )
+        val afterTarget = SetTargetPlanner.targetFor(
+            previousWeightKg = previousWeightKg,
+            previousRepsLabel = previousRepsLabel,
+            defaultReps = defaultReps,
+            flexEnabled = flexEnabled,
+            effort = EffortRating.HARD,
+            todaySets = sets
+        )
+
+        var weightChangedCount = 0
+        var repsChangedCount = 0
+        val changedWeights = mutableSetOf<Double>()
+        val changedReps = mutableSetOf<Int>()
+
+        val changedSets = openSets.count { set ->
+            val beforeW = set.weightKg ?: beforeTarget.weightKg
+            val afterW = set.weightKg ?: afterTarget.weightKg
+            val beforeR = set.reps ?: beforeTarget.reps
+            val afterR = set.reps ?: afterTarget.reps
+            val wChanged = set.weightKg == null && beforeW != null && afterW != null &&
+                kotlin.math.abs(afterW - beforeW) > 0.001
+            val rChanged = set.reps == null && afterR != beforeR
+            if (wChanged) {
+                weightChangedCount++
+                changedWeights += afterW!!
+            }
+            if (rChanged) {
+                repsChangedCount++
+                changedReps += afterR
+            }
+            wChanged || rChanged
+        }
+
+        if (changedSets == 0) return null
+
+        val countPrefix = when {
+            changedSets == 1 -> "1 remaining set eased"
+            changedSets < openSets.size -> "$changedSets remaining sets eased"
+            else -> "Remaining sets eased"
+        }
+
+        val isBwRepsOnly = weightChangedCount == 0 && repsChangedCount > 0
+        return when {
+            !isBwRepsOnly && repsChangedCount == 0 && changedWeights.size == 1 -> {
+                val w = changedWeights.first()
+                AdjustmentResult(
+                    changedSetCount = changedSets,
+                    isBodyweightReps = false,
+                    unifiedWeightKg = w,
+                    unifiedReps = null,
+                    message = "$countPrefix to ${formatWeight(w)}"
+                )
+            }
+            isBwRepsOnly && changedReps.size == 1 -> {
+                val r = changedReps.first()
+                AdjustmentResult(
+                    changedSetCount = changedSets,
+                    isBodyweightReps = true,
+                    unifiedWeightKg = null,
+                    unifiedReps = r,
+                    message = "$countPrefix to $r ${if (r == 1) "rep" else "reps"}"
+                )
+            }
+            else -> AdjustmentResult(
+                changedSetCount = changedSets,
+                isBodyweightReps = isBwRepsOnly,
+                unifiedWeightKg = null,
+                unifiedReps = null,
+                message = countPrefix
+            )
+        }
+    }
+}

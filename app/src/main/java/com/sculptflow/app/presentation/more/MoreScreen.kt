@@ -49,9 +49,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -359,7 +362,9 @@ fun MoreScreen(
                     }
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(
@@ -370,14 +375,16 @@ fun MoreScreen(
                                 containerColor = accent.softContainer,
                                 contentColor = accent.onSoftContainer
                             ),
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 14.dp)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
                         ) {
                             Text(
                                 text = "Body check-in",
                                 style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                softWrap = false
+                                textAlign = TextAlign.Center,
+                                maxLines = 2
                             )
                         }
                         OutlinedButton(
@@ -388,14 +395,16 @@ fun MoreScreen(
                                 containerColor = accent.softContainer,
                                 contentColor = accent.onSoftContainer
                             ),
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 14.dp)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
                         ) {
                             Text(
                                 text = "Goals and profile",
                                 style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                softWrap = false
+                                textAlign = TextAlign.Center,
+                                maxLines = 2
                             )
                         }
                     }
@@ -434,10 +443,12 @@ fun MoreScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Row(
+                        // Wrap cleanly on constrained widths and large font scales so all 3 actions stay visible.
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically
                         ) {
                             Button(
                                 onClick = { BatteryHelp.openSettings(context) },
@@ -458,7 +469,6 @@ fun MoreScreen(
                             TextButton(onClick = { onEvent(MoreEvent.DismissBatteryPrompt) }) {
                                 Text("Not now", maxLines = 1, softWrap = false)
                             }
-                            Spacer(modifier = Modifier.weight(1f))
                             TextButton(onClick = { showBatteryHelpDialog = true }) {
                                 Text("How", maxLines = 1, softWrap = false)
                             }

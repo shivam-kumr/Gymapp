@@ -1,10 +1,21 @@
 package com.sculptflow.app.presentation.train
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -13,12 +24,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.sculptflow.app.designsystem.theme.LocalDarkTheme
+import com.sculptflow.app.designsystem.theme.LocalReducedMotion
 import com.sculptflow.app.designsystem.theme.LocalSplitAccent
+import com.sculptflow.app.designsystem.theme.SculptMotion
+import com.sculptflow.app.designsystem.theme.SculptPalette
 import com.sculptflow.app.designsystem.theme.SculptShapes
 import com.sculptflow.domain.model.WeightUnit
 import com.sculptflow.domain.model.WorkoutSetEntry
@@ -144,6 +163,62 @@ fun NextTimeHintLine(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Compact, temporary, non-blocking in-app pill shown when selecting Hard eases eligible remaining
+ * planned sets. Never dims the background, never blocks taps outside, and announces politely.
+ */
+@Composable
+fun DifficultyFeedbackPill(
+    message: String?,
+    modifier: Modifier = Modifier
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val darkTheme = LocalDarkTheme.current
+    val accent = LocalSplitAccent.current
+    val bg = if (darkTheme) SculptPalette.SurfaceMutedDark else SculptPalette.InkPrimaryLight
+    val border = if (darkTheme) Color.White.copy(alpha = 0.14f) else accent.primary.copy(alpha = 0.35f)
+    AnimatedVisibility(
+        visible = !message.isNullOrBlank(),
+        enter = if (reducedMotion) {
+            fadeIn(tween(SculptMotion.DURATION_INSTANT_MS))
+        } else {
+            fadeIn(SculptMotion.fastTween(false)) +
+                slideInVertically(SculptMotion.fastTween(false)) { it / 2 }
+        },
+        exit = fadeOut(
+            if (reducedMotion) tween(SculptMotion.DURATION_INSTANT_MS) else SculptMotion.fastExitTween(false)
+        ),
+        modifier = modifier
+    ) {
+        Surface(
+            shape = SculptShapes.PillRadius,
+            color = bg,
+            border = BorderStroke(1.dp, border),
+            shadowElevation = 6.dp,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(accent.primary)
+                )
+                Text(
+                    text = message.orEmpty(),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White,
+                    maxLines = 2
                 )
             }
         }

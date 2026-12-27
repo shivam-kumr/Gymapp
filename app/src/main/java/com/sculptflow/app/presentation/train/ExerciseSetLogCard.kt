@@ -1,7 +1,11 @@
 package com.sculptflow.app.presentation.train
 
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import com.sculptflow.domain.model.formatRestSeconds
 import com.sculptflow.domain.model.setsRepsLabel
 import com.sculptflow.domain.model.averageReps
@@ -107,7 +111,7 @@ import java.util.Locale
  * `SET | PREVIOUS | KG | REPS | ✓` table and Barbell Plate Calculator shortcut.
  */
 // combinedClickable was experimental in older Compose; the opt-in is harmless where it is stable.
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ExerciseWorkoutCard(
     exercise: Exercise,
@@ -255,60 +259,117 @@ fun ExerciseWorkoutCard(
                         add(exercise.setsAndReps)
                     }.joinToString(" · ") { it.replace(" × ", "\u00A0×\u00A0").replace(" reps", "\u00A0reps") }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = metaParts,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            // The reps come last, so a long line wraps instead of losing them.
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                    val metaStyle = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    )
+                    val metaColor = if (darkTheme) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        Color(0xFF525D70)
+                    }
+
+                    @Composable
+                    fun SetsToggleButton() {
+                        val chevronRotation by animateFloatAsState(
+                            targetValue = if (isExpanded) 180f else 0f,
+                            animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
+                            label = "setsChevronRotation"
                         )
-                        if (isResistance) {
-                            val chevronRotation by animateFloatAsState(
-                                targetValue = if (isExpanded) 180f else 0f,
-                                animationSpec = if (reducedMotion) tween(0) else SculptMotion.snappySpring(),
-                                label = "setsChevronRotation"
+                        val setsTint by animateColorAsState(
+                            targetValue = if (isExpanded) accent.text else accent.text.copy(alpha = 0.95f),
+                            animationSpec = SculptMotion.fastTween(reducedMotion),
+                            label = "setsTint"
+                        )
+                        Row(
+                            modifier = Modifier
+                                .clip(SculptShapes.PillRadius)
+                                .clickable { onToggleExpand() }
+                                .heightIn(min = 32.dp)
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            Text(
+                                text = "Sets",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = setsTint,
+                                maxLines = 1,
+                                softWrap = false
                             )
-                            val setsTint by animateColorAsState(
-                                targetValue = if (isExpanded) accent.text else accent.text.copy(alpha = 0.9f),
-                                animationSpec = SculptMotion.fastTween(reducedMotion),
-                                label = "setsTint"
-                            )
-                            Row(
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = "Toggle inline sets",
+                                tint = setsTint,
                                 modifier = Modifier
-                                    .clip(SculptShapes.PillRadius)
-                                    .clickable { onToggleExpand() }
-                                    .heightIn(min = 32.dp)
-                                    .padding(horizontal = 2.dp),
+                                    .size(16.dp)
+                                    .graphicsLayer { rotationZ = chevronRotation }
+                            )
+                        }
+                    }
+
+                    // Keep simple prescriptions compact on one line beside "Sets"; give longer
+                    // complex prescriptions (tempo, supersets, rest-pause) full width above "Sets"
+                    // so rep ranges and cues never squish or truncate.
+                    // Uses onSizeChanged (not BoxWithConstraints) so LazyColumn card reuse stays fast.
+                    val textMeasurer = rememberTextMeasurer()
+                    val density = LocalDensity.current
+                    var maxWidthPx by remember { mutableIntStateOf(0) }
+                    val setsReservePx = if (isResistance) with(density) { 58.dp.roundToPx() } else 0
+                    val fitsSingleLine = remember(metaParts, maxWidthPx, density.fontScale, isResistance) {
+                        if (!isResistance || maxWidthPx <= 0) return@remember true
+                        val measured = textMeasurer.measure(
+                            text = metaParts,
+                            style = metaStyle,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        measured.size.width + setsReservePx <= maxWidthPx && !measured.didOverflowWidth
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onSizeChanged { maxWidthPx = it.width }
+                    ) {
+                        if (fitsSingleLine) {
+                            Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(1.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "Sets",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
-                                    color = setsTint,
-                                    maxLines = 1,
-                                    softWrap = false
+                                    text = metaParts,
+                                    style = metaStyle,
+                                    color = metaColor,
+                                    maxLines = if (isResistance) 1 else 3,
+                                    softWrap = !isResistance,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
-                                Icon(
-                                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = "Toggle inline sets",
-                                    tint = setsTint,
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .graphicsLayer { rotationZ = chevronRotation }
+                                if (isResistance) SetsToggleButton()
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = metaParts,
+                                    style = metaStyle,
+                                    color = metaColor,
+                                    maxLines = 4,
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                                if (isResistance) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End
+                                    ) {
+                                        SetsToggleButton()
+                                    }
+                                }
                             }
                         }
                     }
@@ -410,7 +471,7 @@ fun ExerciseWorkoutCard(
                                 progress = { tickedSets.toFloat() / plannedSetCount.coerceAtLeast(1) },
                                 modifier = Modifier.size(26.dp),
                                 color = accent.primary,
-                                trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                                 strokeWidth = 3.dp,
                                 gapSize = 0.dp
                             )
@@ -549,7 +610,7 @@ internal fun ExerciseSetLogger(
             if (onSetEffort != null && hasTickedSet) {
                 EffortRatingRow(
                     selected = logEntry?.effort,
-                    easedTargetLabel = easedTargetText(setTarget, seedSets, weightUnit),
+                    easedTargetLabel = null,
                     onSelect = onSetEffort,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                 )
@@ -583,6 +644,7 @@ internal fun ExerciseSetLogger(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InlineHevySetTable(
     exercise: Exercise,
@@ -629,22 +691,16 @@ private fun InlineHevySetTable(
             )
         }
 
-        // Rest & Plate Calculator quick bar. "Form guide" is measured first so it always reads in
-        // full; the pills share what is left and scroll sideways if they ever need more room.
-        Row(
+        // Rest, BW, Plates, Swap and Form guide stay on one line wherever they fit and wrap
+        // cleanly onto a second row on narrow screens or larger system font scales.
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
-          Row(
-            modifier = Modifier
-                .weight(1f)
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-          ) {
             val restSecs = exercise.defaultRestSeconds.takeIf { it > 0 } ?: 90
             Surface(
                 shape = SculptShapes.PillRadius,
@@ -774,8 +830,6 @@ private fun InlineHevySetTable(
                     }
                 }
             }
-
-          }
 
             if (onOpenGuide != null) {
                 Text(
@@ -937,7 +991,7 @@ private fun InlineHevySetTable(
                 Text(
                     text = prevShort,
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (darkTheme) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF4F5A6E),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

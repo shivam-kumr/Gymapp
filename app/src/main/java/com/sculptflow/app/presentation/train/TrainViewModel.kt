@@ -59,6 +59,7 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 import com.sculptflow.domain.model.GoalProgress
 import com.sculptflow.domain.model.RecoverySummary
+import com.sculptflow.domain.usecase.DifficultyFeedback
 import com.sculptflow.domain.usecase.PersonalRecordKind
 import com.sculptflow.domain.usecase.SwapOption
 import com.sculptflow.domain.usecase.ExerciseSearch
@@ -265,6 +266,14 @@ sealed interface TrainEffect {
     ) : TrainEffect
     data class OpenScratchCard(val perk: BoyfriendPerk) : TrainEffect
     data class PersonalRecord(val hit: PersonalRecordHit) : TrainEffect
+    /** One-time temporary feedback emitted only when Hard actually eases remaining open sets. */
+    data class DifficultyAdjusted(
+        val exerciseId: String,
+        val message: String,
+        val token: Long
+    ) : TrainEffect
+    /** Dismisses any active difficulty feedback (all exercises if [exerciseId] is null). */
+    data class DismissDifficultyFeedback(val exerciseId: String? = null) : TrainEffect
 }
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -309,6 +318,8 @@ class TrainViewModel(
 
     private val _effects = MutableSharedFlow<TrainEffect>(extraBufferCapacity = 8)
     val effects: SharedFlow<TrainEffect> = _effects.asSharedFlow()
+    private var difficultyFeedbackToken = 0L
+    private var lastLiveFocusExerciseId: String? = null
 
     init {
         viewModelScope.launch {
@@ -941,13 +952,48 @@ class TrainViewModel(
             }
             is TrainEvent.SetExerciseEffort -> {
                 val dateIso = selectedDateFlow.value
+                val current = uiState.value
+                val entry = current.logEntriesByExerciseId[event.exercise.id]
+                val hint = current.previousHintsByGroup[event.exercise.prGroupId]
+                val sets = LiveWorkoutPlanner.plannedSets(entry?.setsDetail.orEmpty(), event.exercise.defaultSets)
+                val feedback = if (event.effort == EffortRating.HARD && event.exercise.muscleGroup != MuscleGroup.CARDIO) {
+                    DifficultyFeedback.evaluateHardAdjustment(
+                        previousWeightKg = hint?.weightKg,
+                        previousRepsLabel = hint?.repsLabel,
+                        defaultReps = event.exercise.defaultReps,
+                        flexEnabled = current.cycleFlexEnabled,
+                        currentEffort = entry?.effort,
+                        sets = sets,
+                        formatWeight = { kg -> "${current.weightUnit.formatValue(kg)} ${current.weightUnit.suffix}" }
+                    )
+                } else {
+                    null
+                }
                 viewModelScope.launch {
                     container.setExerciseEffort(dateIso, event.exercise, event.effort)
+                    if (feedback != null) {
+                        _effects.emit(
+                            TrainEffect.DifficultyAdjusted(
+                                exerciseId = event.exercise.id,
+                                message = feedback.message,
+                                token = ++difficultyFeedbackToken
+                            )
+                        )
+                    } else if (event.effort != EffortRating.HARD) {
+                        _effects.emit(TrainEffect.DismissDifficultyFeedback(event.exercise.id))
+                    }
                 }
             }
             is TrainEvent.SetPlatesShown -> container.preferencesStore.setPlatesShown(event.exerciseId, event.shown)
             is TrainEvent.SaveExerciseNote -> saveExerciseNote(event.exercise, event.notes.trim())
-            is TrainEvent.LiveFocusChanged -> container.liveWorkout.setFocus(event.exerciseId)
+            is TrainEvent.LiveFocusChanged -> {
+                val prev = lastLiveFocusExerciseId
+                lastLiveFocusExerciseId = event.exerciseId
+                container.liveWorkout.setFocus(event.exerciseId)
+                if (prev != null && prev != event.exerciseId) {
+                    _effects.tryEmit(TrainEffect.DismissDifficultyFeedback(null))
+                }
+            }
             is TrainEvent.FinishLiveWorkout -> container.liveWorkout.finish(showSummary = false)
             is TrainEvent.SyncLivePlan -> syncLivePlan()
         }

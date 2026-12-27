@@ -150,7 +150,9 @@ fun ExerciseGuideSheet(
     /** Saves the note on its own, without touching her sets. */
     onSaveNote: ((String) -> Unit)? = null,
     /** Rest from the set rows: starts the timer and keeps the guide open. */
-    onStartRest: ((seconds: Int, label: String) -> Unit)? = null
+    onStartRest: ((seconds: Int, label: String) -> Unit)? = null,
+    /** Temporary non-blocking feedback when Hard eases remaining sets while the guide is open. */
+    difficultyFeedbackMessage: String? = null
 ) {
     val context = LocalContext.current
     val accent = LocalSplitAccent.current
@@ -1030,6 +1032,12 @@ fun ExerciseGuideSheet(
                         onSetEffort = onSetEffort,
                         onStartTimer = onStartRest ?: onStartTimer,
                         onSetPlatesShown = onSetPlatesShown
+                    )
+                    DifficultyFeedbackPill(
+                        message = difficultyFeedbackMessage,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
                     )
                 }
 

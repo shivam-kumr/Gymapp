@@ -75,7 +75,11 @@ internal fun ScrubbableBezierMetricChart(
     }
 
     val axisColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
-    val labelArgb = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
+    val labelArgb = if (darkTheme) {
+        MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
+    } else {
+        Color(0xFF4F5A6E).toArgb()
+    }
     val tooltipBgColor = if (darkTheme) SculptPalette.SurfaceMutedDark else SculptPalette.InkPrimaryLight
     val tooltipFgColor = Color.White
     val dotFillColor = if (darkTheme) SculptPalette.SurfaceDark else Color.White
@@ -291,23 +295,29 @@ internal fun ScrubbableBezierMetricChart(
             }
         }
 
-        // X-axis boundary dates (first & last)
+        // X-axis boundary dates (first & last), clamped cleanly to chart bounds with no overlap.
         if (coords.isNotEmpty()) {
             val firstTxt = formatCompactAxisDate(points.first().dateIso)
+            val firstHalf = dateLabelPaint.measureText(firstTxt) / 2f
+            val firstX = coords.first().x.coerceIn(leftPad + firstHalf, (size.width - rightPad - firstHalf).coerceAtLeast(leftPad + firstHalf))
             drawContext.canvas.nativeCanvas.drawText(
                 firstTxt,
-                coords.first().x.coerceIn(leftPad + 16.dp.toPx(), size.width - rightPad - 16.dp.toPx()),
+                firstX,
                 size.height - 4.dp.toPx(),
                 dateLabelPaint
             )
             if (points.size > 1) {
                 val lastTxt = formatCompactAxisDate(points.last().dateIso)
-                drawContext.canvas.nativeCanvas.drawText(
-                    lastTxt,
-                    coords.last().x.coerceIn(leftPad + 16.dp.toPx(), size.width - rightPad - 16.dp.toPx()),
-                    size.height - 4.dp.toPx(),
-                    dateLabelPaint
-                )
+                val lastHalf = dateLabelPaint.measureText(lastTxt) / 2f
+                val lastX = coords.last().x.coerceIn(leftPad + lastHalf, (size.width - rightPad - lastHalf).coerceAtLeast(leftPad + lastHalf))
+                if (lastX - lastHalf >= firstX + firstHalf + 8.dp.toPx()) {
+                    drawContext.canvas.nativeCanvas.drawText(
+                        lastTxt,
+                        lastX,
+                        size.height - 4.dp.toPx(),
+                        dateLabelPaint
+                    )
+                }
             }
         }
 

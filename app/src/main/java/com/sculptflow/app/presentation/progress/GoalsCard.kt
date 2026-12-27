@@ -233,7 +233,7 @@ internal fun CollapsibleProgressCard(
                         text = title,
                         style = SculptText.CardTitle,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (!summary.isNullOrBlank()) {
@@ -241,7 +241,7 @@ internal fun CollapsibleProgressCard(
                             text = summary,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }

@@ -245,8 +245,12 @@ fun ProfileSetupFlow(
                     Box(modifier = Modifier.riseIn(play, delayMs = 160, durationMs = 450, distance = 16.dp)) {
                         StepContent(shown, answers, preview, targets, onUpdate, pickAndGo)
                     }
-                    // Room above the pinned buttons, so the last card never sits on the edge.
-                    Spacer(Modifier.height(40.dp))
+                    // Room above the pinned buttons, so the last card and helper note never sit on the edge.
+                    Spacer(
+                        Modifier.height(
+                            if (shown == ProfileSetupStep.MEASUREMENTS || shown == ProfileSetupStep.READY) 64.dp else 40.dp
+                        )
+                    )
                 }
             }
 

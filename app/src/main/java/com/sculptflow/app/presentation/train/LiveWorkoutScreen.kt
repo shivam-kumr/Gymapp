@@ -159,7 +159,9 @@ fun LiveWorkoutScreen(
     onMinimize: () -> Unit,
     onFinish: () -> Unit,
     /** Height of the bottom panel in pixels, 0 while it is hidden. */
-    onPanelHeightChange: (Int) -> Unit = {}
+    onPanelHeightChange: (Int) -> Unit = {},
+    /** Optional (exerciseId to message) from temporary Hard easing, passed into Form Guide modal. */
+    difficultyFeedback: Pair<String, String>? = null
 ) {
     val accent = LocalSplitAccent.current
     val reducedMotion = LocalReducedMotion.current
@@ -507,6 +509,7 @@ fun LiveWorkoutScreen(
             plateLoading = state.plateLoadingFor(guideExercise),
             onSetPlatesShown = { shown -> onEvent(TrainEvent.SetPlatesShown(guideExercise.id, shown)) },
             onSaveNote = { notes -> onEvent(TrainEvent.SaveExerciseNote(guideExercise, notes)) },
+            difficultyFeedbackMessage = difficultyFeedback?.takeIf { it.first == guideExercise.id }?.second,
             onStartRest = { secs, label -> onEvent(TrainEvent.StartTimer(secs, label)) }
         )
     }
@@ -1173,16 +1176,9 @@ private fun LiveExercisePage(
             }
 
             AnimatedVisibility(visible = hasTickedSet) {
-                val openSetsUntouched = sets.any { !it.isCompleted && (it.weightKg == null || it.reps == null) }
                 EffortRatingRow(
                     selected = logEntry?.effort,
-                    easedTargetLabel = if (target.isEased && openSetsUntouched) {
-                        val load = ghostWeightKg?.let { "${weightUnit.formatValue(it)} ${weightUnit.suffix} × $ghostReps" }
-                            ?: "$ghostReps reps"
-                        "Remaining sets eased to $load. Change any of them if you feel good."
-                    } else {
-                        null
-                    },
+                    easedTargetLabel = null,
                     onSelect = onSetEffort
                 )
             }
@@ -1523,7 +1519,7 @@ private fun LiveNumberField(
                 if (value.isEmpty()) {
                     Text(
                         text = ghost,
-                        style = textStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f))
+                        style = textStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.90f))
                     )
                 }
                 inner()
