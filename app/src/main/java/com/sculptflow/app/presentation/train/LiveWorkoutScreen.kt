@@ -163,7 +163,7 @@ fun LiveWorkoutScreen(
 ) {
     val accent = LocalSplitAccent.current
     val reducedMotion = LocalReducedMotion.current
-    val exercises = state.exercises
+    val exercises = state.planExercises
     val scope = rememberCoroutineScope()
 
     if (exercises.isEmpty()) {
@@ -477,7 +477,7 @@ fun LiveWorkoutScreen(
             onSwapExercise = { originalId, replacement ->
                 onEvent(TrainEvent.SwapExercise(originalId, replacement))
             },
-            onChooseFromAll = if (state.exercises.any { it.id == guideExercise.id }) {
+            onChooseFromAll = if (exercises.any { it.id == guideExercise.id }) {
                 { onEvent(TrainEvent.OpenSwapSheet(guideExercise, showAll = true)) }
             } else {
                 null
@@ -494,7 +494,7 @@ fun LiveWorkoutScreen(
                 onEvent(TrainEvent.ToggleExercise(guideExercise))
                 onEvent(TrainEvent.CloseGuide)
             },
-            canRemoveFromRoutine = !guideExercise.isPrePostStretch && state.exercises.any { it.id == guideExercise.id },
+            canRemoveFromRoutine = !guideExercise.isPrePostStretch && exercises.any { it.id == guideExercise.id },
             routineDayLabel = state.selectedDayType.label,
             onRemoveFromRoutine = {
                 onEvent(TrainEvent.RemoveFromRoutine(guideExercise.id))

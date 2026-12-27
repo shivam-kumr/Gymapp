@@ -140,8 +140,22 @@ data class TrainUiState(
     val postStretches: List<Exercise>
         get() = mandatoryStretches.filter { it.stretchPhase == StretchPhase.POST_WORKOUT }
 
+    /** Complete resolved daily plan (swaps, removals, custom additions applied), ignoring muscle filter. */
+    val planExercises: List<Exercise>
+        get() = allExercises.ifEmpty { exercises }.distinctBy { it.id }
+
+    private val requiredPlanExercises: List<Exercise>
+        get() = if (selectedDayType == WorkoutDayType.STRETCH) {
+            planExercises
+        } else {
+            planExercises.filter { !it.isPrePostStretch }
+        }
+
+    val planExerciseCount: Int
+        get() = requiredPlanExercises.size
+
     val completedExerciseCount: Int
-        get() = exercises.count { ex ->
+        get() = requiredPlanExercises.count { ex ->
             if (selectedDayType == WorkoutDayType.STRETCH) {
                 ex.id in completedStretchIds
             } else {
@@ -149,22 +163,29 @@ data class TrainUiState(
             }
         }
 
-    /** At least one set (or exercise) is logged, even if no exercise is finished yet. */
+    /** At least one set (or exercise) is logged in the full daily plan, even if no exercise is finished yet. */
     val hasLoggedWork: Boolean
-        get() = completedExerciseCount > 0 || exercises.any { logEntriesByExerciseId[it.id]?.isCompleted == true }
+        get() = completedExerciseCount > 0 || requiredPlanExercises.any { ex ->
+            if (selectedDayType == WorkoutDayType.STRETCH) {
+                ex.id in completedStretchIds
+            } else {
+                val entry = logEntriesByExerciseId[ex.id]
+                entry != null && (entry.isFullyLogged || entry.setsDetail.any { it.isCompleted } || (entry.isCompleted && entry.setsDetail.isEmpty()))
+            }
+        }
 
     val mustExercisesRemaining: Int
-        get() = exercises.count { it.isMustPerform && logEntriesByExerciseId[it.id]?.isFullyLogged != true }
+        get() = requiredPlanExercises.count { it.isMustPerform && logEntriesByExerciseId[it.id]?.isFullyLogged != true }
 
-    /** Rough minutes for what is still open today. */
+    /** Rough minutes for what is still open in the complete daily plan. */
     val estimatedMinutesLeft: Int
-        get() = LiveWorkoutPlanner.estimatedMinutesLeft(exercises, logEntriesByExerciseId, defaultRestSeconds)
+        get() = LiveWorkoutPlanner.estimatedMinutesLeft(requiredPlanExercises, logEntriesByExerciseId, defaultRestSeconds)
 
     val completedStretchCount: Int
         get() = mandatoryStretches.count { it.id in completedStretchIds }
 
     val isWorkoutComplete: Boolean
-        get() = exercises.isNotEmpty() && completedExerciseCount == exercises.size
+        get() = requiredPlanExercises.isNotEmpty() && completedExerciseCount == requiredPlanExercises.size
 }
 
 sealed interface TrainEvent {
@@ -282,7 +303,7 @@ class TrainViewModel(
      */
     private fun syncLivePlan() {
         val current = uiState.value
-        if (!container.liveWorkout.isActiveFor(current.selectedDateIso) || current.exercises.isEmpty()) return
+        if (!container.liveWorkout.isActiveFor(current.selectedDateIso) || current.planExercises.isEmpty()) return
         container.liveWorkout.updatePlan(buildLivePlan(current), current.weightUnit)
     }
 
@@ -315,7 +336,7 @@ class TrainViewModel(
     private fun buildLivePlan(state: TrainUiState): LiveWorkoutPlan = LiveWorkoutPlan(
         dateIso = state.selectedDateIso,
         dayType = state.selectedDayType,
-        exercises = state.exercises.map { exercise ->
+        exercises = state.planExercises.map { exercise ->
             val hint = state.previousHintsByGroup[exercise.prGroupId]
             LivePlanExercise(
                 exercise = exercise,
@@ -992,7 +1013,9 @@ class TrainViewModel(
 
     /** True when every other exercise in the full daily plan is already finished. */
     private fun finishesWorkout(state: TrainUiState, exerciseId: String): Boolean {
-        val fullPlan = state.allExercises.ifEmpty { state.exercises }
+        val fullPlan = state.planExercises.filter {
+            state.selectedDayType == WorkoutDayType.STRETCH || !it.isPrePostStretch
+        }
         return fullPlan.isNotEmpty() && fullPlan.all { ex ->
             ex.id == exerciseId || state.logEntriesByExerciseId[ex.id]?.isFullyLogged == true
         }
@@ -1098,7 +1121,7 @@ class TrainViewModel(
         // Evaluate daily plan completion strictly against the complete resolved daily plan,
         // never against the muscle-filtered displayed exercise list.
         val completion = WorkoutPlanCompletion.evaluate(
-            plannedExercises = state.allExercises.ifEmpty { state.exercises },
+            plannedExercises = state.planExercises,
             dayType = state.selectedDayType,
             dayLog = dayLog
         )
@@ -1141,7 +1164,7 @@ class TrainViewModel(
     }
 
     private fun findNextExerciseName(state: TrainUiState, currentExerciseId: String?): String? {
-        val list = state.exercises.filter { !it.isPrePostStretch }
+        val list = state.planExercises.filter { !it.isPrePostStretch }
         if (list.isEmpty()) return null
         val idx = if (currentExerciseId != null) {
             list.indexOfFirst { it.id == currentExerciseId }

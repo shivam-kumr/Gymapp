@@ -140,7 +140,7 @@ fun TrainScreen(
     // A swap or added exercise here while a live workout runs updates the lock-screen plan too.
     androidx.compose.runtime.LaunchedEffect(
         state.selectedDateIso,
-        state.exercises,
+        state.planExercises,
         state.previousHintsByGroup,
         state.defaultRestSeconds,
         state.cycleFlexEnabled,
@@ -568,7 +568,7 @@ fun TrainScreen(
                             val ringTotal = if (state.selectedDayType == WorkoutDayType.STRETCH) {
                                 state.mandatoryStretches.size
                             } else {
-                                state.exercises.size
+                                state.planExerciseCount
                             }
                             if (state.isLoaded) {
                                 AnimatedWorkoutProgressRing(
@@ -585,7 +585,7 @@ fun TrainScreen(
 
                         // The one primary action on Train: go into the focused live workout.
                         val canGoLive = state.selectedDayType != WorkoutDayType.STRETCH &&
-                            state.exercises.isNotEmpty()
+                            state.planExerciseCount > 0
                         AnimatedVisibility(
                             visible = canGoLive,
                             enter = SculptMotion.expandRevealEnter(reducedMotion),
