@@ -573,8 +573,11 @@ class TrainViewModel(
             emptyList()
         }
 
-        // "Machine taken?": alternatives for the exercise as it was planned, her history first.
-        val swapSheetShown = extras.swapSheet?.let { sheet -> displayedExercises.firstOrNull { it.id == sheet.exercise.id } }
+        // "Machine taken?": resolve against the full daily plan so Live Workout swaps still open
+        // even when Train has a muscle filter active.
+        val swapSheetShown = extras.swapSheet?.let { sheet ->
+            allResolvedExercises.firstOrNull { it.id == sheet.exercise.id }
+        }
         val swapOptions = if (swapSheetShown != null) {
             val original = swappedOriginals[swapSheetShown.id] ?: swapSheetShown
             val repo = container.exerciseRepository
@@ -898,7 +901,7 @@ class TrainViewModel(
                 val currentDay = state.selectedDayType
                 // A swap stands in for one exercise of the routine: that one is what she removes.
                 val routineExercise = state.swappedOriginalByDisplayedId[event.exerciseId]
-                    ?: state.exercises.firstOrNull { it.id == event.exerciseId }
+                    ?: state.planExercises.firstOrNull { it.id == event.exerciseId }
                 val routineId = routineExercise?.id ?: event.exerciseId
                 val name = routineExercise?.name ?: "Exercise"
                 // Logged on this date: it stays on this date's list and leaves the plan from now on.
