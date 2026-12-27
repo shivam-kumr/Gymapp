@@ -160,6 +160,8 @@ fun LiveWorkoutScreen(
     onFinish: () -> Unit,
     /** Height of the bottom panel in pixels, 0 while it is hidden. */
     onPanelHeightChange: (Int) -> Unit = {},
+    /** Height of the fixed header (incl. progress bar & optional cycle note) in pixels, for top toast placement. */
+    onHeaderHeightChange: (Int) -> Unit = {},
     /** Optional (exerciseId to message) from temporary Hard easing, passed into Form Guide modal. */
     difficultyFeedback: Pair<String, String>? = null
 ) {
@@ -327,34 +329,41 @@ fun LiveWorkoutScreen(
                 .statusBarsPadding()
                 .imePadding()
         ) {
-            LiveHeader(
-                title = state.selectedDayType.label,
-                sessionStartedAtMs = sessionStartedAtMs,
-                exerciseIndex = currentIndex,
-                exerciseCount = exercises.size,
-                onMinimize = {
-                    focusManager.clearFocus()
-                    onMinimize()
-                },
-                onFinish = requestFinish,
-                hasLoggedWork = state.hasLoggedWork
-            )
-
-            LiveProgressSegments(
-                exercises = exercises,
-                entries = state.logEntriesByExerciseId,
-                currentIndex = currentIndex,
-                onSelect = goTo,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-
-            state.cycleDayNote?.let { note ->
-                CycleDayNoteCard(
-                    note = note,
-                    compact = true,
-                    onDismiss = { onEvent(TrainEvent.DismissCycleNote) },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            // Measure fixed top chrome so temporary feedback floats cleanly below it without covering controls.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { onHeaderHeightChange(it.height) }
+            ) {
+                LiveHeader(
+                    title = state.selectedDayType.label,
+                    sessionStartedAtMs = sessionStartedAtMs,
+                    exerciseIndex = currentIndex,
+                    exerciseCount = exercises.size,
+                    onMinimize = {
+                        focusManager.clearFocus()
+                        onMinimize()
+                    },
+                    onFinish = requestFinish,
+                    hasLoggedWork = state.hasLoggedWork
                 )
+
+                LiveProgressSegments(
+                    exercises = exercises,
+                    entries = state.logEntriesByExerciseId,
+                    currentIndex = currentIndex,
+                    onSelect = goTo,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                state.cycleDayNote?.let { note ->
+                    CycleDayNoteCard(
+                        note = note,
+                        compact = true,
+                        onDismiss = { onEvent(TrainEvent.DismissCycleNote) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
             }
 
             HorizontalPager(

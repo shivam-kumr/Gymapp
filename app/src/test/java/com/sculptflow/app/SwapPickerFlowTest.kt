@@ -56,15 +56,30 @@ class SwapPickerFlowTest {
         settle()
     }
 
+    private val verticalScrollList =
+        hasScrollToNodeAction() and
+            androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(
+                androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
+            )
+
     /** Past the welcome pages, with the pulldown's card on screen. */
     private fun openTrainAt(lat: String) {
-        settle(1_000L)
+        // showWelcome is resolved asynchronously on a background thread; wait until either the
+        // Welcome screen or Train has rendered before interacting.
+        rule.waitUntil(10_000L) {
+            rule.mainClock.advanceTimeBy(100L)
+            rule.onAllNodesWithText("Start your journey").fetchSemanticsNodes().isNotEmpty() ||
+                rule.onAllNodesWithText("Skip setup").fetchSemanticsNodes().isNotEmpty() ||
+                rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty() ||
+                rule.onAllNodes(verticalScrollList).fetchSemanticsNodes().isNotEmpty()
+        }
         // The dishé welcome page comes first; "Start your journey" opens the "about you" setup
         // ("Skip setup"), then the tour ("Skip").
         if (rule.onAllNodesWithText("Start your journey").fetchSemanticsNodes().isNotEmpty()) {
             rule.onNodeWithText("Start your journey").performClick()
             rule.mainClock.advanceTimeBy(500L)
             rule.waitUntil(5_000L) {
+                rule.mainClock.advanceTimeBy(100L)
                 rule.onAllNodesWithText("Skip setup").fetchSemanticsNodes().isNotEmpty()
             }
         }
@@ -72,6 +87,7 @@ class SwapPickerFlowTest {
             rule.onNodeWithText("Skip setup").performClick()
             rule.mainClock.advanceTimeBy(500L)
             rule.waitUntil(5_000L) {
+                rule.mainClock.advanceTimeBy(100L)
                 rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()
             }
         }
@@ -79,13 +95,14 @@ class SwapPickerFlowTest {
             rule.onNodeWithText("Skip").performClick()
             settle()
         }
-        // The day's list loads in the background, so try until the exercise is there.
+        // The day's list loads in the background, so wait against the vertical LazyColumn.
         rule.waitUntil(10_000L) {
+            rule.mainClock.advanceTimeBy(100L)
             runCatching {
-                rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(lat))
+                rule.onAllNodes(verticalScrollList).onFirst().performScrollToNode(hasText(lat))
             }.isSuccess
         }
-        rule.onAllNodes(hasScrollToNodeAction()).onFirst()
+        rule.onAllNodes(verticalScrollList).onFirst()
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 480f) }
         settle()
     }

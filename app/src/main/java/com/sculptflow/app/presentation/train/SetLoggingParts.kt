@@ -176,7 +176,8 @@ fun NextTimeHintLine(
 @Composable
 fun DifficultyFeedbackPill(
     message: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    slideFromTop: Boolean = false
 ) {
     val reducedMotion = LocalReducedMotion.current
     val darkTheme = LocalDarkTheme.current
@@ -189,7 +190,7 @@ fun DifficultyFeedbackPill(
             fadeIn(tween(SculptMotion.DURATION_INSTANT_MS))
         } else {
             fadeIn(SculptMotion.fastTween(false)) +
-                slideInVertically(SculptMotion.fastTween(false)) { it / 2 }
+                slideInVertically(SculptMotion.fastTween(false)) { if (slideFromTop) -it / 2 else it / 2 }
         },
         exit = fadeOut(
             if (reducedMotion) tween(SculptMotion.DURATION_INSTANT_MS) else SculptMotion.fastExitTween(false)

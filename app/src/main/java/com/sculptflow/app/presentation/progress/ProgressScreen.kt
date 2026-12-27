@@ -67,7 +67,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -441,17 +443,11 @@ private fun StatsTabContent(
                                 }
                             }
                             Spacer(modifier = Modifier.height(6.dp))
-                            // Adaptive axis labels: never overlap or clip, preserve first/last where space allows.
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                bars.forEachIndexed { idx, bar ->
-                                    Box(
-                                        modifier = Modifier.weight(1f),
-                                        contentAlignment = Alignment.Center
-                                    ) {
+                            // Adaptive axis labels: measure unconstrained and clamp to chart bounds so
+                            // thinned labels never clip inside a single bar's column width at 130–150%.
+                            Layout(
+                                content = {
+                                    bars.forEachIndexed { idx, bar ->
                                         if (idx in visibleIndices) {
                                             Text(
                                                 text = bar.weekLabel,
@@ -462,6 +458,25 @@ private fun StatsTabContent(
                                                 textAlign = TextAlign.Center
                                             )
                                         }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { measurables, constraints ->
+                                val widthPx = constraints.maxWidth
+                                val n = bars.size.coerceAtLeast(1)
+                                val slotWidth = ((widthPx - gapPx * (n - 1)).coerceAtLeast(n)) / n.toFloat()
+                                val sortedVisible = visibleIndices.sorted()
+                                val unconstrained = constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
+                                val placeables = measurables.map { it.measure(unconstrained) }
+                                val heightPx = placeables.maxOfOrNull { it.height } ?: 0
+                                layout(widthPx, heightPx) {
+                                    placeables.forEachIndexed { k, placeable ->
+                                        val barIdx = sortedVisible.getOrNull(k) ?: return@forEachIndexed
+                                        val center = barIdx * (slotWidth + gapPx) + slotWidth / 2f
+                                        val maxX = (widthPx - placeable.width).coerceAtLeast(0)
+                                        val x = (center - placeable.width / 2f).roundToInt().coerceIn(0, maxX)
+                                        val y = (heightPx - placeable.height) / 2
+                                        placeable.placeRelative(x, y)
                                     }
                                 }
                             }
@@ -840,12 +855,16 @@ internal fun computeVisibleChartLabelIndices(
     val widths = labels.map { measureWidthPx(it).coerceAtLeast(1) }
 
     fun centerOf(i: Int): Float = i * (slotWidth + gapBetweenBarsPx) + slotWidth / 2f
+    fun leftOf(i: Int): Float {
+        val maxLeft = (availableWidthPx - widths[i]).coerceAtLeast(0).toFloat()
+        return (centerOf(i) - widths[i] / 2f).coerceIn(0f, maxLeft)
+    }
     fun fits(indices: List<Int>): Boolean {
         for (k in 0 until indices.lastIndex) {
             val a = indices[k]
             val b = indices[k + 1]
-            val aRight = (centerOf(a) + widths[a] / 2f).coerceAtMost(availableWidthPx.toFloat())
-            val bLeft = (centerOf(b) - widths[b] / 2f).coerceAtLeast(0f)
+            val aRight = leftOf(a) + widths[a]
+            val bLeft = leftOf(b)
             if (bLeft - aRight < minLabelGapPx) return false
         }
         return true

@@ -298,6 +298,8 @@ private fun SculptFlowRoot(
     var heldPerk by remember { mutableStateOf<BoyfriendPerk?>(null) }
     // Height of the live workout's bottom panel, so messages sit above "Complete set".
     var livePanelHeightPx by remember { mutableIntStateOf(0) }
+    // Height of the live workout's fixed header, so difficulty feedback sits below it and clear of controls.
+    var liveHeaderHeightPx by remember { mutableIntStateOf(0) }
     var pendingRecord by remember { mutableStateOf<PersonalRecordHit?>(null) }
     var activeDifficultyFeedback by remember { mutableStateOf<TrainEffect.DifficultyAdjusted?>(null) }
     // null = still checking; first open only shows the welcome to people with no workouts yet.
@@ -718,6 +720,7 @@ private fun SculptFlowRoot(
                                 difficultyFeedback = activeDifficultyFeedback?.let { it.exerciseId to it.message },
                                 onEvent = trainViewModel::onEvent,
                                 onPanelHeightChange = { livePanelHeightPx = it },
+                                onHeaderHeightChange = { liveHeaderHeightPx = it },
                                 onMinimize = { navController.popBackStack() },
                                 onFinish = {
                                     if (trainState.hasLoggedWork) {
@@ -850,18 +853,21 @@ private fun SculptFlowRoot(
                     false
                 }
                 if (onWorkoutRoute && !guideIsOpen) {
-                    val feedbackBottom = if (snackbarHostState.currentSnackbarData != null) {
-                        snackbarBottom + 60.dp
+                    // Anchor near the top so temporary feedback never overlaps Easy/Right/Hard,
+                    // weight/rep fields, Complete set, active rest timer, Undo snackbar, bottom nav, or keyboard.
+                    val topOffset = if (isLiveWorkout && liveHeaderHeightPx > 0) {
+                        with(LocalDensity.current) { liveHeaderHeightPx.toDp() } + 8.dp
                     } else {
-                        snackbarBottom
+                        8.dp
                     }
                     com.sculptflow.app.presentation.train.DifficultyFeedbackPill(
                         message = activeDifficultyFeedback?.message,
+                        slideFromTop = true,
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .then(if (aboveLivePanel) Modifier else Modifier.navigationBarsPadding())
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
                             .padding(
-                                bottom = feedbackBottom,
+                                top = topOffset,
                                 start = 16.dp,
                                 end = 16.dp
                             )

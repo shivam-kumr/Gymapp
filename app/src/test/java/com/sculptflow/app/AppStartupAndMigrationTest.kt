@@ -147,14 +147,25 @@ class AppStartupAndMigrationTest {
         composeRule.waitForIdle()
 
         composeRule.onAllNodesWithText("Stretch").onFirst().performClick()
-        composeRule.mainClock.advanceTimeBy(400L)
+        // Wait for the background Stretch day load to emit before scrolling to Pre-workout.
+        composeRule.waitUntil(5_000L) {
+            composeRule.mainClock.advanceTimeBy(100L)
+            composeRule.onAllNodesWithText("of 11 stretches", substring = true, useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("Pre-workout", substring = true, useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.waitForIdle()
-        composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
+        val verticalScroll = hasScrollToNodeAction() and
+            androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(
+                androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
+            )
+        composeRule.onAllNodes(verticalScroll).onFirst()
             .performScrollToNode(hasText("Pre-workout", substring = true))
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Pre-workout", substring = true, useUnmergedTree = true).assertExists()
         // On this small test screen the tabs land under the floating bar; bring them clear before tapping.
-        composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
+        composeRule.onAllNodes(verticalScroll).onFirst()
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 200f) }
         composeRule.mainClock.advanceTimeBy(400L)
         composeRule.waitForIdle()
